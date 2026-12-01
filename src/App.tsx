@@ -272,6 +272,19 @@ function idsInFrontOfReader(): string[] {
 
 const TAB_LABELS = { today: 'Today', feeds: 'Feeds', saved: 'Saved', sources: 'Sources' } as const;
 
+// The other outlets that carried this event, as one short line. A phone already truncates the
+// headline, so the line names the first other outlet and counts the rest rather than wrapping to
+// three rows of publication names.
+const otherAngleLine = (angles?: DigestItem['otherAngles']): string => {
+  const names = [...new Set((angles || [])
+    .map(angle => String(angle?.source || '').trim())
+    .filter(Boolean))];
+  if (names.length === 0) return '';
+  return names.length === 1
+    ? `Also reported by ${names[0]}`
+    : `Also reported by ${names[0]} +${names.length - 1}`;
+};
+
 export default function App() {
   // Navigation & View state
   const [activeTab, setActiveTab] = useState<'today' | 'saved' | 'sources' | 'settings' | 'feeds'>('today');
@@ -5371,6 +5384,12 @@ export default function App() {
                       {leadStatus ? `, ${leadStatus}` : ''}
                     </p>
 
+                    {otherAngleLine(leadStory.otherAngles) && (
+                      <p className="mt-1 truncate text-[11px] text-[#6f675c]">
+                        {otherAngleLine(leadStory.otherAngles)}
+                      </p>
+                    )}
+
                     <div className="mt-3 flex flex-nowrap items-center gap-x-2 border-t border-[#ddd2bc] pt-2 sm:gap-x-4">
                       <button
                         type="button"
@@ -5461,6 +5480,12 @@ export default function App() {
                             {byline.readTime && <span className="hidden sm:inline">{byline.author ? ', ' : ''}{byline.readTime}</span>}
                             {status ? `, ${status}` : ''}
                           </p>
+
+                          {otherAngleLine(item.otherAngles) && (
+                            <p className="mt-1 truncate text-[11px] text-[#6f675c]">
+                              {otherAngleLine(item.otherAngles)}
+                            </p>
+                          )}
 
                           <div className="mt-1 flex flex-nowrap items-center gap-x-2 sm:gap-x-4">
                             <button
