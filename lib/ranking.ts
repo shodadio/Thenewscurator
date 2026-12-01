@@ -392,6 +392,74 @@ export const stableJitter = (seed: string, id: string): number => {
   return ((hash >>> 0) % 1000) / 1000;
 };
 
+// One event, one story. Four newsrooms report the same event within hours of each other, and
+// without this the reader sees it four times and the edition spends four of its eight slots on
+// one thing. The headline-weighted vectors the semantic engine already builds are reused here,
+// so a report reworded by another outlet still lands close to its twin.
+//
+// Threshold calibrated on worked pairs of real headlines rather than guessed. An event the two
+// outlets word almost the same scores 0.66; unrelated stories land between 0.00 and 0.07. A
+// heavy rewrite of one event — "Nvidia chief tells Congress he did not share secrets" against
+// "Nvidia boss denies passing sensitive information" — scores only 0.12 to 0.30 and therefore
+// stays below the line. That is the conservative side on purpose: one event merged wrongly hides
+// a real second story, while one duplicate left standing is only a repeated card.
+export const STORY_MATCH_THRESHOLD = 0.5;
+
+// Hours, not days: a story the outlets are both covering now, not a follow-up next week.
+export const STORY_ANGLE_MAX_AGE_MS = 36 * 60 * 60 * 1000;
+
+export interface StoryCluster {
+  lead: any;
+  angles: any[];
+}
+
+const outletKey = (item: any): string => String(item?.source || '').trim().toLowerCase();
+
+// Two reports are the same story when they carry the same event from different outlets inside
+// the window. An article without a headline gives nothing to compare, so it stays its own story
+// rather than being folded into an unrelated one; the same goes for an unnamed outlet.
+export const clusterStories = (
+  items: any[],
+  options: { nowMs?: number; threshold?: number; maxAgeMs?: number } = {},
+): StoryCluster[] => {
+  const threshold = options.threshold ?? STORY_MATCH_THRESHOLD;
+  const maxAgeMs = options.maxAgeMs ?? STORY_ANGLE_MAX_AGE_MS;
+  const candidates = (items || []).filter(item => item && item.id);
+  const texts = candidates.map(item =>
+    composeSemanticText(item, { titleEmphasis: SEMANTIC_TITLE_WEIGHT })
+  );
+  const vectors = buildSemanticVectors(texts);
+
+  const clusters: Array<{ lead: any; memberVectors: Array<Map<string, number>>; angles: any[] }> = [];
+
+  candidates.forEach((item, index) => {
+    const vector = vectors[index];
+    const headline = String(item.title || '').trim();
+    const outlet = outletKey(item);
+    if (headline && outlet) {
+      for (const cluster of clusters) {
+        const lead = cluster.lead;
+        const leadOutlet = outletKey(lead);
+        if (!leadOutlet || leadOutlet === outlet) continue;
+        const leadTime = Number(lead.publishedAtMs);
+        const itemTime = Number(item.publishedAtMs);
+        if (Number.isFinite(leadTime) && Number.isFinite(itemTime) && Math.abs(leadTime - itemTime) > maxAgeMs) continue;
+        const similarity = cluster.memberVectors.reduce(
+          (best, member) => Math.max(best, sparseCosine(vector, member)),
+          0,
+        );
+        if (similarity < threshold) continue;
+        cluster.angles.push(item);
+        cluster.memberVectors.push(vector);
+        return;
+      }
+    }
+    clusters.push({ lead: item, memberVectors: [vector], angles: [] });
+  });
+
+  return clusters.map(cluster => ({ lead: cluster.lead, angles: cluster.angles }));
+};
+
 // Greedy selection that avoids one prolific feed taking over the whole digest.
 export const selectDiverse = (
   ranked: any[],
@@ -643,6 +711,25 @@ export interface DigestSelectionOptions {
 // slice is drawn from outside them, and the rest is filled with the diverse selector.
 export function buildDeterministicDigest(rankedItems: any[], options: DigestSelectionOptions): any[] {
   const nowMs = options.nowMs ?? Date.now();
+
+  // One event takes one slot. The outlets that also carried it become angles on the card that
+  // survives, so the edition spends its handful of slots on distinct things rather than on the
+  // same event reported four times. Grouping happens before the stretch pick, so a second
+  // report can never be chosen as a "story the edition would otherwise leave out".
+  const storyItems = clusterStories(rankedItems, { nowMs }).map(cluster =>
+    cluster.angles.length === 0
+      ? cluster.lead
+      : {
+          ...cluster.lead,
+          otherAngles: cluster.angles.map(angle => ({
+            id: angle.id,
+            title: angle.title,
+            source: angle.source,
+            url: angle.url,
+            publishedAtMs: angle.publishedAtMs,
+          })),
+        }
+  );
   const likedExamples = (options.likedFeedback || []).filter(entry => entry.vote === 'like');
   const familiarSources = new Set(
     likedExamples.map(entry => entry.source).filter((value): value is string => Boolean(value))
@@ -650,9 +737,9 @@ export function buildDeterministicDigest(rankedItems: any[], options: DigestSele
   const familiarFolders = new Set(
     likedExamples.map(entry => entry.folder).filter((value): value is string => Boolean(value))
   );
-  if (familiarFolders.size === 0 && rankedItems.length > 0) {
+  if (familiarFolders.size === 0 && storyItems.length > 0) {
     const folderCounts = new Map<string, number>();
-    rankedItems.slice(0, 10).forEach(item => {
+    storyItems.slice(0, 10).forEach(item => {
       const key = item.folder || '';
       if (!key) return;
       folderCounts.set(key, (folderCounts.get(key) || 0) + 1);
@@ -664,7 +751,7 @@ export function buildDeterministicDigest(rankedItems: any[], options: DigestSele
   // The candidates carry both the folder and the categories, so the stretch line can name a
   // reading habit the way every screen names a source, rather than by the shelf it is filed on.
   const labelForFolder = new Map<string, string>();
-  rankedItems.forEach(item => {
+  storyItems.forEach(item => {
     const key = String(item.folder || '');
     if (key && !labelForFolder.has(key)) labelForFolder.set(key, sourceLabel(item.folder, item.categories));
   });
@@ -679,9 +766,9 @@ export function buildDeterministicDigest(rankedItems: any[], options: DigestSele
     // takes anyway is not a stretch, and labelling it one pushed the freshest story into a sidenote
     // it never earned: the edition held every candidate, so nothing was being widened at all.
     const otherwiseChosen = new Set(
-      rankedItems.slice(0, Math.max(0, options.itemCount - stretchTarget)).map(item => item.id),
+      storyItems.slice(0, Math.max(0, options.itemCount - stretchTarget)).map(item => item.id),
     );
-    for (const item of rankedItems) {
+    for (const item of storyItems) {
       if (stretchItems.length >= stretchTarget) break;
       if (otherwiseChosen.has(item.id)) continue;
       const source = item.source || '';
@@ -699,7 +786,7 @@ export function buildDeterministicDigest(rankedItems: any[], options: DigestSele
 
   const stretchIds = new Set(stretchItems.map(item => item.id));
   const regular = selectDiverse(
-    rankedItems.filter(item => !stretchIds.has(item.id)),
+    storyItems.filter(item => !stretchIds.has(item.id)),
     Math.max(0, options.itemCount - stretchItems.length),
     options.maxPerSource
   );

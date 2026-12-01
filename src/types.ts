@@ -17,6 +17,15 @@ export interface DigestItem {
   url: string;
   fullText: string;
   isOutOfBubble: boolean;
+  // The other outlets that carried this same event. The edition keeps one card per event, so
+  // this is how the reader is offered the second report instead of a duplicate card.
+  otherAngles?: Array<{
+    id: string;
+    title?: string;
+    source?: string;
+    url?: string;
+    publishedAtMs?: number;
+  }>;
   bannerImage?: string;
   // A video the feed or the piece's own page carried, played inside the reader instead of
   // sending the reader out to the publisher to watch it.

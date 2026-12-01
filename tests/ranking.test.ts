@@ -8,6 +8,7 @@ import {
   buildExposurePenalty,
   buildSemanticVectors,
   buildWhyLine,
+  clusterStories,
   composeSemanticText,
   composeVoteText,
   cosineSimilarity,
@@ -787,6 +788,113 @@ test('an ordinary build drops a story the reader read in an earlier edition', ()
 test('an ordinary build returns nothing rather than repeating the last edition', () => {
   const pool = [{ id: 'a' }, { id: 'b' }];
   assert.deepEqual(rebuildCandidates(pool, { shownIds: ['a'], actionedIds: ['b'] }), []);
+});
+
+// ---------------------------------------------------------------------------
+// One event, one story: the same news from two outlets
+// ---------------------------------------------------------------------------
+
+test('one event from two outlets is one story, with the second outlet as its angle', () => {
+  const bbc = {
+    id: 'bbc1',
+    source: 'BBC News',
+    title: 'Trump threatens new tariffs on China over fentanyl',
+    folder: 'Politics',
+    publishedAtMs: NOW,
+  };
+  const guardian = {
+    id: 'gdn1',
+    source: 'The Guardian World',
+    title: 'Trump threatens fresh tariffs on China in fentanyl row',
+    folder: 'World',
+    publishedAtMs: NOW - 60 * 60 * 1000,
+  };
+  const unrelated = {
+    id: 'gdn2',
+    source: 'The Guardian World',
+    title: 'UK inflation falls as food prices ease',
+    folder: 'Business',
+    publishedAtMs: NOW,
+  };
+
+  const clusters = clusterStories([bbc, guardian, unrelated], { nowMs: NOW });
+
+  assert.equal(clusters.length, 2, 'the two outlets reporting one event make a single story');
+  const story = clusters.find(cluster => cluster.angles.length > 0);
+  assert.ok(story, 'a cluster must carry the outlet it absorbed');
+  assert.equal(story.lead.id, 'bbc1', 'the better-ranked outlet leads the story');
+  assert.deepEqual(story.angles.map(item => item.id), ['gdn1']);
+  assert.deepEqual(story.angles.map(item => item.source), ['The Guardian World']);
+});
+
+test('only a different outlet, close in time, with a headline, joins a story', () => {
+  const base = { source: 'BBC News', title: 'Storm brings flooding to northern England', publishedAtMs: NOW };
+  const threeDaysLater = { ...base, id: 'late', source: 'The Guardian UK', publishedAtMs: NOW - 3 * 24 * 60 * 60 * 1000 };
+  const sameDay = { ...base, id: 'same_day', source: 'The Guardian UK' };
+  const sameOutlet = { ...base, id: 'syndicated' };
+
+  assert.equal(
+    clusterStories([{ ...base, id: 'a' }, threeDaysLater], { nowMs: NOW }).length,
+    2,
+    'three days apart is a follow-up, not the same report',
+  );
+  assert.equal(
+    clusterStories([{ ...base, id: 'a' }, sameDay], { nowMs: NOW }).length,
+    1,
+    'the same event on the same day is one story',
+  );
+  assert.equal(
+    clusterStories([{ ...base, id: 'a' }, sameOutlet], { nowMs: NOW }).length,
+    2,
+    'one outlet publishing twice is not a second angle',
+  );
+  assert.equal(
+    clusterStories([{ id: 'c', source: 'BBC News' }, { id: 'd', source: 'The Guardian UK' }], { nowMs: NOW }).length,
+    2,
+    'a story with no headline gives nothing to compare',
+  );
+});
+
+test('an edition gives one event one slot and names the other outlet as its angle', () => {
+  const ranked = [
+    {
+      id: 'bbc_tariffs',
+      source: 'BBC News',
+      title: 'Trump threatens new tariffs on China over fentanyl',
+      folder: 'Politics',
+      publishedAtMs: NOW,
+    },
+    {
+      id: 'gdn_tariffs',
+      source: 'The Guardian World',
+      title: 'Trump threatens fresh tariffs on China in fentanyl row',
+      folder: 'World',
+      publishedAtMs: NOW - 60 * 60 * 1000,
+    },
+    {
+      id: 'bbc_storm',
+      source: 'BBC News',
+      title: 'Storm brings flooding to northern England',
+      folder: 'UK',
+      publishedAtMs: NOW - 30 * 60 * 1000,
+    },
+  ];
+
+  const digest = buildDeterministicDigest(ranked, {
+    itemCount: 4,
+    serendipityDial: 0,
+    maxPerSource: 4,
+    nowMs: NOW,
+  });
+
+  assert.deepEqual(digest.map(item => item.id), ['bbc_tariffs', 'bbc_storm'], 'two events, two cards');
+  assert.deepEqual(
+    digest[0].otherAngles.map((angle: any) => angle.source),
+    ['The Guardian World'],
+    'the silenced outlet is named on the card that survived',
+  );
+  assert.equal(digest[0].otherAngles[0].id, 'gdn_tariffs', 'the angle keeps its own identity for opening later');
+  assert.equal(digest[1].otherAngles, undefined, 'a story nobody else reported carries no angles');
 });
 
 test('buildDeterministicDigest never returns more than the requested edition size', () => {
