@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en" class="bg-[#f6f1e7] text-[#1c1a17] overflow-x-clip w-full max-w-full">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Curator — Daily Curated Reading Digest</title>
+    <meta name="description" content="A daily curated reading digest — your personal editor." />
+    <!-- Matches the paper the edition paints, so the installed app and the tab chrome agree -->
+    <meta name="theme-color" content="#f6f1e7" />
+
+    <link rel="icon" type="image/svg+xml" href="/curator-mark.svg" />
+    <!-- iOS ignores SVG for the home-screen icon, so this must be a PNG -->
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Curator" />
+
+    <meta property="og:title" content="Curator — Daily Curated Reading Digest" />
+    <meta property="og:description" content="A daily curated reading digest — your personal editor." />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="/og-image.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="The Curator emblem — a rising sun over an open book — beside the words THE CURATOR and the line “A daily curated reading digest”." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="/og-image.png" />
+    <meta name="twitter:image:alt" content="The Curator emblem — a rising sun over an open book — beside the words THE CURATOR and the line “A daily curated reading digest”." />
+
+    <link rel="preload" href="/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <!-- The serif sets the edition's headlines above the fold, so it is fetched with the page
+         rather than discovered after the first text has been laid out. -->
+    <link rel="preload" href="/fonts/literata-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
+  </head>
+  <body class="bg-[#f6f1e7] text-[#1c1a17] overflow-x-clip w-full max-w-full antialiased min-h-screen">
+    <div id="root" class="bg-[#f6f1e7] text-[#1c1a17] overflow-x-clip w-full max-w-full min-h-screen"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

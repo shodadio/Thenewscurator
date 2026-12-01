@@ -1,0 +1,890 @@
+@import "tailwindcss";
+
+/* Two self-hosted variable families, no third-party requests.
+
+   Inter carries the interface: chrome, buttons, metadata, summaries. `font-display: optional`
+   means the browser either has it within ~100ms or keeps the fallback for that page load —
+   the chrome never changes face after it is painted.
+
+   Literata carries what the reader actually reads: article bodies and article titles
+   in the Today edition, the Feeds stream, and the Saved queue
+   (and the wordmark, which was already asking for a serif). It is a text-first serif drawn in
+   an optical-size axis, so the same file sets a headline at 24px and a paragraph at 18px
+   properly. It uses `swap` rather than `optional`: on a reading app the wrong face on the
+   first screen is worse than one quiet swap as the page settles. */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: optional;
+  src: url('/fonts/inter-latin-wght-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Inter';
+  font-style: italic;
+  font-weight: 100 900;
+  font-display: optional;
+  src: url('/fonts/inter-latin-wght-italic.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Literata';
+  font-style: normal;
+  font-weight: 200 900;
+  font-display: swap;
+  src: url('/fonts/literata-latin-wght-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Literata';
+  font-style: italic;
+  font-weight: 200 900;
+  font-display: swap;
+  src: url('/fonts/literata-latin-wght-italic.woff2') format('woff2');
+}
+
+/* The serif utility is a real serif now, so `font-serif` on a headline or the nameplate lands
+   on the same face the reader reads prose in. Numbers stay in Inter even where they are set
+   large: a figure is data, and the weekly review's own heading carries the editorial voice.
+   `font-mono` stays on Inter too — the app has no code to set, only timestamps to align. */
+@theme {
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, system-ui, sans-serif;
+  --font-serif: 'Literata', Georgia, serif;
+  --font-mono: 'Inter', ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+/* The edition is paper, not slate: the browsing screens (Today, Feeds, Saved, Sources,
+   Settings) are a printed page — ink #1c1a17 on #f6f1e7 — so they read in black and white.
+   The single amber accent (#8a5a24, shared with the reader's light theme) marks publication
+   credits, the editor's outside-the-bubble flag, and focus rings. Other states (saved, read,
+   synced, failed, unread) are weight, a mark, or a word. */
+html,
+body,
+#root {
+  background-color: #f6f1e7;
+  color: #1c1a17;
+  overflow-x: hidden;
+  overflow-x: clip;
+  width: 100%;
+  max-width: 100vw;
+  margin: 0;
+  padding: 0;
+  -webkit-overflow-scrolling: touch;
+}
+
+:root {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, system-ui, sans-serif;
+  letter-spacing: -0.012em;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  background-color: #f6f1e7;
+  color-scheme: light;
+}
+
+body {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+/* iPhone safe-area handling (notch, status bar, home indicator) */
+.safe-header {
+  padding-top: max(0.75rem, env(safe-area-inset-top));
+}
+
+.safe-reader-header {
+  padding-top: max(1rem, env(safe-area-inset-top));
+}
+
+.safe-toast {
+  bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
+}
+
+/* Sits above the toast so a build notice never covers an Undo action. */
+.safe-update {
+  bottom: calc(9rem + env(safe-area-inset-bottom, 0px));
+}
+
+.safe-dock {
+  bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+
+/* The dock is a row of buttons on a dark pill, so it takes the app's accent as its focus ring.
+   The browser's default blue rectangle read as a rendering fault rather than a focus cue. */
+.safe-dock button:focus-visible {
+  outline: 2px solid #8a5a24;
+  outline-offset: 2px;
+  border-radius: 0.85rem;
+}
+
+.safe-modal {
+  padding-top: max(0.75rem, env(safe-area-inset-top));
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+
+.safe-main {
+  padding-bottom: calc(10rem + env(safe-area-inset-bottom));
+}
+
+/* Above the dock's breakpoint the sections live in the masthead, so nothing needs clearing. */
+@media (min-width: 768px) {
+  .safe-main {
+    padding-bottom: 4rem;
+  }
+}
+
+/* ---- The paper's rules ---------------------------------------------------
+   The masthead divides its name from its dateline with two rules: a heavier line with a
+   hairline under it. Every section across the paper carries the same pair, so a reader moving
+   from Today to Saved to Sources to Settings sees one rule doing the same job each time,
+   rather than a hairline in one place and a plain border in another.
+
+   `paper-rule` paints the pair on a block's top edge, in place of a `border-t`, and leaves
+   the block's own padding alone — a section keeps its `pt-4` or `pt-5` exactly as it was.
+   A standalone divider draws the same pair with two spans, the way the masthead does. */
+.paper-rule {
+  position: relative;
+  border-top: 2px solid rgba(28, 26, 23, 0.5);
+}
+
+.paper-rule::before {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background-color: rgba(28, 26, 23, 0.2);
+  pointer-events: none;
+}
+
+/* The same pair under a page's heading: Saved, Sources, Feeds and Settings each open with a
+   title row, and the rule beneath it is the masthead's, facing the same way — the heavier
+   line first, the hairline under it. The hairline sits just outside the border, in the space
+   the page already keeps below the heading, so the two rules stay 3px apart there too. */
+.paper-rule-bottom {
+  position: relative;
+  border-bottom: 2px solid rgba(28, 26, 23, 0.5);
+}
+
+.paper-rule-bottom::after {
+  content: '';
+  position: absolute;
+  bottom: -5px;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background-color: rgba(28, 26, 23, 0.2);
+  pointer-events: none;
+}
+
+/* The first story of a stream opens directly under the page's paired rule, so its own hairline
+   would draw a third line a few pixels below the pair and read as a stray rule. The story
+   after it, and every one after that, keeps the line that divides them. */
+.paper-stream > :first-child {
+  border-top-width: 0;
+}
+
+/* Settings keeps the paper's shape as well as its colour: panels, alerts and controls inside
+   it take a printed corner of two pixels in place of a card's twelve, so the page runs from
+   the masthead down without a single rounded surface. Pills, dots and avatars stay round —
+   they are marks, not surfaces.
+
+   Scoped in one place rather than restated on each of the many panels the page holds, so a
+   panel added later is squared too and none is left as the odd card out. */
+.paper-panels :where(.rounded-lg, .rounded-xl, .rounded-2xl, .rounded-3xl) {
+  border-radius: 2px;
+}
+
+/* ---- The masthead's controls ---------------------------------------------
+   Refresh and Settings are the two things the masthead can do, so they are drawn
+   the same on every screen and placed as one pair, instead of one floating at each
+   end of the wordmark. Each is a printed stamp: a hairline the colour of the rules
+   framing it, squared to two pixels like every panel on the paper. The stamp is
+   36px of ink inside a full 44px touch area, so the control is a box on the page
+   rather than a bare glyph in the margin. */
+.masthead-control {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  color: #3f3a33;
+  -webkit-tap-highlight-color: transparent;
+  transition: color 140ms ease;
+}
+
+.masthead-stamp {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 1px solid rgba(28, 26, 23, 0.28);
+  border-radius: 2px;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.masthead-control:hover {
+  color: #1c1a17;
+}
+
+.masthead-control:hover .masthead-stamp {
+  border-color: rgba(28, 26, 23, 0.6);
+  background-color: rgba(28, 26, 23, 0.05);
+}
+
+/* Under the finger, and on the page the control stands for (Settings is marked
+   aria-pressed while its own page is open): the stamp fills a little, so the
+   mark carries the state instead of the glyph alone. */
+.masthead-control:active .masthead-stamp,
+.masthead-control[aria-pressed="true"] .masthead-stamp {
+  border-color: rgba(28, 26, 23, 0.6);
+  background-color: rgba(28, 26, 23, 0.08);
+}
+
+.masthead-control:disabled {
+  opacity: 0.45;
+}
+
+.masthead-control:focus-visible {
+  outline: 2px solid #8a5a24;
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+/* ---- Reader appearance ---------------------------------------------------
+   The reader is the one screen read for minutes at a time, so it carries its own
+   colours: three low-glare themes, a humanist serif body by default, and a size the
+   reader picks. Everything in the reader hangs off these variables — header, progress
+   bar and end mark included — so the chrome never introduces a second surface. */
+.reader-surface {
+  --reader-bg: #f7f3ea;
+  --reader-ink: #242320;
+  --reader-muted: #6e6a63;
+  --reader-line: rgba(36, 35, 32, 0.16);
+  --reader-track: rgba(36, 35, 32, 0.08);
+  --reader-panel: #f2ece0;
+  --reader-accent: #8a5a24;
+  --reader-negative: #a6432f;
+  background-color: var(--reader-bg);
+  color: var(--reader-ink);
+  color-scheme: light;
+  /* The page behind the reader is dark, so scrolling must not chain out to it and show a
+     slate band above a cream page. */
+  overscroll-behavior: contain;
+  /* `overflow-y: auto` alone would leave the other axis scrollable too, so one long address
+     in the body would let the whole page — header and masthead included — slide sideways.
+     The reader is a page you scroll down, never across. */
+  overflow-x: hidden;
+  /* Fade the page in with opacity alone: a transform here would become the containing block
+     for the floating listening bar, which would then scroll away with the article. */
+  animation: reader-fade 220ms ease-out both;
+}
+
+@keyframes reader-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.reader-surface[data-reader-theme="dark"] {
+  --reader-bg: #1a1d24;
+  --reader-ink: #d8d6d0;
+  --reader-muted: #8c8f96;
+  --reader-line: rgba(216, 214, 208, 0.16);
+  --reader-track: rgba(216, 214, 208, 0.1);
+  --reader-panel: #21252e;
+  --reader-accent: #d9a55f;
+  --reader-negative: #e08a7a;
+  color-scheme: dark;
+}
+
+.reader-surface[data-reader-theme="sepia"] {
+  --reader-bg: #efe4ce;
+  --reader-ink: #362d24;
+  --reader-muted: #7a6c5d;
+  --reader-line: rgba(54, 45, 36, 0.18);
+  --reader-track: rgba(54, 45, 36, 0.1);
+  --reader-panel: #e8dcc2;
+  --reader-accent: #8a5b2b;
+  --reader-negative: #9a4430;
+  color-scheme: light;
+}
+
+/* The reader is the same paper, so it takes the same printed corner: the appearance panel,
+   the listening bar and the buttons set on the article drop the app's twelve-pixel card for
+   two pixels. Only the shape is set here — every colour is the reader's own — so the rule
+   holds in all three themes. Pills stay round: they are marks, not surfaces. */
+.reader-surface :where(.rounded-lg, .rounded-xl, .rounded-2xl, .rounded-3xl) {
+  border-radius: 2px;
+}
+
+.reader-surface ::selection {
+  background-color: color-mix(in srgb, var(--reader-accent) 24%, transparent);
+  color: var(--reader-ink);
+}
+
+/* The reader focuses its back button when an article opens, so the browser's default focus
+   outline would paint a hard black box on a cream page. Keep the outline — it is how a
+   keyboard reader finds their place — and give it the theme's accent. */
+.reader-surface :focus-visible {
+  outline: 2px solid var(--reader-accent);
+  outline-offset: 2px;
+}
+
+.reader-header {
+  background-color: color-mix(in srgb, var(--reader-bg) 94%, transparent);
+  border-color: var(--reader-line);
+}
+
+.reader-ink { color: var(--reader-ink); }
+.reader-dim { color: var(--reader-muted); }
+.reader-border { border-color: var(--reader-line); }
+.reader-accent { color: var(--reader-accent); }
+.reader-panel { background-color: var(--reader-panel); border-color: var(--reader-line); }
+.reader-track { background-color: var(--reader-track); }
+
+/* The reader's progress line grows across the top of the page. The unread part is a single
+   hairline rather than a tinted bar — at 4px a tinted rule reads as a smudge on a cream page —
+   but it is a line the whole way across, so the furthest-read mark sits on something instead of
+   floating in the margin as a lone speck. */
+.reader-header-progress {
+  background-image: linear-gradient(to top, var(--reader-line) 1px, transparent 1px);
+}
+.reader-fill { background-color: var(--reader-accent); }
+/* The furthest-read tick on the same line: the fill follows the scroll, the ink mark keeps the
+   deepest point reached, so a piece read to the end still shows how far it got after scrolling
+   back to the top. */
+.reader-furthest { background-color: var(--reader-ink); }
+
+/* The spoken paragraph lifts off the page as a soft wash rather than a ruled box. The wash is
+   drawn with a shadow as well as a background, so it can bleed into the margin without any of
+   the text moving when the voice reaches the next paragraph. */
+.reader-speaking {
+  background-color: color-mix(in srgb, var(--reader-accent) 9%, transparent);
+  box-shadow: 0 0 0 0.55rem color-mix(in srgb, var(--reader-accent) 9%, transparent);
+  border-radius: 2px;
+}
+
+.reader-dim-button { color: var(--reader-muted); }
+.reader-dim-button:hover { color: var(--reader-ink); }
+
+/* Header controls are bare icons: no outline at rest, a quiet tint under the finger. */
+.reader-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 999px;
+  color: var(--reader-muted);
+  transition: color 140ms ease, background-color 140ms ease;
+}
+
+.reader-icon:hover {
+  color: var(--reader-ink);
+  background-color: var(--reader-track);
+}
+
+.reader-icon.is-on { color: var(--reader-accent); }
+
+.reader-strong { color: var(--reader-ink); }
+.reader-strong:hover { color: var(--reader-accent); }
+
+/* Publication names should read as clear credits across every story surface. */
+.publication-title {
+  color: #8a5a24;
+  font-weight: 700;
+}
+
+.reader-link { color: var(--reader-accent); }
+.reader-link:hover { color: var(--reader-ink); }
+
+/* One button shape for every control that sits on the reading surface: outlined at rest,
+   accent-tinted when it is switched on. */
+.reader-button {
+  border-color: var(--reader-line);
+  color: var(--reader-muted);
+  background-color: transparent;
+}
+
+.reader-button:hover {
+  color: var(--reader-ink);
+  border-color: var(--reader-accent);
+}
+
+.reader-button[aria-pressed="true"],
+.reader-button.is-on {
+  color: var(--reader-accent);
+  border-color: var(--reader-accent);
+  background-color: color-mix(in srgb, var(--reader-accent) 12%, transparent);
+}
+
+.reader-button[data-sentiment="less"][aria-pressed="true"] {
+  color: var(--reader-negative);
+  border-color: var(--reader-negative);
+  background-color: color-mix(in srgb, var(--reader-negative) 12%, transparent);
+}
+
+/* Reader votes are ink marks rather than buttons: at rest they share the muted ink of the
+   other footer actions, and when chosen they take the theme's accent (or its negative). */
+.reader-feedback-on { color: var(--reader-accent); }
+.reader-feedback-on[data-sentiment="less"] { color: var(--reader-negative); }
+
+.reader-play {
+  background-color: var(--reader-accent);
+  color: var(--reader-bg);
+}
+
+.reader-play:hover { opacity: 0.88; }
+
+.reader-stop { color: var(--reader-muted); }
+.reader-stop:hover {
+  color: var(--reader-negative);
+  background-color: var(--reader-track);
+}
+
+/* The article is one column: masthead, prose, end mark and footer all share a single
+   62-character measure, so nothing sits indented from the text it belongs to. `ch` is
+   measured in the column's own face and size, which is why the column carries both — the
+   2.5rem is the side padding inside the column's border box. */
+.reader-column {
+  max-width: calc(62ch + 2.5rem);
+  width: 100%;
+  margin-inline: auto;
+  font-size: 1.125rem;
+}
+
+/* ---- Reader masthead ------------------------------------------------------
+   The publication arrives as a thing you recognise: its avatar beside its name, then the
+   headline at display size. Nothing here is framed, so the page opens like a page. */
+.reader-avatar {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background-color: var(--reader-track);
+  color: var(--reader-muted);
+  box-shadow: inset 0 0 0 1px var(--reader-line);
+}
+
+.reader-avatar img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.reader-avatar-initials {
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+/* A lead image is the article's own, cropped to a steady band so a portrait or a wide photo
+   both land in the same place on the page. */
+.reader-figure img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 2px;
+  background-color: var(--reader-track);
+}
+
+/* A picture inside the piece is shown whole rather than cropped to a band: a chart's edges and
+   labels are the point, so the image keeps its own proportion. */
+.reader-body-figure img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 2px;
+  background-color: var(--reader-track);
+}
+
+/* A table the piece published keeps its columns; a narrow phone scrolls it sideways inside its
+   own box instead of widening the page. */
+.reader-table-wrap {
+  margin-bottom: 1.45em;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.reader-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.86rem;
+  line-height: 1.45;
+  color: var(--reader-ink);
+}
+
+.reader-table th,
+.reader-table td {
+  padding: 0.5rem 0.65rem;
+  border-bottom: 1px solid var(--reader-line);
+  text-align: left;
+  vertical-align: top;
+  white-space: nowrap;
+}
+
+.reader-table th {
+  font-weight: 600;
+  border-bottom-color: var(--reader-accent);
+}
+
+/* The curator's line is an aside, not a card: a hairline above, then a label and a sentence
+   in the same ink as the page. */
+.reader-note {
+  padding-top: 1.1rem;
+  border-top: 1px solid var(--reader-line);
+}
+
+/* A video the piece carries. It keeps the article's measure and its corners, so a player reads
+   as part of the page rather than as a box pasted into it. The frame and the still share one
+  16:9 box, because a player that changes the page's height when it loads moves the words under
+   the reader's eye. */
+.reader-video {
+  margin-inline: 0;
+}
+
+.reader-video video,
+.reader-video-frame {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: 0;
+  border-radius: 2px;
+  background-color: var(--reader-track);
+}
+
+.reader-video video {
+  object-fit: contain;
+}
+
+.reader-video-frame iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: inherit;
+}
+
+.reader-video-still {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border: 0;
+  border-radius: 2px;
+  background-color: var(--reader-track);
+  box-shadow: inset 0 0 0 1px var(--reader-line);
+  color: var(--reader-ink);
+  cursor: pointer;
+}
+
+.reader-video-still:hover { box-shadow: inset 0 0 0 1px var(--reader-accent); }
+
+.reader-video-still img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.7;
+}
+
+.reader-video-play {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 999px;
+  background-color: var(--reader-accent);
+  color: var(--reader-bg);
+  padding-left: 0.15rem;
+}
+
+/* Without a still from the publisher the still is a plain slide, so the label carries the row. */
+.reader-video-caption {
+  position: absolute;
+  bottom: 0.75rem;
+  left: 0.9rem;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--reader-ink);
+  opacity: 0.75;
+}
+
+.reader-video-fallback {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  border-radius: 2px;
+  border: 1px solid var(--reader-line);
+  padding-inline: 0.9rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--reader-ink);
+  text-decoration: none;
+}
+
+.reader-video-fallback:hover { border-color: var(--reader-accent); color: var(--reader-accent); }
+
+.reader-video-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-top: 0.6rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--reader-muted);
+  text-decoration: none;
+}
+
+.reader-video-open:hover { color: var(--reader-accent); }
+
+.reader-listen-trigger { color: var(--reader-accent); }
+.reader-listen-trigger:hover { color: var(--reader-ink); }
+
+/* The paragraph rule gives each thought its own block without the eye losing the previous one. */
+.reader-body {
+  line-height: 1.72;
+  color: var(--reader-ink);
+  text-wrap: pretty;
+}
+
+.reader-body p { margin-bottom: 1.45em; }
+.reader-body > p:last-child { margin-bottom: 0; }
+
+/* A heading, a list and a quotation are the page's own divisions, so they keep the roles they had
+   on the publisher's page: the type steps up for a heading, an item gets a hanging marker, and a
+   quotation sits inside the measure on a rule. All three keep the body's measure and its margin
+   rhythm, so the column still reads as one page rather than a stack of pieces. */
+.reader-body h2,
+.reader-body h3 {
+  margin: 2.1em 0 0.65em;
+  font-weight: 600;
+  line-height: 1.24;
+  letter-spacing: -0.012em;
+}
+
+.reader-body h2 { font-size: 1.28em; }
+.reader-body h3 { font-size: 1.1em; }
+
+.reader-body > h2:first-child,
+.reader-body > h3:first-child { margin-top: 0; }
+
+.reader-body ul,
+.reader-body ol {
+  margin: 0 0 1.45em;
+  padding-left: 1.35em;
+}
+
+.reader-body ul { list-style: disc; }
+.reader-body ol { list-style: decimal; }
+
+.reader-body li {
+  margin-bottom: 0.5em;
+  padding-left: 0.25em;
+}
+
+.reader-body li::marker { color: var(--reader-muted); }
+.reader-body li:last-child { margin-bottom: 0; }
+
+.reader-body blockquote {
+  margin: 0 0 1.45em;
+  padding-left: 1.1em;
+  border-left: 2px solid var(--reader-accent);
+  font-style: italic;
+}
+
+.reader-body > h2:last-child,
+.reader-body > h3:last-child,
+.reader-body > ul:last-child,
+.reader-body > ol:last-child,
+.reader-body > blockquote:last-child { margin-bottom: 0; }
+
+/* A pasted address or an unspaced token has nowhere to break, so it used to push the column
+   past the edge of the phone. Break inside the word instead of moving the page. */
+.reader-heading,
+.reader-body p,
+.reader-body h2,
+.reader-body h3,
+.reader-body li,
+.reader-body blockquote {
+  overflow-wrap: anywhere;
+}
+
+/* Opening a piece moves focus to the headline, so a screen reader starts at the top. The page's
+   focus ring then draws a box around the title, which reads as a mistake rather than a focus
+   cue — a headline is not a control — so the heading alone gives the ring up. Every control on
+   the page keeps its own. */
+.reader-heading:focus-visible {
+  outline: none;
+}
+
+/* The full-screen sheets and the settings screen are read top to bottom like a page, so they
+   scroll that way only: a long address or unspaced token breaks inside the panel rather than
+   widening it, which is what let a phone drag the reading view sideways. */
+.no-sideways {
+  overflow-x: hidden;
+  overflow-wrap: anywhere;
+}
+
+/* Aloud controls sit above the page, reachable from any scroll position, and clear of the
+   phone's home indicator. */
+.reader-listen {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: calc(0.85rem + env(safe-area-inset-bottom, 0px));
+  z-index: 40;
+  padding-inline: 0.75rem;
+  animation: curator-fade-in 200ms ease-out both;
+}
+
+.reader-listen-card {
+  overflow: hidden;
+  border-radius: 2px;
+  border: 1px solid var(--reader-line);
+  background-color: var(--reader-panel);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: 0 20px 44px -20px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.14);
+}
+
+.reader-footer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+/* The one way off the page, shaped as the closing action rather than a link in the margin. */
+.reader-original {
+  color: var(--reader-ink);
+  background-color: color-mix(in srgb, var(--reader-ink) 7%, transparent);
+}
+
+.reader-original:hover {
+  background-color: color-mix(in srgb, var(--reader-ink) 13%, transparent);
+}
+
+/* A source icon that exists only at 16 pixels has no sharper copy to fetch, so it is drawn as
+   crisp pixels instead of a blurred upscale. */
+img[data-tiny-icon] {
+  image-rendering: pixelated;
+}
+
+/* A link that lives in the prose rather than the chrome: the sentence keeps its own ink, and
+   the accent marks only the words that leave the page. */
+.reader-inline-link {
+  color: var(--reader-accent);
+  /* An address has no spaces to break at, so it wraps mid-token rather than running off
+     the side of a phone. */
+  overflow-wrap: anywhere;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+  text-decoration-color: color-mix(in srgb, var(--reader-accent) 45%, transparent);
+}
+
+.reader-inline-link:hover,
+.reader-inline-link:focus-visible {
+  color: var(--reader-ink);
+  text-decoration-color: currentColor;
+}
+
+/* The reading face, shipped: Literata roman + italic live in /fonts. `letter-spacing: normal`
+   matters: the app tightens Inter by -0.012em at the root, which a text serif should not
+   inherit. Optical sizing is the variable font's own default, so it needs no declaration. */
+.reader-serif {
+  font-family: 'Literata', Georgia, serif;
+  letter-spacing: normal;
+}
+
+.reader-sans {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, system-ui, sans-serif;
+  letter-spacing: -0.005em;
+}
+
+/* The mono utility's family comes from the theme (Inter); only the figures need saying here:
+   timestamps and counts should not jitter as they tick. */
+.font-mono {
+  font-feature-settings: "tnum";
+}
+
+/* Motion here is decoration — fade-ins, pulsing dots, spinners and hover scales — so it all
+   stops for readers who ask their device to reduce motion. */
+@keyframes curator-fade-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+
+.animate-fade-in {
+  animation: curator-fade-in 260ms ease-out both;
+}
+
+/* Horizontal carousels keep scrolling but lose the scrollbar that cuts through the content. */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .animate-fade-in {
+    animation: none !important;
+    opacity: 1;
+  }
+
+  .animate-pulse,
+  .animate-spin,
+  .animate-bounce {
+    animation: none !important;
+  }
+
+  .group:hover .group-hover\:scale-105,
+  .group-hover\:scale-105:hover {
+    transform: none !important;
+  }
+}
+
+/* iOS zooms the whole page when a focused field's text is under 16px, which pushes a modal
+   off-screen mid-form. Phone-width fields ask for text at 16px and still render at text-xs
+   on desktop. */
+@media (max-width: 640px) {
+  input:not([type="range"]):not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
