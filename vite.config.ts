@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'path';
 import { execSync } from 'node:child_process';
 import {defineConfig, type Plugin, type ResolvedConfig} from 'vite';
-import { BUILD_INFO_FILE, commitFromEnv, noteFromEnv } from './lib/buildInfo.ts';
+import { BUILD_INFO_FILE, DEFAULT_REPO, commitFromEnv, noteFromEnv } from './lib/buildInfo.ts';
 import type { BuildStampInfo } from './lib/buildStamp.ts';
 
 // Keep the full Git SHA when the build host provides it, so it can be compared with main in GitHub.
@@ -27,7 +27,7 @@ const buildId = commit
 
 // The repository this bundle came from, so the stamp in Settings names its source as well
 // as its version. A GitHub build supplies this; local builds fall back to the project repo.
-const repository = process.env.GITHUB_REPOSITORY || 'shodadio/Curate';
+const repository = process.env.GITHUB_REPOSITORY || DEFAULT_REPO;
 
 // The server cannot read .git and cannot see build args, so the build leaves its identity next
 // to the bundle. GET /api/version reads this file.

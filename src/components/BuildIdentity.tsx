@@ -4,7 +4,7 @@ import { formatBuildStamp, type BuildStampInfo } from '../../lib/buildStamp';
 import { compareBuildWithMain, type UpstreamReport } from '../../lib/upstream';
 import { fetchMainCommit } from '../buildUpdate';
 
-const GITHUB_REPO_URL = 'https://github.com/shodadio/Curate';
+const GITHUB_REPO_URL = 'https://github.com/shodadio/Thenewscurator';
 
 function formattedBuildTime(value: string): string {
   const timestamp = Date.parse(value);

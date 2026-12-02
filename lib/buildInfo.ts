@@ -6,7 +6,7 @@ import path from 'node:path';
 import { normalizeNote, parseBuildStamp, type BuildStampInfo } from './buildStamp.ts';
 
 export const BUILD_INFO_FILE = 'build-info.json';
-export const DEFAULT_REPO = 'shodadio/Curate';
+export const DEFAULT_REPO = 'shodadio/Thenewscurator';
 
 // The first non-empty value names the commit supplied by a build host. SOURCE_COMMIT remains the
 // documented override; full commit hashes are retained in build-info.json.

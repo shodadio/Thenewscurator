@@ -12,7 +12,7 @@ import {
   readBuildInfo,
 } from '../lib/buildInfo.ts';
 
-const REPO = 'shodadio/Curate';
+const REPO = 'shodadio/Thenewscurator';
 const BUILT_AT = '2026-11-20T07:23:00.000Z';
 const FULL_COMMIT = '0123456789abcdef0123456789abcdef01234567';
 

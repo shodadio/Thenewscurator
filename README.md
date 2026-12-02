@@ -1,604 +1,404 @@
-# Curator — Reading Editor & Intelligent RSS Digest
+# The News Curator
 
 [![TypeScript](https://img.shields.io/badge/TypeScript-7.x-3178c6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![React](https://img.shields.io/badge/React-19-61dafb?logo=react&logoColor=black)](https://react.dev/)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-v4-38bdf8?logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
 [![Express](https://img.shields.io/badge/Express-4.x-000000?logo=express&logoColor=white)](https://expressjs.com/)
-[![Google GenAI SDK](https://img.shields.io/badge/@google/genai-3.3-4285f4?logo=google&logoColor=white)](https://ai.google.dev/)
+[![Google GenAI SDK](https://img.shields.io/badge/@google/genai-3.3-4284f4?logo=google&logoColor=white)](https://ai.google.dev/)
 [![PWA Ready](https://img.shields.io/badge/PWA-Ready-5A0FC8?logo=pwa&logoColor=white)](https://web.dev/progressive-web-apps/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-amber.svg)](LICENSE)
 
-> **Curator** is a calm, finite reading editor that turns unmanageable RSS streams, Substacks, and web publications into an elegant, focused daily digest. Designed around editorial intentionality rather than algorithmic engagement loops, it selects high-signal articles on each refresh, balances your intellectual diet with serendipitous perspectives, and provides instant fallback safeguards for signal tuning.
+> **The News Curator** is a news-focused, self-tuning RSS reader. It reads the day's newsroom feeds, folds the same event from several outlets into one story, and sets a finite front page — five, eight or fifteen stories — that you upvote and downvote until it knows what you actually read. When the page ends, you are done.
+
+It grew out of a general-interest reading digest called Curate. The engine, the sources it ships with and the page you land on are now tuned for news: a dated edition rather than an endless stream.
 
 ---
 
-## Table of Contents
+## Contents
 
-- [Editorial Philosophy](#editorial-philosophy)
-- [Key Features](#key-features)
-  - [1. Daily Curated Digest](#1-daily-curated-digest)
-  - [2. Deliberate Stretch ("Out of the Bubble" picks)](#2-deliberate-stretch-out-of-the-bubble-picks)
-  - [3. Signal Tuning with Undo Safeguards](#3-signal-tuning-with-undo-safeguards)
-  - [4. Google Search RSS Discovery & Feed Synthesis](#4-google-search-rss-discovery--feed-synthesis)
-  - [5. Outbound SSRF Hardening & Network Security](#5-outbound-ssrf-hardening--network-security)
-  - [6. Provider-Configurable Curation & Semantic Ranking](#6-provider-configurable-curation--semantic-ranking)
-  - [7. OPML Import & Export](#7-opml-import--export)
-  - [8. Distraction-Free Reader & Read Aloud](#8-distraction-free-reader--read-aloud)
-  - [9. Mobile & iOS Safari Viewport Hardening](#9-mobile--ios-safari-viewport-hardening)
-  - [10. Progressive Web App (PWA) Support](#10-progressive-web-app-pwa-support)
-  - [11. Your Library: Search, Archive, Backup and Storage](#11-your-library-search-archive-backup-and-storage)
-- [System Architecture](#system-architecture)
-- [API Reference](#api-reference)
-  - [`POST /api/curate`](#post-apicurate)
-  - [`POST /api/calibrate`](#post-apicalibrate)
-  - [`POST /api/feed-stream`](#post-apifeed-stream)
-  - [`POST /api/source-descriptions`](#post-apisource-descriptions)
-  - [`POST /api/article-text`](#post-apiarticle-text)
-  - [`POST /api/article-texts`](#post-apiarticle-texts)
-  - [`POST /api/article-authors`](#post-apiarticle-authors)
-  - [`POST /api/check-feed`](#post-apicheck-feed)
-  - [`POST /api/resolve-feed`](#post-apiresolve-feed)
-  - [`POST /api/discover-sources`](#post-apidiscover-sources)
-  - [`POST /api/parse-opml`](#post-apiparse-opml)
-  - [`POST /api/test-provider`](#post-apitest-provider)
-  - [`POST /api/list-models`](#post-apilist-models)
-  - [`GET /api/generated-feed`](#get-apigenerated-feed)
-  - [`GET /api/favicon`](#get-apifavicon)
-  - [`GET /api/version`](#get-apiversion)
-  - [`GET /api/main`](#get-apimain)
-  - [`GET /api/health`](#get-apihealth)
-  - [`GET /api/semantic-status`](#get-apisemantic-status)
-  - [`GET /api/usage`](#get-apiusage)
-- [Getting Started](#getting-started)
-  - [Prerequisites](#prerequisites)
-  - [Installation](#installation)
-  - [Environment Variables](#environment-variables)
-  - [Running Locally](#running-locally)
-  - [Production Deployment](#production-deployment)
-- [Available Scripts](#available-scripts)
-- [Privacy & Local Persistence](#privacy--local-persistence)
+- [Why a news curator](#why-a-news-curator)
+- [What it does](#what-it-does)
+  - [A finite front page](#a-finite-front-page)
+  - [One story, several outlets](#one-story-several-outlets)
+  - [Voting that tunes the desk](#voting-that-tunes-the-desk)
+  - [Teaching it in three steps](#teaching-it-in-three-steps)
+  - [Sources](#sources)
+  - [The reader](#the-reader)
+  - [Your library](#your-library)
+- [Which newsrooms it starts with](#which-newsrooms-it-starts-with)
+- [How an edition is chosen](#how-an-edition-is-chosen)
+- [Architecture](#architecture)
+- [API reference](#api-reference)
+- [Getting started](#getting-started)
+- [Production](#production)
+- [Available scripts](#available-scripts)
+- [Privacy and local persistence](#privacy-and-local-persistence)
 - [License](#license)
 
 ---
 
-## Editorial Philosophy
+## Why a news curator
 
-Modern digital reading is burdened by infinite feeds, engagement algorithms, and ad-incentivized outrage. Standard RSS readers often amplify this problem by accumulating unread counters that induce guilt and information fatigue.
+News readers usually fail in one of two ways: an infinite feed that never ends, or an unread count that turns reading into a chore. Neither is an editorial decision.
 
-**Curator** reintroduces the classic ritual of the **finite daily edition**:
-- **Finite editions**: Choose between 3, 5, 8, 12, or 15 high-signal pieces each day. When you reach the bottom, you are done for the day.
-- **Editorial signal over clickbait**: Evaluates articles based on analytical depth, evergreen value, and original reporting rather than sensationalism.
-- **Deliberate stretch by design**: The digest includes "Out of the Bubble" selections from history, philosophy, design, and economics — tuned by the **Serendipity** slider in the Today controls — to prevent intellectual echo chambers.
-- **Forgiving user controls**: Any negative preference signal (such as clicking "Fewer like this") provides an immediate inline undo confirmation and interactive toast fallback, ensuring accidental taps never purge content permanently.
+The News Curator makes one instead:
 
----
-
-## Key Features
-
-### 1. Daily Curated Digest
-- **Configurable Daily Issue**: Select your target reading load (3, 5, 8, 12, or 15 articles) with estimated reading times and categorized tags.
-- **Dynamic Summaries**: Automatically generates concise, informative executive summaries and reading notes.
-- **Editorial Ranking**: Scores articles on analytical density, source reputation, topic diversity, and personal reading history.
-
-### 2. Deliberate Stretch ("Out of the Bubble" picks)
-- The Today controls label the dial **Serendipity**. The picks themselves appear once, as the edition's one inset aside — **Deliberate stretch** — set at the turn of the page, after the second reads and before the index, rather than appended as a second stack at the end.
-- Deliberately identifies and highlights articles outside your standard reading habits.
-- Pulls from foundational domains such as long-term thinking, political philosophy, urbanism, and deep history to challenge assumptions and spark creative cross-pollination.
-
-### 3. Signal Tuning with Undo Safeguards
-- **Streamlined Icon-Only Controls**: Clean, minimalist thumbs-up and thumbs-down icon buttons on cards keep the layout uncluttered without extraneous "More" or "Less" text labels.
-- **More Like This**: Boosts weights for related topics and source categories (the button fills ink on activation).
-- **Fewer Like This**: Deprioritizes recurring themes without abrupt card deletion (the button fills ink on activation — state is weight and word, never colour).
-- **Undo fallback**:
-  - When clicking "Fewer", the card morphs into an inline placeholder with an **Undo** button and a dismiss option.
-  - A toast notification appears with a direct one-click **Undo** action.
-  - Inside the reader modal, clicking "Fewer" preserves your place and shows an **Undo** button without closing the article.
-
-### 4. Google Search RSS Discovery & Feed Synthesis
-- **Search Authors & Outlets**: Enter the name of any publication, thinker, or newsletter (e.g., *Stratechery*, *Marginal Revolution*, *Dan Luu*).
-- **RSS Availability Check**: Powered by Google Search grounding to detect whether the site provides native RSS/Atom feeds, Substack endpoints, or WordPress feeds.
-- **Two Ways Out to the Web**: a grounded Google Search for readers who add their own Gemini key, and — for a deployment that owns one — an Apify token that searches through Apify's Google Search actor when no key answers, so the search still reaches the open web rather than a fixed list. Either way the results are publications, and each is probed for a real feed before it is offered.
-- **Add by Site Address**: paste a publication's own address in **Add Source** and Curator finds its feed for you — the links the page advertises first, then the conventional feed paths, including those below a section address like `/blog`. A podcast platform publishes episodes, not feeds, so a Spotify show page (which names its show) is looked up by that name in the podcast directory, and an Apple Podcasts page gives the feed address from its own data. Either way the feed is read before the source is added, so the show can be added from the link at hand. A feed address is still used exactly as given.
-- **Automatic Feed Synthesis**: For publications without native feeds, Curator extracts article links and generates a clean, parsable RSS 2.0 XML endpoint via `/api/generated-feed`.
-
-### 5. Outbound SSRF Hardening & Network Security
-- **DNS Lookup Guard (`guardedLookup`)**: Verifies all resolved IP addresses at connect time to prevent DNS rebinding attacks.
-- **Private Address Blocking**: Rejects connections to loopback (`127.0.0.0/8`, `::1`), private ranges (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `fc00::/7`), CGNAT (`100.64.0.0/10`), link-local/cloud metadata (`169.254.0.0/16`, `fe80::/10`, `metadata.google.internal`), and multicast addresses.
-- **Safe Redirect Resolution**: Limits redirect hops to 4 with re-validation on every hop.
-- **Payload Size Cap**: Enforces a strict 2MB maximum page download limit (`MAX_PAGE_BYTES`) to prevent denial-of-service memory exhaustion. A feed is read whole, because its last item ends at the end of the document, so it gets a larger 8MB ceiling (`MAX_FEED_BYTES`); a publication may ship its entire archive in one feed, which the page ceiling would silently drop.
-- **An Unchanged Feed Is Not Downloaded Again**: the feed cache keeps the `ETag` and `Last-Modified` a feed answered with, so a read after its five-minute window asks whether the feed changed instead of fetching it whole. A `304` reuses the parsed stories already held, which means an archive-sized feed that nobody touched costs one header exchange rather than megabytes — the size ceiling then only applies to a feed that actually grew. A feed that sends neither header, or a manual refresh, is still read in full. A copy is also read whole once it is half a day old, even if the feed keeps answering `304`, so a validator that never changes cannot freeze a publication's stream.
-
-### 6. Provider-Configurable Curation & Semantic Ranking
-- Digest curation can use a configurable OpenAI-compatible chat endpoint, Anthropic, optional Gemini, or the built-in deterministic engine.
-- Semantic ranking uses a separately configured OpenAI-compatible embeddings endpoint or optional Gemini embeddings, with provider/model/base URL settings in the app.
-- Feedback examples remain browser-local; embedding vectors are short-lived server-memory cache entries. If an API is unavailable, Curator falls back to deterministic ranking.
-- Google Search grounding and Apify's Google Search actor are both optional source-discovery adapters; when neither answers, source discovery uses Curator's built-in publication directory.
-
-### 7. OPML Import & Export
-- **One-Click Migration**: Import existing subscriptions from Feedly, Inoreader, NetNewsWire, Readwise Reader, Reeder, or NewsBlur.
-- **Folder Preservation**: Preserves nested categories, folders, and custom tags.
-- **Export Anytime**: Download a clean, standardized `.opml` XML file containing your complete watch list.
-
-### 8. Distraction-Free Reader & Read Aloud
-- **Typographic Discipline**: Two self-hosted variable families, both served from the app — *Inter* (roman 47 KB + italic 51 KB woff2, `font-display: optional`) for the interface and metadata, and *Literata* (roman 108 KB + italic 111 KB woff2, optical-size axis, `font-display: swap`, roman preloaded) for article bodies, the edition's headlines and the wordmark. No Google Fonts requests, so no text depends on a third party's uptime.
-- **Colour Discipline**: The edition is paper (ink `#1c1a17` on `#f6f1e7`), so Today reads in black and white. One amber accent (`#8a5a24`) marks only the editor's flag — pieces outside the reader's bubble — plus focus rings; every other state (saved, read, synced, failed, unread) is weight, a mark, or a word. No gradients, no image scrims, no state colours.
-- **Read Aloud, with three voices**: **Settings → Read aloud** offers the device's own voice, or a neural voice downloaded once — Piper kept as a file, Kokoro run through a speech engine — each with a *Hear this voice* preview. The queue, the progress bar, the paragraph highlight and the tap-to-listen control are the same for all three, and a voice that cannot speak a passage passes the rest of the article to the device voice instead of stopping the reading.
-  - **The device voice** is instant, free and always available. It speaks a sentence at a time through the browser's own `window.speechSynthesis`, so an article is never cut off by the engine's long-utterance limit (Chrome stops at roughly fifteen seconds, iOS stalls on very long strings), and every paragraph break gets a natural beat. It defaults to **Jamie (Premium)** at a calm 0.95× rate when the browser exposes that voice; otherwise it leaves voice selection to the device's Spoken Content settings. Automatic mode prefers voices explicitly named Enhanced, Premium, Neural or Natural. Its quality is whatever the operating system installed, which is the robotic part on Windows and many Android phones.
-  - **The downloaded voice** is a Piper model kept on the device: about 60 MB of voice plus roughly 12 MB of speech engine the browser stores afterwards, fetched once from **Settings → Read aloud**. Once it has downloaded, reading aloud needs no connection at all. Two voices are offered — **Cori** (British English, public domain) and **Alba** (Scottish English, CC BY 4.0) — because the wider Piper catalogue includes non-commercial voices this licence cannot ship. The first download is slower on mobile data, and a low-memory phone may take a second or two per sentence or give up; either way the device voice covers the passage.
-  - **The Kokoro voice** is the neural one for a machine with a graphics card: four voices — **Heart**, **Bella**, **Michael** and **Emma** — spoken by a single 310 MB model (88 MB on a machine without a card, plus about 22 MB of speech engine kept afterwards). It loads when Listen is first pressed rather than from Settings, which takes a moment the listening bar reports, and it reads ahead of what it plays so the voice does not stutter. Without a graphics card it runs several times slower than real time and pauses between sentences; the device voice covers the passage when it cannot.
-  - **Checking a machine's speed**: [`tools/kokoro-rtf/index.html`](tools/kokoro-rtf/index.html) is a one-page check for exactly that — it loads Kokoro on the graphics card and on the processor and reports how many seconds of computing each second of speech costs on that machine. Open it in Chrome; nothing builds or tests it.
-  - Live progress bar with paragraph and sentence position, the spoken paragraph highlighted, and tap-any-paragraph to listen from that point.
-  - A headphones control in the reader's sticky header, so listening can start from wherever the reader has scrolled to: it speaks from the paragraph on screen rather than the headline, then pauses and resumes from the same place.
-  - Feed debris — URLs, footnote marks, bracket asides, "Read more" furniture, abbreviations and currency — is normalised out of the text before it reaches the voice, whichever voice is speaking.
-- **Scroll Depth Tracker**: Automatically tracks reading progress and marks articles as finished once the user scrolls past 85% depth.
-- **Video in the reader**: a piece that carries a video plays it where the article is, above the prose. A video file (mp4, webm, or HLS) plays in the page's own player; a YouTube or Vimeo piece is a still with a play button until the reader taps it, so the video host is never contacted on their behalf. Publishers that refuse to be framed fall back to one link out, and a piece with no video is unchanged.
-
-### 9. Mobile & iOS Safari Viewport Hardening
-- **Zero Horizontal Bleed**: `overflow-x: clip`, `width: 100%`, and `background-color: #f6f1e7` enforced across `html`, `body`, `#root`, and layout wrappers. Clipping avoids creating an overflow scroll container that can interrupt the sticky header.
-- **Safe Area Insets**: Uses `viewport-fit=cover` and responsive padding (`px-4 sm:px-6`) to prevent notch clipping or cut-off margins on mobile viewports.
-- **Floating Bottom Dock**: Floating navigation dock centered using `left-1/2 -translate-x-1/2` and clamped to `w-[calc(100%-2rem)] max-w-lg`, preventing horizontal page jitter.
-
-### 10. Progressive Web App (PWA) Support
-- **Standalone Display**: Configured via Web App Manifest for full-screen, app-like experience when added to the home screen.
-- **Icon Set**: Complete set of PWA assets (`favicon.ico`, `apple-touch-icon.png`, `pwa-192x192.png`, `pwa-512x512.png`).
-- **Offline Reliability**: Powered by `vite-plugin-pwa` with service worker asset caching.
-- **Update prompt**: When the server reports a build newer than the bundle a device is running, the app offers a one-tap **Reload** that releases the old service worker and loads the new bundle — so an installed app does not keep showing an old build stamp after a deploy.
-
-### 11. Your Library: Search, Archive, Backup and Storage
-- **Saved search**: the Saved queue can be searched by title, writer, publication, folder or summary. Every word has to appear somewhere in the piece, so a two-word search narrows rather than widens.
-- **Earlier editions**: the last six editions are kept in the browser, one per day, newest first, so a day you did not open is still readable instead of falling outside the 24-hour window. Opening a piece from the archive fetches its text again if the body is no longer stored.
-- **Backup and restore**: Settings → *Your library* exports everything Curator stores — feeds, saved pieces, votes, reading history and preferences — as one JSON file, and restores it on another device. Restoring asks for confirmation and then replaces what the browser holds with the file's library, so it never leaves half of an old profile behind. A file written by a newer version of Curator is refused rather than partly read.
-- **Storage health**: the same panel shows what the browser is holding, by category, and *Free up space* drops the stored full text of older saved pieces while keeping their headline, summary and link. The newest five saves keep their bodies for offline reading.
-- **Feeds that keep failing are paused, not deleted**: a source that fails five reads in a row drops out of the digest's fetches until you resume it from the Sources list, so one dead address costs a single run instead of every run. Its folders, tags and place in the library stay intact.
+- **The edition is finite.** Five, eight or fifteen stories. Read them and the day's page is finished, not scrolled.
+- **One event gets one slot.** If the BBC, the Guardian and Al Jazeera all carry the same story, that is one card with the other outlets noted on it — not three near-identical cards.
+- **Your votes are the editor.** A thumbs-up means *more like this* and a thumbs-down means *fewer like this*. Both adjust weights; neither deletes a story you can still read.
+- **It says what it chose.** Every card names its publication, and the page carries a dateline, so you always know which day's news you are looking at.
 
 ---
 
-## System Architecture
+## What it does
 
-Curator is built as a unified full-stack web application with Vite middlewares running inside an Express backend.
+### A finite front page
+
+**Today** is a dated edition with a masthead, a dateline and a folio that pins as you scroll. Each card carries a headline, a short standfirst, the publication, a category, a reading time and the thumbs controls.
+
+Three doses are offered, named for what they cost rather than for a bare number:
+
+| Dose | Stories | Reading time |
+| :--- | :--- | :--- |
+| Brief | 5 | 10–20 min |
+| Standard | 8 | 30–45 min |
+| Deep | 15 | 45–85 min |
+
+Standard is the default. Editions are built from stories published in the **last 24 hours**; anything older stays readable in the Feeds stream rather than being dragged back onto the page. Nothing you have already saved, opened, voted on or hidden is served again, and an ordinary refresh will not reshuffle what you are already looking at — a manual refresh re-reads every feed and either brings genuinely new stories or says plainly that nothing new arrived.
+
+An edition is stored in the browser when it is built, so the last six days of editions remain readable from the archive even if you did not open the app that day.
+
+### One story, several outlets
+
+Before the edition is assembled, reports of the same event are clustered. Two reports join the same story when they come from different outlets, cover the same event, and were published close together in time.
+
+The cluster takes one slot, and the card says so: **"Also reported by The Guardian"**, or **"Also reported by Al Jazeera +2"** when more outlets carried it. This is what keeps a breaking story from consuming the whole page, and it is also where a second angle comes from — instead of a random source thrown in as "something different", the alternative reading of the story you are already looking at is one tap away.
+
+### Voting that tunes the desk
+
+Every card has two thumb controls:
+
+- **More like this** boosts the topics, folder and source of that story.
+- **Fewer like this** deprioritises them.
+
+Both are reversible, on purpose. A downvote morphs the card into an inline placeholder with **Undo**, raises a toast with the same Undo, and leaves the piece readable from Feeds — a signal never destroys content. The vote itself is a weight, so a change of mind decays rather than sticking forever.
+
+Votes are stored in the browser and matched against each candidate as individual examples, not averaged into one profile, so several different interests can coexist. Newer votes count for more than old ones: feedback decays on a **60-day** half-life for sparse feedback and **90 days** for a dense history.
+
+The **Serendipity** dial in the edition settings sets what share of the edition comes from outside your usual interests. Those picks are gathered into a single inset panel labelled **Deliberate stretch**, set at the turn from the page's run into its index rather than appended as a second stack at the end. At 0% the edition is all familiar ground.
+
+### Teaching it in three steps
+
+A brand-new profile has nothing to rank against, so the first run (and **Settings → Teach the News Curator with articles** at any time) offers a short calibration:
+
+1. **Sources** — shows what you follow and scans it.
+2. **Calibration** — up to twelve recent stories from across your library, at most two per source, each with *More like this* / *Not for me*. Every tap is recorded exactly like a digest vote.
+3. **Engine** — confirms the built-in engine is ready and builds the first edition.
+
+### Sources
+
+**Sources** is where the library lives: add a feed, import a subscription list, or search for a publication.
+
+- **Add by address.** Paste either a site's address or its feed address. The server works out which feed belongs to that page — the links the page advertises first, then the conventional feed paths, including those below a section address like `/blog` — and reads it once before adding, so an empty or broken feed is reported instead of silently appearing in your library.
+- **Search for publications.** A grounded Google Search (with your own Gemini key), or Apify's Google Search actor on a deployment that sets a token, or the built-in publication directory when neither reaches the web. Each result is checked for a real feed before it is offered.
+- **Import and export.** OPML in and out, with folders preserved. Every feed in an imported file is read before it is added; the ones that do not answer come back with a reason instead of being dropped silently.
+- **Feed health.** A source that fails five reads in a row is paused rather than deleted, so one dead address costs one run instead of every run. Resume it from the Sources list; its folders and tags are intact.
+- **Folder and category are separate.** A folder files a source; a category says what the story is about. Neither hides anything.
+
+Any RSS or Atom feed works — a Substack, a blog, a podcast feed. The starter library and the ranking simply assume news.
+
+### The reader
+
+Opening a story gives a single-column reader set in Literata, with the interface in Inter (both self-hosted, no Google Fonts request):
+
+- **Clean text**, extracted server-side and cached for 24 hours, with inline links preserved and feed debris (URLs, footnote marks, "Read more" furniture, bracket asides) stripped before it is spoken or displayed.
+- **Read aloud**, with three voices: the device's own voice (instant and free, a sentence at a time so long articles are never cut off), a downloaded Piper voice that works offline once fetched, or a Kokoro neural voice for a machine with a graphics card. Each has a *Hear this voice* preview, a shared queue, progress bar and paragraph highlight, and tap-any-paragraph to listen from there. A voice that cannot speak a passage hands the rest to the device voice rather than stopping.
+- **Video in place.** A piece that carries a video plays it above the prose. A YouTube or Vimeo piece is a still with a play button until you tap it, and the video host is contacted through its no-tracking address when you do.
+- **Reading progress.** Scrolling past 85% marks a piece finished, which feeds the ranking.
+- **The original is one tap away** — every card and every reader has a link out to the publication.
+
+### Your library
+
+**Saved** holds what you kept, with search across title, writer, publication, folder and summary. Every word of a search has to appear somewhere, so a second word narrows rather than widens.
+
+- **Earlier editions** — the last six days are kept, newest first.
+- **Backup and restore** — Settings exports everything the app stores (sources, saved pieces, votes, reading history, preferences) as one JSON file, and restores it on another device. A file from a newer version is refused rather than partly read. On Chrome and Edge it can also keep a file on disk up to date by itself.
+- **Storage health** — what the browser is holding, by category, with *Free up space* to drop the stored full text of older saves while keeping their headline, summary and link. The newest five keep their bodies for offline reading.
+- **Factory reset** — wipes everything the app keeps in the browser and restores the starter feeds.
+
+The chrome follows the same discipline as the page: ink on paper (`#1c1a17` on `#f6f1e7`), one amber accent (`#8a5a24`) for the editor's flag and focus rings, and no gradients. Every other state — saved, read, voted, failed — is a weight, a mark or a word.
+
+---
+
+## Which newsrooms it starts with
+
+A first run seeds ten feeds across five newsroom folders, chosen so at least two outlets carry each big story:
+
+| Folder | Sources |
+| :--- | :--- |
+| World | BBC News, BBC World, The Guardian World, Al Jazeera, NPR News |
+| UK | The Guardian UK |
+| Politics | The Guardian Politics |
+| Business | BBC Business, The Guardian Business |
+| Science | BBC Science |
+
+They are ordinary sources once added: rename them, refile them, remove them, or replace the lot with your own OPML.
+
+---
+
+## How an edition is chosen
+
+Ranking runs in three layers, and **all of them work with no API key**:
+
+1. **The built-in semantic engine.** TF-IDF vectors built from each story's title, folder, summary and excerpt are compared with individual liked and disliked examples, so distinct interests are preserved instead of averaged into a single profile. The strongest matching example is recency-weighted, so recent votes win when your interests move.
+2. **News signals.** Recency carries a 12-hour half-life; substance and source diversity add their own weight; a story you have already been shown is penalised more the more recently you saw it, so the page moves on. Stories are then clustered, the per-source cap is applied, and a finite edition is cut.
+3. **Optional provider embeddings.** If an OpenAI-compatible or Gemini embeddings endpoint is configured, candidates are compared with feedback embeddings and the result is blended **65/35** with the built-in score. A provider failure falls back to the built-in engine rather than quietly disabling semantic ranking.
+
+Curation can also be handed to a chat provider (OpenAI-compatible, Anthropic, or Gemini, configured in Settings with your own key). The deterministic engine remains the default and the fallback, and there is no key on the server unless you set one.
+
+---
+
+## Architecture
 
 ```
 ┌─────────────────────────────────────────────────────────────────┐
 │                       Client (React 19)                         │
-│  - Inter (interface) + Literata (reading, headlines)            │
-│  - Top Header Navigation with Refresh & Settings Controls       │
-│  - Bottom Dock Navigation (Today, Feeds, Saved, Sources)        │
-│  - Signal Tuning with Undo Fallbacks                            │
-│  - Sentence-Queued Read Aloud (device, Piper, Kokoro)           │
-│  - LocalStorage State Manager (Bookmarks, Stats, Signal Weights)│
+│  - Masthead, dateline and pinned folio; Today / Feeds / Saved /  │
+│    Sources tabs                                                 │
+│  - Inter (interface) + Literata (headlines, article bodies)     │
+│  - Voting with inline undo; Serendipity dial; edition doses      │
+│  - Build-your-own library in localStorage (feeds, votes, stats)  │
 └────────────────────────────────┬────────────────────────────────┘
                                  │ HTTP / JSON
 ┌────────────────────────────────▼────────────────────────────────┐
 │                   Server (Express + Vite)                       │
-│  - server.ts entry point                                        │
-│  - Vite dev server middleware mounted in dev                     │
-│  - Outbound SSRF Protection (DNS Lookup Guard & IP Filter)      │
+│  - server.ts entry point; Vite middleware in development        │
+│  - Feed reading, article extraction, favicon proxy              │
+│  - Outbound SSRF protection (DNS lookup guard + IP filtering)   │
 ├─────────────────────────────────────────────────────────────────┤
-│                     Core API Endpoints                          │
-│  • /api/curate                 • /api/discover-sources          │
-│  • /api/feed-stream            • /api/generated-feed            │
-│  • /api/parse-opml                                              │
+│                     Core API endpoints                          │
+│  • /api/curate            • /api/feed-stream                    │
+│  • /api/calibrate         • /api/resolve-feed                   │
+│  • /api/discover-sources  • /api/parse-opml                     │
 ├────────────────────────────────┬────────────────────────────────┤
-│                                │                                │
-│      Provider Adapters         │   Built-in Semantic Engine     │
-│  - OpenAI-compatible APIs      │      (Always On, No Key)       │
-│  - Optional Anthropic/Gemini   │  - TF-IDF article similarity   │
-│  - Separate embedding API      │  - Multi-interest feedback     │
+│      Provider adapters         │    Built-in semantic engine    │
+│  - OpenAI-compatible APIs      │       (always on, no key)      │
+│  - Optional Anthropic/Gemini   │  - TF-IDF story similarity     │
+│  - Separate embedding API      │  - Cross-source clustering     │
 │                                │  - Recency + exposure decay    │
 └────────────────────────────────┴────────────────────────────────┘
 ```
 
+There is no database and no accounts. The server is stateless apart from in-memory caches (feeds 5 minutes, favicons 7 days, article text 24 hours) and an optional `usage-stats.json` spend tally.
+
 ---
 
-## API Reference
+## API reference
 
-Every endpoint lives on the same Express server, so there is no separate API host or CORS setup. Routes that fetch feeds or reach an AI provider are rate-limited in memory per client per minute (30 for `/api/curate`, 6 for `/api/discover-sources` and `/api/parse-opml`, and so on); over the limit they answer `429` with a `Retry-After` header. "Per client" means the requesting address, which is only the real visitor when `TRUST_PROXY=1` is set behind your proxy — see [Environment Variables](#environment-variables).
+Every route lives on the same Express server, so there is no separate API host and no CORS setup. Routes that fetch feeds or reach a provider are rate-limited in memory per client; over the limit they answer `429` with `Retry-After`. "Per client" means the requesting address, which is the real visitor only when `TRUST_PROXY=1` is set behind your own proxy — see [Environment variables](#environment-variables).
+
+| Route | What it does | Limit |
+| :--- | :--- | :--- |
+| `POST /api/curate` | Builds a finite edition from a source list, vote history and edition size | 30/min |
+| `POST /api/calibrate` | Up to 12 recent stories for the calibration step | 12/min |
+| `POST /api/feed-stream` | Chronological stories for one source or the whole library | 20/min |
+| `POST /api/resolve-feed` | Turns a page or feed address into the feed behind it | 12/min |
+| `POST /api/check-feed` | Proves a feed address works, with a readable reason when it does not | 30/min |
+| `POST /api/discover-sources` | Searches for publications and checks them for feeds | 6/min |
+| `POST /api/source-descriptions` | Publication blurbs from feed or site metadata | 18/min |
+| `POST /api/article-text` | Re-extracts one article's body and any video it carries | 60/min |
+| `POST /api/article-texts` | Re-extracts up to 16 saved pieces | 20/min |
+| `POST /api/article-authors` | Fills in a missing byline from the page (up to 16) | 20/min |
+| `POST /api/parse-opml` | Reads an OPML file and adds only feeds that answer | 6/min |
+| `POST /api/suggest-folder` | Suggests a newsroom folder for a new source | 60/min |
+| `POST /api/test-provider` | Pings the configured chat or embedding provider | 10/min |
+| `POST /api/list-models` | Lists the models an OpenAI-compatible endpoint offers | 15/min |
+| `GET /api/generated-feed` | Synthesises RSS 2.0 for a page that publishes none | 20/min |
+| `GET /api/favicon` | Proxies and caches a source's icon, so the browser asks no third party | 400/min |
+| `GET /api/version` | The build identity embedded in the running bundle | — |
+| `GET /api/main` | Whether GitHub `main` still matches this build (cached 5 min) | — |
+| `GET /api/health` | Liveness probe: `{ "ok": true, "service": "curator" }` | — |
+| `GET /api/semantic-status` | Whether a server-side Gemini key is configured | — |
+| `GET /api/usage` | Token and cost tally, 120-day retention | — |
 
 ### `POST /api/curate`
-Accepts a list of sources, item count target (3–15), and optional topic preference adjustments. Gathers recent feed entries and returns ranked, summarized digest articles with an "Out of the Bubble" pick.
 
-Ranking happens in three layers, and all three run without any API key:
+The edition builder. It takes the sources, the reader's vote history, the ids already on screen and the edition size, and answers with ranked stories — one entry per event, with `isOutOfBubble` marking the stretch pick and `otherAngles` naming the outlets that also carried the story.
 
-1. **Built-in semantic engine** — TF-IDF vectors over each article's title, folder, summary and excerpt are matched against individual liked and disliked examples, preserving distinct interests instead of averaging them into one profile. The strongest matching example is recency-weighted, so newer feedback wins when interests shift. Legacy votes (ids without a stored excerpt) are recovered from the live pool so the engine learns immediately.
-2. **Freshness** — an edition only draws on pieces published in the last 24 hours; anything older stays readable in the Feeds stream. Each feed is read until its stories fall outside that day rather than stopping at a fixed count — at least fifteen stories, so a quiet publication still fills the stream with its history, and at most forty, so a firehose cannot fill the cache — which means a publication that posts more than fifteen times in a day has all of them considered. No build brings back a story you already saved, opened, voted on or hid, or one an earlier edition already showed; an ordinary build may keep the cards already on screen, and if that leaves nothing it returns an empty edition rather than repeating itself. A manual refresh is stricter still: it re-reads every feed and also drops the stories on screen, so it either returns genuinely new stories or says plainly that nothing new arrived rather than reshuffling the edition. Feed libraries wider than one run can fetch are rotated by a per-request seed.
-3. **Optional provider embeddings** — when an OpenAI-compatible or Gemini embeddings endpoint is configured, each candidate is compared with individual feedback embeddings (also preserving multiple interests and recent-vote preference), then blended 65/35 with the built-in scores. Provider failures fall back to the built-in engine rather than silently disabling semantic ranking.
-
-### Setup and calibration
-A cold profile has nothing to rank against, so the app ships a three-step setup flow (shown on first run when no votes exist, and re-runnable from **Settings → Your reading preferences → Teach Curator with articles**):
-
-1. **Sources** — shows the feed count and scans them.
-2. **Calibration** — presents up to 12 recent articles from across the library (max 2 per source) with *More like this* / *Not for me*. Each tap is written to the browser-local profile exactly like a digest vote.
-3. **Engine** — confirms the built-in engine is on and builds the first digest. Embeddings providers stay optional.
-
-Calibration is served by `POST /api/calibrate` with `{ sources, excludeIds }` and returns up to 12 candidate articles, newest first and spread across sources. It uses the same feed cache as curation, so a scan immediately followed by a digest does not re-download every feed.
-
-**Request Body:**
 ```json
 {
   "sources": [
-    { "id": "src_0", "title": "Nicole Williams", "feedUrl": "https://pmresearcher.substack.com/feed", "folder": "Strategy & Craft" }
+    { "id": "src_bbc_top", "title": "BBC News", "feedUrl": "https://feeds.bbci.co.uk/news/rss.xml", "folder": "World" }
   ],
-  "signals": { "more": ["Technology"], "less": ["Crypto"] },
   "feedback": [
-    { "id": "live_ab12", "vote": "like", "title": "The Architecture of Deep Focus", "text": "…", "timestamp": 1732000000000, "source": "Nicole Williams", "folder": "Strategy & Craft" }
+    { "id": "live_ab12", "vote": "like", "title": "…", "text": "…", "timestamp": 1732000000000, "source": "BBC News", "folder": "World" }
   ],
-  "recentlyShown": [{ "id": "live_cd34", "shownAt": 1732000000000 }],
   "previousDigestIds": ["live_cd34"],
-  "actionedIds": ["live_ab12"],
+  "recentlyShown": [{ "id": "live_cd34", "shownAt": 1732000000000 }],
   "fresh": true,
-  "seed": "1732000000000-0.42",
-  "itemCount": 6,
+  "itemCount": 8,
   "serendipityDial": 20
 }
 ```
 
-**Response:**
 ```json
 {
   "digest": [
     {
       "id": "item_123",
-      "title": "The Architecture of Deep Focus",
-      "summary": "An examination of cognitive endurance in knowledge work.",
-      "readingTimeMinutes": 7,
-      "source": "Nicole Williams",
-      "folder": "Strategy & Craft",
-      "url": "https://example.com/article",
-      "isOutOfBubble": false
+      "title": "…",
+      "summary": "…",
+      "readingTimeMinutes": 6,
+      "source": "BBC News",
+      "folder": "World",
+      "url": "https://www.bbc.co.uk/news/…",
+      "isOutOfBubble": false,
+      "otherAngles": [
+        { "id": "item_456", "title": "…", "source": "The Guardian World", "url": "https://www.theguardian.com/…" }
+      ]
     }
   ],
-  "generatedByAI": true
+  "generatedByAI": false
 }
 ```
-
----
-
-### `POST /api/calibrate`
-Builds the three-step setup flow's calibration list: up to 12 recent articles, spread across at most 14 sources with no more than two per source and newest first. It shares the curation feed cache, so a calibration scan followed by a digest does not re-download every feed.
-
-**Request Body:**
-```json
-{
-  "sources": [
-    { "id": "src_0", "title": "Nicole Williams", "feedUrl": "https://pmresearcher.substack.com/feed", "folder": "Strategy & Craft" }
-  ],
-  "excludeIds": ["live_cd34"]
-}
-```
-
-**Response:** `{ "candidates": [...] }` in the same article shape as a digest entry. Answers `404` when no live articles could be read.
-
----
 
 ### `POST /api/feed-stream`
-Retrieves chronological feed entries for a specific source ID or across all subscribed sources for the traditional "Feeds" stream.
 
-**Request Body:**
-```json
-{
-  "sourceTitle": "Nicole Williams"
-}
-```
-
----
-
-### `POST /api/source-descriptions`
-Fetches each source’s publication description from RSS/Atom metadata, falling back to the site’s standard metadata when the feed has no blurb. The Sources screen requests descriptions in small batches and caches them with each source in browser storage.
-
-**Request Body:** `{ "sources": [{ "id": "src_0", "feedUrl": "https://example.com/feed.xml" }] }`
-
-**Response:** `{ "sources": [{ "id": "src_0", "description": "A publication about…" }] }`. A source may include an `error` when its feed or site could not be reached.
-
----
-
-### `POST /api/article-text`
-Re-extracts one article's body on demand. A piece saved before the reader kept inline links has only the link's words in its stored text, so opening it fetches the piece once and rewrites that copy; text cleaned since then carries the cleaner's version and is never fetched again. The extractor and its 24-hour cache are the ones curation already uses, so a story fetched for the digest costs nothing here.
-
-**Request Body:** `{ "url": "https://example.com/story" }`
-
-**Response:** `{ "text": "…", "video": { "url": "…", "kind": "embed" } }`, with each citation carried as a `[label](url)` marker. An empty string means the article could not be read, and the reader keeps the copy it already had. `video` is the player the page carried, or `null`.
-
----
-
-### `POST /api/article-texts`
-Re-extracts several saved pieces in one pass, for the “Refresh full text” action in Saved. It is the same extractor and 24-hour cache as `POST /api/article-text`, four stories at a time, so a long queue is not a burst of requests to its publishers.
-
-**Request Body:** `{ "items": [{ "id": "live_abc", "url": "https://example.com/story" }] }` (up to 16 per call)
-
-**Response:** `{ "articles": [{ "id": "live_abc", "text": "…" }] }`. An empty `text` means that piece could not be read and its stored copy stays as it is.
-
----
-
-### `POST /api/article-authors`
-Fills in a writer's name for pieces whose feed carried none, which is what the byline in the reader and the digest shows. Pages are read four at a time and the whole call is capped at 55 seconds, so up to 16 stories can be credited in one pass.
-
-**Request Body:** `{ "items": [{ "id": "art_12", "url": "https://example.com/story", "source": "The Guardian" }] }` (up to 16 per call)
-
-**Response:** `{ "articles": [{ "id": "art_12", "author": "Marina Hyde" }] }`. A page that cannot be read comes back with an empty `author`, which keeps the publication's own credit and leaves the piece eligible for a later attempt; an item missing its `id` or `url` is skipped. The response is never cached.
-
----
-
-### `POST /api/check-feed`
-Proves a feed address works, using the same outbound filter and parser as curation.
-
-**Request Body:**
-```json
-{ "feedUrl": "https://marginalrevolution.com/feed" }
-```
-
-**Response:** `{ "ok": true, "itemCount": 25, "title": "Marginal Revolution" }`, or `{ "ok": false, "error": "…" }` with a readable reason. A bad address is a normal answer here, so both cases return `200`.
-
----
+The chronological stream behind **Feeds**, for one source or the whole library. It is where a story you downvoted, or one that fell outside the 24-hour window, is still readable.
 
 ### `POST /api/resolve-feed`
-Takes the address a reader has in hand — the publication's page or its feed — and answers the feed behind it. This is what the Add Source form submits. It uses the same investigation source discovery runs: the address itself when that is already a feed, then the feeds the page advertises, then the conventional feed paths **relative to the address that answered**, so a site that redirects to `www.` or `https.` is probed where it landed and `https://example.com/blog` is probed at `/blog/feed` as well as at the origin. The feed found is read once before the answer, so a page that leads to an empty or unreadable feed is reported rather than added.
 
-**Request Body:** `{ "url": "https://example.com" }` — a bare domain is completed with `https://`.
-
-**Response:** `{ "ok": true, "feedUrl": "https://example.com/feed", "itemCount": 25 }`, or `{ "ok": false, "error": "…" }`. Both return `200`, because a page without a feed is a normal answer.
-
----
+What the Add Source form submits. Give it the address you have in hand and it answers the feed behind it, having read that feed once before answering: `{ "ok": true, "feedUrl": "…", "itemCount": 25 }`, or `{ "ok": false, "error": "…" }` with `200` for a page that simply has no feed.
 
 ### `POST /api/discover-sources`
-Performs a grounded search using Google Search to discover publications, assess RSS availability, and extract sample headlines.
 
-The route tries three ways to answer, in order, and reports which one did in `discoveryVia`.
+Tries three ways to answer, in order, and reports which one did in `discoveryVia`: a Gemini key (the caller's own, or the server's when `ALLOW_SERVER_KEY=1`), then Apify's Google Search actor when `APIFY_TOKEN` is set (one shared daily ceiling, `APIFY_DAILY_LIMIT`), then the built-in publication directory. Feeds you already follow are left out by host.
 
-A Gemini key (the caller's own, or the server's when `ALLOW_SERVER_KEY=1`) runs a grounded Google Search. Failing that, a deployment that sets `APIFY_TOKEN` runs a search through Apify's Google Search actor — the open web again, paid for by the deployment rather than the reader. Because that token is metered per scraped page and this route is public, all callers share one ceiling per UTC day (`APIFY_DAILY_LIMIT`, default 100); a caller's search that finds the ceiling spent simply gets the next answer down.
-
-When neither reaches the web the route answers from Curator's built-in publication directory, matched to the search terms: each directory entry names the subjects it covers, the query's words are scored against those subjects, its title, folder and summary, and the best six come back. A query the directory knows nothing about returns no results rather than an unrelated list. `aiAssisted` stays true for any answer that reached the web, and the app tells the reader when a list came from the directory.
-
-Feeds the reader already follows are left out, by host, so a search never offers the same publications again.
-
-**Request Body:**
-```json
-{
-  "query": "Byzantine history",
-  "apiKey": "optional Gemini key, spent only on this search",
-  "existing": ["https://marginalrevolution.com/feed", "https://stratechery.com/feed/"]
-}
-```
-
-**Response:** `{ "results": [...], "aiAssisted": false, "discoveryVia": "directory", "webSearchQueries": [], "groundingLinks": [] }`. `discoveryVia` is `gemini`, `apify` or `directory`. Each result carries `title`, `siteUrl`, `folder`, `summary`, `feedUrl`, `feedFormat`, `rssStatus` (`native`, `generatable`, `blocked`, `unavailable` or `unreachable`), `sampleTitles` and an `investigationNote`.
+The remaining routes follow the same shape: a JSON body, a JSON answer, `200` even for a negative result, and `Cache-Control: no-store` on anything that reports live state. `GET /api/usage` is **not authenticated** — on a public deployment it reveals your AI spend, so gate it at your proxy if that matters.
 
 ---
 
-### `POST /api/parse-opml`
-Parses an uploaded `.opml` or `.xml` file and converts it into structured `SourceItem` objects categorized by folder. It also reads every new feed in the file, so an import is held to the same standard as adding a feed by hand: only addresses that answered with stories come back as sources, and any the reader refused are returned in `unread` with the reason instead of being added.
-
-**Request Body:**
-```json
-{
-  "opmlText": "<?xml version=\"1.0\"?><opml version=\"2.0\">...</opml>",
-  "knownFeedUrls": ["https://marginalrevolution.com/feed"]
-}
-```
-
-**Response:** `{ "success": true, "sources": [...], "unread": [{ "title": "...", "feedUrl": "...", "reason": "..." }], "duplicates": 0, "failures": [...] }`. `duplicates` counts outlines whose address the reader already had, so they are not fetched again. A file of any size is read in full, a few feeds at a time; nothing is added until all of it has been answered for.
-
----
-
-### `POST /api/test-provider`
-The **Test API** button in Settings: one minimal request using the provider, key, base URL and model currently configured, so a wrong credential surfaces there instead of silently falling back to deterministic ranking during a digest. `kind` is `chat` or `embedding`; an embeddings ping also reports the returned vector `dimensions`.
-
-**Request Body:**
-```json
-{
-  "kind": "chat",
-  "provider": "openai-compatible",
-  "apiKey": "sk-…",
-  "baseUrl": "https://api.openai.com/v1",
-  "model": "gpt-4o-mini"
-}
-```
-
-**Response:** `{ "ok": true, "provider": "openai-compatible", "model": "gpt-4o-mini", "latencyMs": 412, "reply": "pong" }`. Failures return `{ "ok": false, "error": "…" }` with `200`, because the route reports a bad key rather than throwing.
-
----
-
-### `POST /api/list-models`
-Fills the model picker in **Connect an AI service** with what the service actually offers, so a model name is chosen rather than typed and guessed. It only speaks to OpenAI-compatible services. Through OpenRouter the list is narrowed to models that can do the job at hand — chat or embeddings — and ordered cheapest first.
-
-**Request Body:**
-```json
-{
-  "provider": "openai-compatible",
-  "apiKey": "sk-…",
-  "baseUrl": "https://api.openai.com/v1",
-  "kind": "chat"
-}
-```
-`kind` is `chat` or `embedding`, and defaults to chat.
-
-**Response:** `{ "ok": true, "models": ["gpt-4o-mini"], "modelOptions": [{ "id": "gpt-4o-mini", "name": "GPT-4o mini" }], "source": "provider" }`. `source` reads `openrouter` when the list came through OpenRouter, and an option may carry its price per million tokens when the service reports one. A provider other than OpenAI-compatible, or a missing key or URL, answers `400`; a service with no suitable models answers `422`; a failed request answers `502`, all as `{ "ok": false, "error": "…" }`.
-
----
-
-### `GET /api/generated-feed`
-Synthesizes a live RSS 2.0 XML feed for websites that do not provide native feeds, validated through the outbound security filter.
-
-**Query Parameters:**
-- `url`: The target website URL to scrape and convert into RSS (e.g., `https://example.com/blog`).
-
----
-
-### `GET /api/favicon`
-Returns a source's site icon, fetched server-side and cached in memory for seven days. The browser asks this route rather than a favicon provider, so opening the digest makes no third-party requests.
-
-**Query Parameters:**
-- `domain`: The feed's hostname (e.g., `marginalrevolution.com`).
-
----
-
-### `GET /api/version`
-Returns the build metadata embedded in the running bundle — `{ "commit": "<full Git SHA or empty>", "buildId": "<commit prefix or source snapshot id>", "builtAt": "…", "repo": "shodadio/Curate" }` — with `Cache-Control: no-store`. This local endpoint does not contact GitHub or claim the build is current; Settings asks `/api/main` for that. A source-snapshot ID is not a commit SHA, so a snapshot build is compared by its built time instead.
-
----
-
-### `GET /api/main`
-Answers whether this build is what GitHub `main` carries now — the one thing the bundle cannot know about itself. Settings requests it when it opens, so opening the digest still makes no GitHub request. The server fetches main's newest commit and caches the answer for five minutes (a failure for one minute), so repeat visits do not multiply requests.
-
-**Response:** `{ "ok": true, "commit": "<full SHA>", "committedAt": "…", "checkedAt": "…" }`, or `{ "ok": false, "checkedAt": "…" }` when GitHub cannot answer. `checkedAt` is when the request behind the cached answer was made. Setting `GITHUB_TOKEN` is optional and only raises GitHub's anonymous hourly limit.
-
----
-
-### `GET /api/health`
-Liveness probe used by the client at startup and by container health checks. Returns `{ "ok": true, "service": "curator" }` with `Cache-Control: no-store`.
-
----
-
-### `GET /api/semantic-status`
-Reports whether a server-side Gemini key is configured (`geminiConfigured`) alongside `localEngine: true`. The built-in semantic engine is always available, so this route never gates curation.
-
----
-
-### `GET /api/usage`
-Running token and cost accounting for the AI and outbound traffic the server has made: `today`, `week` and `month` totals plus a 30-day `days` series, with USD (and GBP at `usdPerGbp`), current peak-pricing flag, the rates in use and the retention window. Counters are held in memory and written to `usage-stats.json` in the working directory, so a restart resumes the tally rather than starting from zero. There is no per-user accounting behind it, so this is a spend tripwire for an operator, not a billing record.
-
-> Be aware that this route is **not authenticated**: on a public deployment it reveals your AI spend, so gate it at your proxy if that matters.
-
----
-
-## Getting Started
+## Getting started
 
 ### Prerequisites
-- **Bun**: v1.1 or higher — the committed `bun.lock` is the one authoritative lockfile, and installs are `bun install --frozen-lockfile`
-- **Node.js**: v22 — the runtime the Docker image ships (`node:22-slim`); Bun runs the server locally via `tsx`, so no separate build step is needed for development
-- *(Optional)* Provider API keys: configure an OpenAI-compatible endpoint, Anthropic, or Gemini in Curator's Settings. A server-side Gemini key is optional for Google Search-grounded discovery and Gemini-provider fallback, and an `APIFY_TOKEN` is optional for searching the web through Apify when no Gemini key answers.
 
-### Installation
+- **Bun** 1.1 or newer. The committed `bun.lock` is the authoritative lockfile.
+- **Node.js 22** — the runtime the container ships (`node:22-slim`). The server itself runs through `tsx`, so development needs no build step.
+- *Optional:* an AI provider key, a `GEMINI_API_KEY` for grounded source discovery, or an `APIFY_TOKEN` for web search through Apify. None are required — the deterministic engine and the built-in directory work without them.
 
-1. Clone or download the repository:
-   ```bash
-   git clone https://github.com/your-username/curator.git
-   cd curator
-   ```
+### Install
 
-2. Install dependencies from the committed lockfile:
-   ```bash
-   bun install --frozen-lockfile
-   ```
-
-### Environment Variables
-
-Create a `.env` file in the project root:
-```env
-# Optional server-side Gemini key for Google Search grounding,
-# or when Gemini is selected as the curation/embedding provider.
-GEMINI_API_KEY=your_gemini_api_key_here
-
-# Optional Apify token for source discovery, used when no Gemini key answers.
-# Apify bills it per scraped search page, so every caller shares one ceiling per
-# day; 0 turns Apify discovery off. An Apify token is created at
-# https://console.apify.com/account/integrations
-APIFY_TOKEN=your_apify_token_here
-APIFY_DAILY_LIMIT=100
-
-# Optional GitHub token for the Settings build check, which asks GitHub for
-# main's newest commit. Anonymous calls are limited to 60 an hour per address;
-# the server caches the answer for five minutes, so a token is only needed on a
-# busy deployment. Read-only public access is enough.
-GITHUB_TOKEN=your_github_token_here
-
-# Server port (defaults to 3000)
-PORT=3000
-
-# Set to 1 when Curator runs behind a reverse proxy you control
-# (Cloud Run, Render, Fly, nginx, a load balancer).
-TRUST_PROXY=1
-
-# Number of trusted proxies in front of the server (default 1). Raise it to
-# 2 only when a CDN fronts the first proxy and the origin is locked to that CDN.
-TRUST_PROXY_HOPS=1
-
-# Set to 1 only to let public source discovery spend the server's own
-# GEMINI_API_KEY; otherwise it uses a key supplied by the browser.
-ALLOW_SERVER_KEY=1
+```bash
+git clone https://github.com/shodadio/Thenewscurator.git
+cd Thenewscurator
+bun install --frozen-lockfile
 ```
 
-> **`TRUST_PROXY` matters on any deployment.** Rate limits are keyed by the requesting address. Unset, that address is the proxy's socket, so every visitor shares a single bucket and one busy client can trigger `429`s for everyone. Set it to `1` behind a trusted proxy — and only then. With it on, the limiter reads the address the closest proxy appended to `X-Forwarded-For` (the last entry by default), not the caller-controlled start of the header, so a forged prefix cannot mint a fresh bucket per request. If a CDN fronts that proxy, set `TRUST_PROXY_HOPS` to the number of proxies in the chain — but only after locking the origin so it cannot be reached directly. Behind Cloudflare in front of Cloud Run, for example, the second hop is the visitor only while the `run.app` URL is closed off (a Tunnel, an IP allowlist, or a secret header Cloudflare adds). A caller who reaches the origin directly gets their forged entries followed by their real address, so a two-hop count would read the forged one and reopen the bypass; the server warns at startup whenever more than one hop is trusted.
+### Environment variables
 
-> **Note**: Other provider keys and OpenAI-compatible base URLs are configured in Curator's Settings and stored in this browser. Without an AI provider, Curator uses deterministic curation.
+Everything here is optional. Create a `.env` in the project root only for the parts you want:
 
-### Running Locally
+```env
+# Port (defaults to 3000; the container sets 8080 itself).
+PORT=3000
 
-Start the full-stack development server (Express with Vite middleware mounted in-process, run through `tsx`):
+# Server-side Gemini key. Used for grounded source discovery when allowed,
+# or when Gemini is the configured curation/embedding provider.
+GEMINI_API_KEY=
+
+# Source discovery is public and every grounded search bills a key, so the
+# server's own key is not used there unless you opt in.
+# ALLOW_SERVER_KEY=1
+
+# Apify Google Search actor, used when no Gemini key answers. Billed per
+# scraped page, so all callers share one ceiling per UTC day.
+# APIFY_TOKEN=
+# APIFY_DAILY_LIMIT=100
+
+# Repository the Settings build check compares against. Defaults to
+# shodadio/Thenewscurator; set it only for a fork or a rename.
+# GITHUB_REPOSITORY=shodadio/Thenewscurator
+
+# Optional: only raises GitHub's anonymous hourly limit for that check.
+# GITHUB_TOKEN=
+
+# Set behind a proxy you control, or every visitor shares one rate-limit bucket.
+# TRUST_PROXY=1
+# TRUST_PROXY_HOPS=1
+```
+
+> **`TRUST_PROXY` matters on any proxied deployment.** Unset, the requesting address is the proxy's socket, so one busy client can trigger `429`s for everyone. With it set, the limiter reads the address the closest proxy appended to `X-Forwarded-For` — not the caller-controlled start of the header — so a forged prefix cannot mint a fresh bucket per request. Raise `TRUST_PROXY_HOPS` only when a CDN fronts that proxy *and* the origin cannot be reached directly; otherwise a caller who reaches the origin directly has their forged entries followed by their real address, and a two-hop count would read the forged one. The server warns at startup when more than one hop is trusted.
+
+Provider keys and OpenAI-compatible base URLs are configured in the app's **Settings** and stored in your browser, not on the server.
+
+### Run
+
 ```bash
 bun run dev
 ```
 
-Open your browser to [http://localhost:3000](http://localhost:3000), or whichever `PORT` you set. TypeScript and TSX need no build step here — `tsx` transpiles on the fly and Vite serves the client.
+Then open [http://localhost:3000](http://localhost:3000), or whichever `PORT` you set. Express serves the API and mounts Vite in-process, so there is no second process and no proxy to configure.
 
-### Production Deployment
+---
 
-The paths below are alternatives: run one, not both. Every build embeds its identity and build time. Settings shows the stamp and full SHA when a real Git commit is available, and asks GitHub whether `main` still matches it; a build without Git history receives a distinct source-snapshot ID, which is compared by its built time instead. `/api/version` returns only the embedded metadata and makes no GitHub request.
+## Production
+
+Every build embeds its identity and build time. Settings shows the stamp and full SHA when a real commit is available, and asks GitHub whether `main` still matches it; a build without Git history gets a deterministic source-snapshot id, which is compared by build time instead. `/api/version` reports only what is baked into the bundle and makes no network request.
 
 **Local bundle**
 
-1. Build the production client bundle into `dist/`, naming the full commit SHA:
-   ```bash
-   SOURCE_COMMIT=$(git rev-parse HEAD) bun run build
-   bun run check:stamp
-   ```
+```bash
+SOURCE_COMMIT=$(git rev-parse HEAD) bun run build
+bun run check:stamp
+NODE_ENV=production bun run start
+```
 
-   A checkout with `.git` supplies its commit automatically. A copied source tree without Git history gets a deterministic source-snapshot ID instead. `check:stamp` accepts either identity and fails only when neither is present.
+`NODE_ENV=production` is what switches the server from the Vite dev middleware to `dist/`. Optionally add a one-line note for the in-app update notice:
 
-2. Start the server with `NODE_ENV=production` so it serves `dist/` instead of mounting the Vite dev middleware:
-   ```bash
-   NODE_ENV=production bun run start
-   ```
-
-   `bun run start` executes `tsx server.ts`, the same entry point as development. Without `NODE_ENV=production` you get the development middleware and the built bundle is ignored, so set it in your process environment. `GET /api/version` returns the identity and time baked into the served bundle, and Settings checks it against GitHub `main`.
-
-3. Optionally, give the release a one-line note for the people who will see the update notice:
-   ```bash
-   SOURCE_COMMIT=$(git rev-parse HEAD) RELEASE_NOTE="Faster daily digest" bun run build
-   ```
-
-   The note travels with the build and appears under the notice's "A newer build is ready" line. It is optional — without it the notice is unchanged — and a note longer than one short line is trimmed rather than allowed to grow the bar.
+```bash
+SOURCE_COMMIT=$(git rev-parse HEAD) RELEASE_NOTE="Faster daily edition" bun run build
+```
 
 **Container image**
 
-Build the image with the full commit SHA as a build argument, then run it:
 ```bash
-docker build --build-arg SOURCE_COMMIT=$(git rev-parse HEAD) -t curator .
-docker run --rm -p 8080:8080 curator
+docker build --build-arg SOURCE_COMMIT=$(git rev-parse HEAD) -t the-news-curator .
+docker run --rm -p 8080:8080 the-news-curator
 ```
 
-Merges to `main` publish the image for you: the *Publish* workflow stamps the merged commit's full SHA and pushes the image to GitHub Container Registry, tagged with the short SHA and `latest` (`ghcr.io/shodadio/thenewscurator`). Point the host at the tag and redeploy. The image also carries a release note: the commit subject with its conventional prefix removed (`fix:` and the like), or the repository variable `RELEASE_NOTE` when that is set under the repository's Variables settings.
-
-The image builds the bundle and runs the identity check before it finishes. Its identity comes from `--build-arg SOURCE_COMMIT=…`, `.git`, or a deterministic source-snapshot ID when history is unavailable. The snapshot ID is never presented as a commit. The image also sets production mode and port 8080 on its own, so there is nothing else to run before or after it. Rebuild the image for every release rather than redeploying the previous one.
-
-Add `--build-arg RELEASE_NOTE="Faster daily digest"` to the build command to ship a release note the same way.
-
-If you deploy behind a proxy, set `TRUST_PROXY=1` as described in [Environment Variables](#environment-variables) — otherwise the per-client rate limits collapse into one shared bucket.
+The image builds the bundle, runs the identity check, then serves it from `node:22-slim` with `PORT=8080` already set. Merges to `main` publish a stamped image to GitHub Container Registry (`ghcr.io/shodadio/thenewscurator`) tagged with the short SHA and `latest`, with the commit subject — or the `RELEASE_NOTE` repository variable — carried as the release note. Rebuild for each release rather than redeploying an old image.
 
 ---
 
-## Available Scripts
+## Available scripts
 
 | Command | Description |
 | :--- | :--- |
-| `bun run dev` | Starts the Express server with Vite middleware in development mode (`tsx server.ts`). |
-| `bun run build` | Builds the production client assets into `dist/` (`vite build`). |
-| `bun run check:stamp` | Fails when the build in `dist/` has neither a commit SHA nor a source-snapshot ID; run by the release pipeline after `build`. |
-| `bun run start` | Runs `tsx server.ts`; add `NODE_ENV=production` to serve the built `dist/`. |
-| `bun run lint` | Runs the TypeScript compiler check (`tsc --noEmit`) to validate type safety. |
-| `bun run preview` | Serves the built bundle with `vite preview` (client only, no API routes). |
-| `bun run clean` | Deletes build output (`dist/` and `server.js`). |
+| `bun run dev` | Express with Vite middleware, via `tsx server.ts`. |
+| `bun run build` | Builds the client bundle into `dist/` (including the service worker). |
+| `bun run check:stamp` | Fails when the build has neither a commit SHA nor a source-snapshot id. |
+| `bun run start` | Runs `tsx server.ts`; add `NODE_ENV=production` to serve `dist/`. |
+| `bun run lint` | `tsc --noEmit`. |
+| `bun run test` | The `node:test` suite in `tests/`. |
+| `bun run eval` | Ranking evaluation harness (`scripts/eval-ranking.ts`). |
+| `bun run preview` | `vite preview` of the built client only, with no API routes. |
+| `bun run clean` | Removes `dist/` and `server.js`. |
 
 ---
 
-## Privacy & Local Persistence
+## Privacy and local persistence
 
-Curator is built local-first:
-- **No Remote User Accounts**: Subscriptions, reading stats, saved articles, and signal preferences are stored exclusively in your browser's `localStorage`.
-- **No Trackers**: No analytics SDKs, advertising pixels, or telemetry services are included. Source icons are fetched by the Curator server (`GET /api/favicon`) and cached there, so your browser never asks a favicon provider about the feeds you read.
-- **What still talks to publishers**: article thumbnails load from each publication's own image CDN, and opening "Read original" obviously visits them. That reveals your IP to that publisher — the same exposure as subscribing in any RSS reader — but nothing else about your reading is shared. A video from YouTube or Vimeo is only loaded when the reader presses play, through the no-tracking hosts (`youtube-nocookie.com`, `player.vimeo.com?dnt=1`), so a piece nobody watches tells the video host nothing.
-- **Your Data Remains Yours**: Export your entire reading library at any time using standard OPML.
+The News Curator is local-first:
+
+- **No accounts and no database.** Sources, saved stories, votes, reading history and preferences live in this browser's `localStorage`. The server holds no profile for you and nothing survives a container restart except the optional spend tally.
+- **Your votes do leave the device, to your own server.** The text of a story you voted on is sent to this app's server when the next edition is ranked, so the built-in semantic engine can compare candidates with it. Nothing is forwarded to a third party unless you configure a provider yourself, and entries beyond the decay window stop being used.
+- **No trackers.** No analytics SDK, advertising pixel or telemetry service is included. Source icons are fetched by the server (`GET /api/favicon`) and cached there, so your browser never tells a favicon provider which feeds you read.
+- **What still reaches publishers.** Article thumbnails load from each publication's own image CDN, and *Read in the News Curator* / open-original links visit them — the same exposure as subscribing in any reader. A YouTube or Vimeo video is loaded only when you press play, through `youtube-nocookie.com` and `player.vimeo.com?dnt=1`.
+- **Outbound requests are guarded.** Every server-side fetch resolves DNS at connect time and refuses loopback, private, CGNAT, link-local and cloud-metadata addresses, re-validating on each redirect (four hops maximum). Pages are capped at 2 MB and feeds at 8 MB, and an unchanged feed that answers `304` is not downloaded again.
+- **Your library is portable.** OPML for subscriptions, one JSON file for everything else.
 
 ---
 
 ## License
 
-This project is licensed under the [MIT License](LICENSE).
+MIT. See [LICENSE](LICENSE).
