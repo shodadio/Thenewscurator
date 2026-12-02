@@ -74,7 +74,7 @@ FreeMilk hosts a server-based project when it has a **top-level `Dockerfile`**, 
 - `.freemilk/launch.json` is a **dev preview** config (`npm run dev`, port 3000) — not a deploy manifest.
 - No secrets are required: the deterministic engine needs no API key. `GEMINI_API_KEY` is only for provider-based curation.
 - Built without build args, the Dockerfile stamps a reproducible source-snapshot id and `check:stamp` passes — designed for this.
-- `.github/workflows/publish.yml` also pushes `ghcr.io/shodadio/curator` on every push to `main` (optional path, not required by FreeMilk).
+- `.github/workflows/publish.yml` also pushes `ghcr.io/shodadio/thenewscurator` on every push to `main` (optional path, not required by FreeMilk).
 
 **First-Run risk — ports.** Preview config says 3000, Dockerfile says 8080. If FreeMilk injects `PORT` the container is fine; if it probes a fixed port you get a 502 on a healthy container. Symptom: log shows `[Curator] Serving Curator…` but the URL 502s. Fix is one Dockerfile line.
 

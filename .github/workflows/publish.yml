@@ -57,7 +57,11 @@ jobs:
         id: meta
         uses: docker/metadata-action@v6
         with:
-          images: ghcr.io/shodadio/curator
+          # The image name is the package the registry creates for this repository. A name that
+          # already exists under another repository is not writable with this workflow's token:
+          # GITHUB_TOKEN may only push to packages linked to the repository that runs it, so the
+          # name follows the repository rather than a branding choice.
+          images: ghcr.io/shodadio/thenewscurator
           tags: |
             type=sha,prefix=,format=short
             type=raw,value=latest

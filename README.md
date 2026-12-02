@@ -565,7 +565,7 @@ docker build --build-arg SOURCE_COMMIT=$(git rev-parse HEAD) -t curator .
 docker run --rm -p 8080:8080 curator
 ```
 
-Merges to `main` publish the image for you: the *Publish* workflow stamps the merged commit's full SHA and pushes the image to GitHub Container Registry, tagged with the short SHA and `latest` (`ghcr.io/shodadio/curator`). Point the host at the tag and redeploy. The image also carries a release note: the commit subject with its conventional prefix removed (`fix:` and the like), or the repository variable `RELEASE_NOTE` when that is set under the repository's Variables settings.
+Merges to `main` publish the image for you: the *Publish* workflow stamps the merged commit's full SHA and pushes the image to GitHub Container Registry, tagged with the short SHA and `latest` (`ghcr.io/shodadio/thenewscurator`). Point the host at the tag and redeploy. The image also carries a release note: the commit subject with its conventional prefix removed (`fix:` and the like), or the repository variable `RELEASE_NOTE` when that is set under the repository's Variables settings.
 
 The image builds the bundle and runs the identity check before it finishes. Its identity comes from `--build-arg SOURCE_COMMIT=…`, `.git`, or a deterministic source-snapshot ID when history is unavailable. The snapshot ID is never presented as a commit. The image also sets production mode and port 8080 on its own, so there is nothing else to run before or after it. Rebuild the image for every release rather than redeploying the previous one.
 
