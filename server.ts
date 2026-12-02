@@ -40,6 +40,7 @@ import { buildReadableDigest } from './lib/digestAvailability';
 import { legacyStoryIdFor, storyIdFor } from './lib/storyId';
 import { deduplicateFeedArticles } from './lib/feedDeduplication';
 import { findVideoEmbed, videoEmbedFromUrl, type VideoEmbed } from './lib/videoEmbed';
+import { keepsEditionPlace } from './lib/editionPlacement';
 import { apifyCandidatesFromDataset, apifySearchInput, apifySearchUrl } from './lib/apifySearch';
 import { normalizeModelCatalog } from './lib/modelCatalog';
 import { applePodcastFeedUrl, commonFeedPathCandidates, ensureHttpProtocol, extractAlternateFeedsFromHtml, podcastSeriesName, samePodcastName } from './lib/feedDiscovery';
@@ -1729,7 +1730,7 @@ async function startServer() {
             item.readTime = `${Math.max(2, Math.round(words / 200))} min read`;
           }
         }));
-        rankedItems = rankedItems.filter((item: any) => !(item.stub && item.articleUnavailable));
+        rankedItems = rankedItems.filter(keepsEditionPlace);
       }
 
       const distinctSources = new Set(
