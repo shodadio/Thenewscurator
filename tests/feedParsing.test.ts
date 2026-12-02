@@ -158,6 +158,18 @@ test('the widest declared picture becomes the lead, not the thumbnail listed fir
   assert.equal(story.bannerImage, 'https://cdn.example.com/lead.jpg?width=700&s=large');
 });
 
+test('a feed that sends only a thumbnail is asked for the lead-size rendition', () => {
+  const xml = rss(item(`
+    <title>A single small picture</title>
+    <link>https://example.com/small</link>
+    <media:thumbnail width="240" height="134" url="https://ichef.bbci.co.uk/ace/standard/240/cpsprodpb/f560/live/lead.jpg"/>
+    <description>${'Body. '.repeat(30)}</description>
+  `));
+
+  const [story] = parseFeedItems(xml, context());
+  assert.equal(story.bannerImage, 'https://ichef.bbci.co.uk/ace/standard/1024/cpsprodpb/f560/live/lead.jpg');
+});
+
 test('an address the feed escaped is decoded before the picture is stored', () => {
   const xml = rss(item(`
     <title>A signed picture</title>

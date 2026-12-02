@@ -3,7 +3,7 @@
 // document and a description of the source, and answers with the items as the reader sees them.
 
 import { ARTICLE_BODY_CLEANER_VERSION, articleLooksIncomplete, cleanHtml, decodeUrl, htmlToReadableText, trimSummaryFurniture } from './markup';
-import { PICTURE_CLEANER_VERSION } from './pictureUrls';
+import { PICTURE_CLEANER_VERSION, leadPictureUrl } from './pictureUrls';
 import { DIGEST_MAX_AGE_MS } from './ranking';
 import { parseFeedChannelDescription, parseFeedItemAuthor } from './sourceMetadata';
 import { storyIdFor } from './storyId';
@@ -235,6 +235,14 @@ export function parseFeedItems(xml: string, context: FeedParseContext): ParsedFe
       if (imgMatch && imgMatch[1] && !imgMatch[1].includes('feedburner') && !imgMatch[1].includes('tracking') && !imgMatch[1].includes('spacer')) {
         bannerImage = decodeUrl(imgMatch[1]);
       }
+    }
+
+    // A feed that sends only a resized copy still names its size in the address (the BBC sends
+    // one 240-pixel thumbnail and nothing else). Ask for the rendition that fills the column
+    // instead of stretching the thumbnail across it. The size the feed stated, when it stated
+    // one, has to match the number in the address.
+    if (bannerImage) {
+      bannerImage = leadPictureUrl(bannerImage, bannerImageWidth > 0 ? bannerImageWidth : undefined);
     }
 
     // The item's own video: a player embedded in its body, an enclosure of type video, or — for
