@@ -7,8 +7,16 @@ FROM oven/bun:1.4.4 AS build
 WORKDIR /app
 
 # A full Git SHA is shown as the build's commit. Builds without history carry a separate snapshot id.
+# A host that builds this Dockerfile itself names the commit under its own variable, so each common
+# name is offered as an argument: whichever one the host passes is the one the build reads.
 ARG SOURCE_COMMIT=""
 ARG SOURCE_BUILD_ID=""
+ARG GIT_COMMIT=""
+ARG GITHUB_SHA=""
+ARG COMMIT_SHA=""
+ARG SOURCE_VERSION=""
+ARG RENDER_GIT_COMMIT=""
+ARG RAILWAY_GIT_COMMIT_SHA=""
 ENV SOURCE_COMMIT=$SOURCE_COMMIT
 ENV SOURCE_BUILD_ID=$SOURCE_BUILD_ID
 
@@ -20,16 +28,18 @@ COPY package.json bun.lock ./
 RUN bun install --frozen-lockfile
 
 COPY . .
-# Name a real commit when history or a full build argument is available. Otherwise stamp a
-# reproducible source snapshot id; it identifies the shipped tree but is never called a commit.
+# Name a real commit when the context carries one. This image has no git binary, so the checkout is
+# read directly instead of with `git rev-parse`: a host that builds from a clone but passes no
+# argument would otherwise fall back to a snapshot id and never name the commit it is running.
 RUN set -eu; \
-    commit="${SOURCE_COMMIT}"; \
-    if [ -z "$commit" ] && [ -d .git ]; then \
-      commit="$(git rev-parse HEAD 2>/dev/null || true)"; \
-    fi; \
+    commit=""; \
+    for candidate in "${SOURCE_COMMIT}" "${GIT_COMMIT}" "${GITHUB_SHA}" "${COMMIT_SHA}" "${SOURCE_VERSION}" "${RENDER_GIT_COMMIT}" "${RAILWAY_GIT_COMMIT_SHA}"; do \
+      if [ -z "$commit" ] && printf '%s' "$candidate" | grep -Eq '^[0-9a-fA-F]{40}$'; then commit="$candidate"; fi; \
+    done; \
+    if [ -z "$commit" ] && [ -e .git ]; then commit="$(bun scripts/git-commit.ts || true)"; fi; \
     build_id="${SOURCE_BUILD_ID}"; \
     if [ -z "$commit" ] && [ -z "$build_id" ]; then build_id="$(bun scripts/tree-stamp.ts)"; fi; \
-    if printf '%s' "$commit" | grep -Eq '^[0-9a-fA-F]{40}$'; then echo "Stamping the bundle with commit $commit"; else echo "Stamping source snapshot ${build_id:-$commit}"; fi; \
+    if [ -n "$commit" ]; then echo "Stamping the bundle with commit $commit"; else echo "Stamping source snapshot ${build_id:-$commit}"; fi; \
     SOURCE_COMMIT="$commit" SOURCE_BUILD_ID="$build_id" bun run build && bun run check:stamp && rm -rf .git
 
 FROM node:22-slim

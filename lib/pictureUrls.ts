@@ -19,11 +19,15 @@ export const decodePictureUrl = (raw: unknown): string =>
   typeof raw === 'string' ? decodeUrl(raw) : '';
 
 /** The story with its picture address decoded and stamped, or unchanged when it is current. */
-export function withPictureDecoded<T extends StoredPicture>(item: T): T {
-  if (!item || typeof item !== 'object') return item;
-  const version = Number(item.pictureCleanerVersion);
-  if (Number.isFinite(version) && version >= PICTURE_CLEANER_VERSION) return item;
-  const bannerImage = decodePictureUrl(item.bannerImage);
+export function withPictureDecoded<T extends object>(
+  item: T,
+): T & { pictureCleanerVersion: number } {
+  const stored = item as StoredPicture;
+  const version = Number(stored.pictureCleanerVersion);
+  if (Number.isFinite(version) && version >= PICTURE_CLEANER_VERSION) {
+    return item as T & { pictureCleanerVersion: number };
+  }
+  const bannerImage = decodePictureUrl(stored.bannerImage);
   return {
     ...item,
     ...(bannerImage ? { bannerImage } : {}),

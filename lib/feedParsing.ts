@@ -33,6 +33,9 @@ export interface ParsedFeedItem {
   url: string;
   fullText: string;
   bodyCleanerVersion: number;
+  // The version of the picture-address cleaner that wrote `bannerImage`; absent on a story
+  // read before it existed, which is the one case a stored address still needs decoding.
+  pictureCleanerVersion?: number;
   stub: boolean;
   teaser: boolean;
   _needsArticleFetch: boolean;
