@@ -1,6 +1,8 @@
 # Dependencies come from the committed bun.lock, never from floating semver ranges: a rebuild
-# months from now has to produce the React 19 / Vite 8 tree that was actually tested.
-FROM oven/bun:1 AS build
+# months from now has to produce the React 19 / Vite 8 tree that was actually tested. The bun
+# version is pinned to the one CI verifies with, because `oven/bun:1` would drift ahead of it
+# and resolve the lockfile with a compiler CI never ran.
+FROM oven/bun:1.4.4 AS build
 
 WORKDIR /app
 
