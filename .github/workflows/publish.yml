@@ -3,9 +3,15 @@ name: Publish
 # Every merge to main ships a fresh image, so what is deployed is always what was just
 # verified: the release check in the Dockerfile runs during this build, and the commit that
 # triggered it is the one stamped into the bundle. A manual run re-publishes the same commit.
+# Only a change to the code is worth an image: a documentation or screenshot commit would
+# otherwise rebuild and re-tag `latest` while shipping nothing new. Skipping those keeps
+# `latest` naming the last commit whose code actually shipped; a manual run forces a rebuild.
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
   workflow_dispatch:
 
 # Two pushes racing means two images and only one deploy worth having; the second build

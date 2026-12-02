@@ -379,7 +379,7 @@ docker build --build-arg SOURCE_COMMIT=$(git rev-parse HEAD) -t the-news-curator
 docker run --rm -p 8080:8080 the-news-curator
 ```
 
-The image builds the bundle, runs the identity check, then serves it from `node:22-slim` with `PORT=8080` already set. Merges to `main` publish a stamped image to GitHub Container Registry (`ghcr.io/shodadio/thenewscurator`) tagged with the short SHA and `latest`, with the commit subject — or the `RELEASE_NOTE` repository variable — carried as the release note. Rebuild for each release rather than redeploying an old image.
+The image builds the bundle, runs the identity check, then serves it from `node:22-slim` with `PORT=8080` already set. Merges to `main` that change code publish a stamped image to GitHub Container Registry (`ghcr.io/shodadio/thenewscurator`) tagged with the short SHA and `latest`, with the commit subject — or the `RELEASE_NOTE` repository variable — carried as the release note. A docs-only change publishes nothing, so `latest` names the last commit whose code shipped; rebuild for each release rather than redeploying an old image.
 
 ---
 
