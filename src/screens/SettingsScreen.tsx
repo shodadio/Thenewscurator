@@ -1010,7 +1010,7 @@ export function SettingsScreen({
         <div className="min-w-0">
           <p className="text-sm font-medium text-[#1c1a17]">Factory reset</p>
           <p className="mt-1 text-xs leading-relaxed text-[#6f675c]">
-            Permanently erase every News Curator setting, subscription, saved story, API key and reading record in this browser. Starter feeds return on restart.
+            Permanently erase every setting, subscription, saved story, API key and reading record the News Curator keeps in this browser. Starter feeds return on restart.
           </p>
         </div>
         <button

@@ -117,7 +117,7 @@ export function readAppData(): Record<string, string> {
 }
 
 /**
- * Downloads everything Curator has stored, so a broken page doesn't mean a lost library. The
+ * Downloads everything the News Curator has stored, so a broken page doesn't mean a lost library. The
  * payload comes from the same builder the automatic backup file uses, so the two copies are
  * the same format and either one can be restored.
  */
@@ -128,7 +128,7 @@ export function downloadAppData(): boolean {
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement('a');
     anchor.href = url;
-    anchor.download = `curator-data-${now.toISOString().slice(0, 10)}.json`;
+    anchor.download = `the-news-curator-data-${now.toISOString().slice(0, 10)}.json`;
     document.body.appendChild(anchor);
     anchor.click();
     anchor.remove();
@@ -140,7 +140,7 @@ export function downloadAppData(): boolean {
 }
 
 /**
- * Removes every value owned by Curator from this browser, without touching other apps.
+ * Removes every value owned by the News Curator from this browser, without touching other apps.
  * Deliberately quiet: a factory reset must not overwrite the reader's backup file with the
  * empty library it just cleared — that file exists to survive exactly this.
  */

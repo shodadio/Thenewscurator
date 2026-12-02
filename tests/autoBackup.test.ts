@@ -15,7 +15,7 @@ const fakeHandle = () => {
   let written = '';
   let closed = false;
   const handle: AutoBackupHandle = {
-    name: 'curator-backup.json',
+    name: 'the-news-curator-backup.json',
     async createWritable() {
       return {
         async write(chunk: string) { written += chunk; },
@@ -56,7 +56,7 @@ test('an empty library never overwrites a good backup file', async () => {
 
 test('a refused write is reported instead of thrown', async () => {
   const handle: AutoBackupHandle = {
-    name: 'curator-backup.json',
+    name: 'the-news-curator-backup.json',
     async createWritable() {
       throw Object.assign(new Error('denied'), { name: 'NotAllowedError' });
     },
@@ -100,8 +100,8 @@ test('manual export asks for a folder only once and reuses it', async () => {
     assert.equal(canExportToFolder(), true);
     const first = await exportBackupToFolder({ curator_sources: '[]' }, new Date('2026-11-28T09:00:00.000Z'));
     const second = await exportBackupToFolder({ curator_sources: '[]' }, new Date('2026-11-29T09:00:00.000Z'));
-    assert.deepEqual(first, { kind: 'saved', name: 'curator-backup.json' });
-    assert.deepEqual(second, { kind: 'saved', name: 'curator-backup.json' });
+    assert.deepEqual(first, { kind: 'saved', name: 'the-news-curator-backup.json' });
+    assert.deepEqual(second, { kind: 'saved', name: 'the-news-curator-backup.json' });
     assert.equal(directoryPicks, 1);
     assert.deepEqual(starts, [folder, folder]);
     assert.equal(readBackupFile(files[0].text()).ok, true);

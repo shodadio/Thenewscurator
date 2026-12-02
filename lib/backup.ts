@@ -54,7 +54,7 @@ export function readBackupFile(raw: string): BackupRead {
 
   const version = typeof record.version === 'number' ? record.version : NaN;
   if (!Number.isFinite(version) || version < 1) {
-    return { ok: false, error: 'That backup does not say which version of the News Curator wrote it.' };
+    return { ok: false, error: 'That backup does not say which version wrote it.' };
   }
   if (version > BACKUP_VERSION) {
     return {
@@ -79,7 +79,7 @@ export function readBackupFile(raw: string): BackupRead {
   }
 
   if (Object.keys(restored).length === 0) {
-    return { ok: false, error: 'That backup holds no News Curator library.' };
+    return { ok: false, error: 'That backup holds no saved library.' };
   }
 
   const exportedAt = typeof record.exportedAt === 'string' ? Date.parse(record.exportedAt) : NaN;

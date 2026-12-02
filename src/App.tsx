@@ -606,7 +606,7 @@ export default function App() {
 
   const factoryReset = () => {
     const confirmed = window.confirm(
-      'Factory reset the News Curator? This permanently deletes everything the News Curator has saved in this browser, including subscriptions, saved articles, preferences, API keys and reading history. This cannot be undone. Starter feeds will be restored when the app restarts.',
+      'Factory reset the News Curator? This permanently deletes everything it has saved in this browser, including subscriptions, saved articles, preferences, API keys and reading history. This cannot be undone. Starter feeds will be restored when the app restarts.',
     );
     if (!confirmed) return;
     if (!clearAppData()) {
@@ -680,7 +680,7 @@ export default function App() {
 
   const [serverGeminiAvailable, setServerGeminiAvailable] = useState<boolean>(false);
   const [startupApiStatus, setStartupApiStatus] = useState<'checking' | 'healthy' | 'issue'>('checking');
-  const [startupApiMessage, setStartupApiMessage] = useState('Checking the News Curator server and configured providers…');
+  const [startupApiMessage, setStartupApiMessage] = useState('Checking the News Curator’s server and configured providers…');
   const [showStartupApiPrompt, setShowStartupApiPrompt] = useState(false);
   const startupApiCheckRef = React.useRef(0);
   const startupApiCheckStartedRef = React.useRef(false);
@@ -1413,7 +1413,7 @@ export default function App() {
     const checkId = ++startupApiCheckRef.current;
     const isCurrentCheck = () => checkId === startupApiCheckRef.current;
     setStartupApiStatus('checking');
-    setStartupApiMessage('Checking the News Curator server and configured providers…');
+    setStartupApiMessage('Checking the News Curator’s server and configured providers…');
     setShowStartupApiPrompt(false);
 
     const fetchJson = async (url: string, init: RequestInit = {}, timeoutMs = 12000) => {
@@ -1482,12 +1482,12 @@ export default function App() {
     try {
       const health = await fetchStatusJson('/api/health');
       if (!health.response.ok || health.data?.ok !== true) {
-        throw new Error(`The News Curator server returned HTTP ${health.response.status}.`);
+        throw new Error(`The News Curator’s server returned HTTP ${health.response.status}.`);
       }
 
       const usage = await fetchStatusJson('/api/usage');
       if (!usage.response.ok || !Number.isFinite(Number(usage.data?.today?.apiCalls))) {
-        throw new Error('The News Curator’s server activity tracking did not return a valid status.');
+        throw new Error('Server activity tracking for the News Curator did not return a valid status.');
       }
 
       const semanticStatus = await fetchStatusJson('/api/semantic-status');
@@ -2603,7 +2603,7 @@ export default function App() {
     const opmlContent = `<?xml version="1.0" encoding="UTF-8"?>
 <opml version="1.0">
   <head>
-    <title>The News Curator Subscriptions Export</title>
+    <title>The News Curator — Subscriptions Export</title>
   </head>
   <body>
     ${sources.map(s => `<outline text="${escapeXmlAttribute(s.title)}" title="${escapeXmlAttribute(s.title)}" type="rss" xmlUrl="${escapeXmlAttribute(s.feedUrl)}" category="${escapeXmlAttribute(s.folder)}" curatorCategories="${escapeXmlAttribute(JSON.stringify(normalizeCategoryLabels(s.categories, s.folder)))}"/>`).join('\n    ')}
@@ -2613,7 +2613,7 @@ export default function App() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'curator_subscriptions.opml';
+    a.download = 'the-news-curator-subscriptions.opml';
     a.click();
     showToast('Subscription list exported successfully');
   };

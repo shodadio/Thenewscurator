@@ -51,7 +51,7 @@ export function ProviderTestButton({
         setStatus({
           state: 'failed',
           message: hostServesNoApi
-            ? 'This host serves the News Curator’s pages but not its API (HTTP 405). Run the News Curator’s server, or point this host at it, to test a provider here.'
+            ? 'This host serves the News Curator’s pages but not its API (HTTP 405). Run the server, or point this host at it, to test a provider here.'
             : String(data?.error || `Test failed (HTTP ${res.status}).`),
         });
         return;

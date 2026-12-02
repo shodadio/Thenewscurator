@@ -151,7 +151,7 @@ export function WeeklyReviewModal({
     .slice(0, 5);
 
   const handleShare = async () => {
-    const summaryText = `📖 My News Curator Weekly Reading Review:
+    const summaryText = `📖 My Weekly Reading Review:
 ⏱️ ${totalMinutes} minutes spent reading
 📚 ${totalArticles} articles completed
 🏷️ Top topics: ${sortedTopics.slice(0, 3).map(t => `${t.topic} (${t.pct}%)`).join(' · ')}
@@ -161,7 +161,7 @@ export function WeeklyReviewModal({
     // reach, so ask for the real share sheet whenever the device offers one.
     if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
       try {
-        await navigator.share({ title: 'My News Curator Weekly Reading Review', text: summaryText });
+        await navigator.share({ title: 'My Weekly Reading Review', text: summaryText });
         return;
       } catch (error) {
         // A cancelled share sheet is not a failure; anything else falls back to the clipboard.

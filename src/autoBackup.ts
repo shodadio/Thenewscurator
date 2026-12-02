@@ -30,7 +30,7 @@ type SaveFilePicker = (options?: {
   types?: Array<{ description: string; accept: Record<string, string[]> }>;
 }) => Promise<AutoBackupHandle>;
 
-const BACKUP_FILE_NAME = 'curator-backup.json';
+const BACKUP_FILE_NAME = 'the-news-curator-backup.json';
 
 const DB_NAME = 'curator_auto_backup';
 const STORE_NAME = 'files';
@@ -253,7 +253,7 @@ export async function exportBackupToFolder(
     showSaveFilePicker?: SaveFilePickerInFolder;
   };
   let directory = await loadBackupDirectory();
-  const requestedName = `curator-data-${now.toISOString().slice(0, 10)}.json`;
+  const requestedName = `the-news-curator-data-${now.toISOString().slice(0, 10)}.json`;
   let handle: AutoBackupHandle | null = null;
   const openFilePicker = async () => {
     const options = {
