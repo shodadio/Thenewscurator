@@ -4,7 +4,6 @@ dist
 .env
 .env.*
 artifacts
-public/assets/aistudio
 *.log
 # Not release sources: the runtime usage tally a local dev server writes, and the agent's own
 # launch config. Both differ from machine to machine, so keeping them out of the context keeps
