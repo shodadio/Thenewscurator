@@ -129,7 +129,7 @@ import {
 import { ARTICLE_BODY_BATCH, readArticleBodies } from './lib/articleBodies';
 import { registerListeningCommands, setListeningPiece, type ListeningCommands } from './lib/mediaSession';
 import { ReadAloudSettings } from './components/ReadAloudSettings';
-import { ARTICLE_BODY_CLEANER_VERSION, articleLooksIncomplete, articleNeedsBodyRefresh, blockMarker, decodeEntities, distinctLeadOpening, stripMarkdownBlocks, stripMarkdownSyntax, trimSummaryFurniture } from '../lib/markup';
+import { ARTICLE_BODY_CLEANER_VERSION, articleLooksIncomplete, articleNeedsBodyRefresh, blockMarker, decodeEntities, leadOpeningParagraph, stripMarkdownBlocks, stripMarkdownSyntax, trimSummaryFurniture } from '../lib/markup';
 import { withPictureDecoded } from '../lib/pictureUrls';
 import { buildArticleParagraphs, linkifyParagraph, openingParagraph, parseImageBlock, parseTableBlock, webUrlHref } from '../lib/readerProse';
 import { bucketLine, formatGbp, formatUsd, monthTokensLine, rateNote, type UsageBucketView } from '../lib/usageView';
@@ -4298,7 +4298,7 @@ export default function App() {
   const leadByline = leadStory ? bylineLineFor(leadStory) : { author: '', readTime: '' };
   const leadSaved = Boolean(leadStory && savedIds.includes(leadStory.id));
   const leadOpening = leadStory
-    ? distinctLeadOpening(leadStory.summary || '', openingParagraph(leadStory.fullText || ''))
+    ? leadOpeningParagraph(leadStory.summary || '', openingParagraph(leadStory.fullText || ''))
     : '';
 
   const restoreAllMutedCards = () => {

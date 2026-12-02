@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { ARTICLE_BODY_CLEANER_VERSION, articleLooksIncomplete, articleNeedsBodyRefresh, blockMarker, cleanHtml, decodeEntities, distinctLeadOpening, htmlToReadableText, isImageBlock, isTableBlock, repairSplitDigits, splitDenseParagraph, splitSentences, stripMarkdownBlocks, stripMarkdownEmphasis, stripMarkdownSyntax, trimSummaryFurniture } from '../lib/markup.ts';
+import { ARTICLE_BODY_CLEANER_VERSION, articleLooksIncomplete, articleNeedsBodyRefresh, blockMarker, cleanHtml, decodeEntities, distinctLeadOpening, htmlToReadableText, isImageBlock, isTableBlock, leadOpeningParagraph, repairSplitDigits, splitDenseParagraph, splitSentences, stripMarkdownBlocks, stripMarkdownEmphasis, stripMarkdownSyntax, trimSummaryFurniture } from '../lib/markup.ts';
 
 test('a body from an older cleaner is read again once', () => {
   const story = { url: 'https://example.com/story' };
@@ -1029,4 +1029,37 @@ test('the lead opening survives a short phrase it happens to share with the stan
   const opening =
     'The election result surprised everyone, including the party that won it, according to three officials briefed on the count.';
   assert.equal(distinctLeadOpening(standfirst, opening), opening);
+});
+
+// The reported bug: a description that pastes two paragraphs of the piece and cuts the second
+// one short. The shared run is only part of the opening paragraph, so coverage alone let both
+// through and the lead set the same passage twice, the second copy starting mid-sentence.
+test('the lead opening is omitted when the standfirst was cut inside it', () => {
+  const opening =
+    'Let me be clear: the extraordinarily rapid growth of artificial intelligence poses an unprecedented threat ' +
+    'to our economy and the possible loss of many millions of jobs. It poses a threat to privacy rights in America.';
+  const standfirst =
+    'In my view, we should take the warnings of scientists and experts extremely seriously, and we should act now ' +
+    'to prevent a catastrophe for humanity Let me be clear: the extraordinarily rapid growth of artificial ' +
+    'intelligence poses an unprecedented threat to our economy and the…';
+  assert.equal(leadOpeningParagraph(standfirst, opening), '');
+});
+
+// The same seam when the feed's cut landed inside a word: the summary's last word is the
+// opening's word with its tail missing.
+test('the lead opening is omitted when the standfirst was cut inside a word', () => {
+  const opening =
+    'The extraordinarily rapid growth of artificial intelligence poses an unprecedented threat to our economy and the loss of millions of jobs.';
+  const standfirst =
+    'In my view we should act now: the extraordinarily rapid growth of artificial intelligence poses an unprecedented threat to our econ…';
+  assert.equal(leadOpeningParagraph(standfirst, opening), '');
+});
+
+// A standfirst that finished its sentence is a complete thought; the opening paragraph that
+// begins on the same words is the piece carrying on, not the same passage printed twice.
+test('the lead opening survives a standfirst that finished its sentence on the same words', () => {
+  const opening =
+    'The committee voted nine to two to publish the report, and the dissent was filed privately by two members.';
+  const standfirst = 'The hearing ran long. The committee voted nine to two to publish the report.';
+  assert.equal(leadOpeningParagraph(standfirst, opening), opening);
 });

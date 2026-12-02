@@ -199,6 +199,49 @@ export const distinctLeadOpening = (summary: string, opening: string): string =>
   return shared >= shorter * LEAD_DUPLICATE_COVERAGE ? '' : opening;
 };
 
+// The standfirst of the last passage: does the summary stop inside the opening paragraph? The
+// two texts line up at the seam — the summary's last words are the opening's first ones — which
+// is what a feed leaves behind when it pastes two paragraphs into its description and cuts the
+// second. A cut lands inside a word as often as between two, so the summary's last word may be
+// the opening's word with its tail missing.
+const summaryCutInsideOpening = (summaryWords: string[], openingWords: string[]): boolean => {
+  const limit = Math.min(summaryWords.length, openingWords.length);
+  for (let size = limit; size >= LEAD_DUPLICATE_MIN_WORDS; size -= 1) {
+    let aligned = true;
+    for (let index = 0; index < size; index += 1) {
+      const standfirstWord = summaryWords[summaryWords.length - size + index];
+      const openingWord = openingWords[index];
+      if (standfirstWord === openingWord) continue;
+      if (index === size - 1 && standfirstWord.length >= 3 && openingWord.startsWith(standfirstWord)) continue;
+      aligned = false;
+      break;
+    }
+    if (aligned) return true;
+  }
+  return false;
+};
+
+// A full stop, question or exclamation mark finishes a sentence; an ellipsis is how a feed marks
+// the place where it stopped reading.
+const finishesSentence = (text: string): boolean => /[.!?]["'”’)\]]*$/.test(text.trim());
+
+// What the lead prints under the feed's standfirst: the piece's opening paragraph, unless it only
+// picks up where the standfirst was cut. Then the two would set the same passage twice, one line
+// under the other. The standfirst is the copy that also carries the paragraph before the seam, so
+// the opening is the one that gives way.
+export const leadOpeningParagraph = (summary: string, opening: string): string => {
+  if (!opening) return '';
+  const summaryWords = comparableWords(summary);
+  if (
+    summaryWords.length >= LEAD_DUPLICATE_MIN_WORDS &&
+    !finishesSentence(summary) &&
+    summaryCutInsideOpening(summaryWords, comparableWords(opening))
+  ) {
+    return '';
+  }
+  return distinctLeadOpening(summary, opening);
+};
+
 // Site chrome: display-settings widgets in the publisher's page reach feeds as a run of very
 // short paragraphs (Ars Technica's "Story text / Size / Small Standard Large / Width * /
 // Standard Wide / Links / Standard Orange"), which then read as the opening of the article.
