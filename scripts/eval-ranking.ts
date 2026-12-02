@@ -17,7 +17,15 @@ const ITEM_COUNT = 5;
 const SEED = 'eval';
 const MAX_PER_SOURCE = 5;
 const RUNTIME_CANDIDATES = 5000;
-const RUNTIME_BUDGET_MS = 750;
+// One event, one card made grouping part of the digest, and grouping is now the expensive half of
+// this measurement. On the CI runner a 5000-story build measures 785 ms with the term index in
+// place, against the roughly 300 ms scoring alone cost when this was set at 750. The budget keeps
+// the same headroom that 750 gave its baseline — about two and a half times the measurement — so
+// runner noise cannot fail a green build while a return to comparing every report against every
+// cluster, or any other doubling, still trips it. Read the benchmark's own check notice for the
+// current measurement before changing this, and widen it only for a deliberate change in what the
+// benchmark measures, never to hide a slowdown.
+const RUNTIME_BUDGET_MS = 2000;
 
 // Measured baseline on this fixture: precision@5 1.000, MRR 1.000, all three length pairs. The
 // engine is at the ceiling here, so the floors are the baseline itself: any drop is a regression
