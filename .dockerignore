@@ -11,3 +11,12 @@ public/assets/aistudio
 # the image free of a developer's tally and the source-hash build stamp tied to the sources.
 usage-stats.json
 .freemilk
+
+# Never read by the build and never served by the runtime: the repository's own documentation
+# (including the README screenshots), the test suite, the agent's skills and the standalone tools
+# page. Shipping them only grew the image and the build context.
+**/*.md
+tests
+tools
+.claude
+docs
