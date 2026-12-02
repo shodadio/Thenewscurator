@@ -37,7 +37,19 @@ jobs:
       # The ranking benchmark is a regression gate: precision, MRR, the length pairs, determinism
       # and runtime, all against a fixed offline fixture, so it needs no network or API key.
       - name: Benchmark ranking
-        run: bun run eval
+        run: |
+          set +e
+          bun run eval 2>&1 | tee eval.log
+          status=${PIPESTATUS[0]}
+          set -e
+          # The runtime budget belongs to this runner, not to whoever set it last. Publish what
+          # the benchmark actually measured as a check notice, so the number behind the gate is
+          # visible in every run instead of living in someone's memory.
+          measured=$(grep -oE 'runtime [0-9]+ +[0-9]+ ms' eval.log | grep -oE '[0-9]+ ms' | tail -1 | cut -d' ' -f1 || true)
+          if [ -n "$measured" ]; then
+            echo "::notice title=Benchmark runtime::${measured} ms for 5000 stories on this runner"
+          fi
+          exit "$status"
 
       - name: Build
         run: |
