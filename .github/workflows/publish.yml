@@ -73,6 +73,7 @@ jobs:
             type=raw,value=latest
 
       - name: Build and push
+        id: push
         uses: docker/build-push-action@v7
         with:
           context: .
@@ -85,3 +86,37 @@ jobs:
           # The build itself is the attestation that matters here; keyless signing of the
           # image would need an identity the private package cannot verify on pull.
           provenance: false
+
+      # A green run says an image was pushed but not which one: `latest` moves on every release
+      # and a SHA tag is only a name. The digest is the identity, and it cannot be read back
+      # from here without registry credentials, so the build's own output is recorded — making
+      # any run auditable by whoever reads it, including a failed deployment later.
+      - name: Report what was published
+        env:
+          IMAGE: ghcr.io/shodadio/thenewscurator
+          TAGS: ${{ steps.meta.outputs.tags }}
+          DIGEST: ${{ steps.push.outputs.digest }}
+          REVISION: ${{ github.sha }}
+        run: |
+          digest="${DIGEST:-not reported by the build step}"
+          {
+            echo '### Published image'
+            echo
+            echo '| | |'
+            echo '| :--- | :--- |'
+            echo "| Image | \`$IMAGE\` |"
+            echo "| Digest | \`$digest\` |"
+            echo "| Commit | \`$REVISION\` |"
+            echo
+            echo 'Tags pushed:'
+            echo
+            echo '```'
+            printf '%s\n' "$TAGS"
+            echo '```'
+            echo
+            echo 'The digest names this image even after \`latest\` moves again:'
+            echo
+            echo '```bash'
+            echo "docker pull $IMAGE@${DIGEST:-<digest>}"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
