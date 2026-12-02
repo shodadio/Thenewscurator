@@ -5,6 +5,11 @@ on:
     branches: [main]
   pull_request:
 
+# The default token carries write scope this workflow never uses: it checks out, installs,
+# typechecks, tests, benchmarks and builds, and writes nothing back.
+permissions:
+  contents: read
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
