@@ -26,7 +26,7 @@ export function explainFeedFailure(reason?: string): FeedFailureExplanation {
   if (!text) {
     return {
       kind: 'temporary',
-      summary: 'This feed did not answer when Curator last tried.',
+      summary: 'This feed did not answer when the News Curator last tried.',
       suggestion: 'Try again in a little while; a feed that keeps failing can be removed.',
       likelyDead: false,
     };

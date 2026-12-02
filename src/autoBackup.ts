@@ -50,7 +50,7 @@ export async function chooseBackupFile(): Promise<AutoBackupHandle | null> {
   try {
     return await picker.call(window, {
       suggestedName: BACKUP_FILE_NAME,
-      types: [{ description: 'Curator backup', accept: { 'application/json': ['.json'] } }],
+      types: [{ description: 'The News Curator backup', accept: { 'application/json': ['.json'] } }],
     });
   } catch (error) {
     // Cancelling the picker is not a failure, so it is not reported as one.
@@ -195,7 +195,7 @@ export type BackupWrite =
 const explainWriteFailure = (error: unknown): string => {
   const name = (error as { name?: string } | null)?.name || '';
   if (name === 'NotAllowedError' || name === 'NoModificationAllowedError' || name === 'SecurityError') {
-    return 'This browser no longer allows Curator to write that file. Reconnect it, or choose the file again.';
+    return 'This browser no longer allows the News Curator to write that file. Reconnect it, or choose the file again.';
   }
   if (name === 'NotFoundError') {
     return 'That backup file has been moved or deleted. Choose it again to resume.';
@@ -203,7 +203,7 @@ const explainWriteFailure = (error: unknown): string => {
   if (name === 'QuotaExceededError') {
     return 'There is no room left on the disk for the backup file. Free some space, then try again.';
   }
-  return 'Curator could not write the backup file. Check that its folder still exists, then try again.';
+  return 'The News Curator could not write the backup file. Check that its folder still exists, then try again.';
 };
 
 /**
@@ -258,7 +258,7 @@ export async function exportBackupToFolder(
   const openFilePicker = async () => {
     const options = {
       suggestedName: requestedName,
-      types: [{ description: 'Curator backup', accept: { 'application/json': ['.json'] } }],
+      types: [{ description: 'The News Curator backup', accept: { 'application/json': ['.json'] } }],
     };
     if (directory && browser.showSaveFilePicker) {
       try {
@@ -279,7 +279,7 @@ export async function exportBackupToFolder(
   } catch (error) {
     // Cancelling either dialog is not an error; the reader can export again when ready.
     if ((error as { name?: string } | null)?.name === 'AbortError') return { kind: 'cancelled' };
-    return { kind: 'failed', error: 'Curator could not open the backup folder. Try exporting again.' };
+    return { kind: 'failed', error: 'The News Curator could not open the backup folder. Try exporting again.' };
   }
 
   if (!handle) return { kind: 'fallback' };

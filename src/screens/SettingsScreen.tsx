@@ -241,7 +241,7 @@ export function SettingsScreen({
     meta={`${currentDose.label}, ${itemCount} stories`}
   >
     <p className="text-xs leading-relaxed text-[#6f675c]">
-      Choose the size and focus of the edition Curator builds for you.
+      Choose the size and focus of the edition the News Curator builds for you.
     </p>
     <button
       type="button"
@@ -299,7 +299,7 @@ export function SettingsScreen({
           <ChevronDown className="w-3.5 h-3.5 text-[#6f675c] transition-transform group-open:rotate-180" />
         </h3>
         <p className="text-xs text-[#6f675c] mt-0.5">
-          Every request Curator has made, counted on the server. Kept for {usageStats?.retentionDays ?? 120} days. Open for the tally and cost estimate.
+          Every request the News Curator has made, counted on the server. Kept for {usageStats?.retentionDays ?? 120} days. Open for the tally and cost estimate.
         </p>
       </div>
     </summary>
@@ -761,7 +761,7 @@ export function SettingsScreen({
       className="w-full px-3 py-2 rounded-xl bg-[#e9e1cf] border border-[#ddd2bc] text-xs font-medium text-[#1c1a17] hover:border-[#1c1a17] hover:text-[#1c1a17] transition flex items-center justify-center gap-1.5"
     >
       <GraduationCap className="w-3.5 h-3.5" />
-      <span>{semanticFeedback.length > 0 ? 'Teach Curator with more articles' : 'Teach Curator with articles'}</span>
+      <span>{semanticFeedback.length > 0 ? 'Teach the News Curator with more articles' : 'Teach the News Curator with articles'}</span>
     </button>
 
     <div className="p-3 rounded-xl bg-[#e9e1cf] border border-[#ddd2bc] text-xs text-[#3f3a33]">
@@ -785,7 +785,7 @@ export function SettingsScreen({
       <details className="mt-2 text-xs text-[#6f675c]">
         <summary className="cursor-pointer font-medium text-[#3f3a33]">What happens to my data?</summary>
         <p className="mt-2 leading-relaxed">
-          Votes and excerpts stay in this browser and are sent to Curator's server for ranking. External
+          Votes and excerpts stay in this browser and are sent to the News Curator's server for ranking. External
           matching also sends them to your provider; nothing is stored in a database.
         </p>
       </details>
@@ -826,7 +826,7 @@ export function SettingsScreen({
     meta={storageReport ? formatBytes(storageReport.totalBytes) : 'In this browser'}
   >
     <p className="text-xs leading-relaxed text-[#6f675c]">
-      Everything Curator knows about your reading lives in this browser: the votes that shape
+      Everything the News Curator knows about your reading lives in this browser: the votes that shape
       the ranking, your saved pieces and your reading history. Keep a copy, and you can bring
       it back on another device or after clearing this one. In Chrome or Edge, the first export
       asks where to keep backups and later exports open in that folder.
@@ -869,13 +869,13 @@ export function SettingsScreen({
       {!autoBackup.state.supported ? (
         <p className="text-xs leading-relaxed text-[#6f675c]">
           This browser cannot choose a backup folder, so Export a copy saves it the usual way.
-          To keep a file on this computer up to date by itself, open Curator in Chrome or Edge.
+          To keep a file on this computer up to date by itself, open the News Curator in Chrome or Edge.
         </p>
       ) : !autoBackup.state.fileName ? (
         <>
           <p className="text-xs leading-relaxed text-[#6f675c]">
             Choose a file on this computer — your Documents folder, or wherever you keep
-            backups — and Curator rewrites it as your settings and library change. It holds
+            backups — and the News Curator rewrites it as your settings and library change. It holds
             everything Export a copy would, including any API keys you entered, so keep it
             somewhere private.
           </p>
@@ -890,7 +890,7 @@ export function SettingsScreen({
       ) : (
         <>
           <p role="status" className="text-xs leading-relaxed text-[#6f675c]">
-            Curator keeps{' '}
+            The News Curator keeps{' '}
             <span className="font-medium text-[#3f3a33] [overflow-wrap:break-word]">{autoBackup.state.fileName}</span>{' '}
             up to date.
             {autoBackup.state.saving
@@ -901,7 +901,7 @@ export function SettingsScreen({
           </p>
           {autoBackup.state.needsPermission && (
             <p className="text-xs leading-relaxed text-[#6f675c]">
-              This browser asks for access again when Curator is reopened. Reconnect to carry
+              This browser asks for access again when the News Curator is reopened. Reconnect to carry
               on updating the file.
             </p>
           )}
@@ -1010,7 +1010,7 @@ export function SettingsScreen({
         <div className="min-w-0">
           <p className="text-sm font-medium text-[#1c1a17]">Factory reset</p>
           <p className="mt-1 text-xs leading-relaxed text-[#6f675c]">
-            Permanently erase every Curator setting, subscription, saved story, API key and reading record in this browser. Starter feeds return on restart.
+            Permanently erase every News Curator setting, subscription, saved story, API key and reading record in this browser. Starter feeds return on restart.
           </p>
         </div>
         <button

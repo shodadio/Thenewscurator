@@ -1,5 +1,5 @@
 {
-  "name": "Curator",
+  "name": "The News Curator",
   "description": "A daily curated reading digest — your personal editor.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]

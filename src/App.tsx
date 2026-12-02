@@ -516,7 +516,7 @@ export default function App() {
     }
     const when = read.exportedAt ? new Date(read.exportedAt).toLocaleString() : 'an unknown date';
     const confirmed = window.confirm(
-      `Replace everything Curator has stored in this browser with the backup from ${when}?\n\nThis cannot be undone.`,
+      `Replace everything the News Curator has stored in this browser with the backup from ${when}?\n\nThis cannot be undone.`,
     );
     if (!confirmed) return;
 
@@ -606,7 +606,7 @@ export default function App() {
 
   const factoryReset = () => {
     const confirmed = window.confirm(
-      'Factory reset Curator? This permanently deletes all Curator data saved in this browser, including subscriptions, saved articles, preferences, API keys and reading history. This cannot be undone. Starter feeds will be restored when the app restarts.',
+      'Factory reset the News Curator? This permanently deletes everything the News Curator has saved in this browser, including subscriptions, saved articles, preferences, API keys and reading history. This cannot be undone. Starter feeds will be restored when the app restarts.',
     );
     if (!confirmed) return;
     if (!clearAppData()) {
@@ -680,7 +680,7 @@ export default function App() {
 
   const [serverGeminiAvailable, setServerGeminiAvailable] = useState<boolean>(false);
   const [startupApiStatus, setStartupApiStatus] = useState<'checking' | 'healthy' | 'issue'>('checking');
-  const [startupApiMessage, setStartupApiMessage] = useState('Checking Curator server and configured providers…');
+  const [startupApiMessage, setStartupApiMessage] = useState('Checking the News Curator server and configured providers…');
   const [showStartupApiPrompt, setShowStartupApiPrompt] = useState(false);
   const startupApiCheckRef = React.useRef(0);
   const startupApiCheckStartedRef = React.useRef(false);
@@ -951,7 +951,7 @@ export default function App() {
         setNewSourceSuggestion(folder.slice(0, 40));
         setNewSourceSuggestionReason(
           data?.reason === 'known-publication'
-            ? 'Known publication in Curator\u2019s directory'
+            ? 'Known publication in the News Curator\u2019s directory'
             : 'Based on the title and directory topics'
         );
       } catch {
@@ -1413,7 +1413,7 @@ export default function App() {
     const checkId = ++startupApiCheckRef.current;
     const isCurrentCheck = () => checkId === startupApiCheckRef.current;
     setStartupApiStatus('checking');
-    setStartupApiMessage('Checking Curator server and configured providers…');
+    setStartupApiMessage('Checking the News Curator server and configured providers…');
     setShowStartupApiPrompt(false);
 
     const fetchJson = async (url: string, init: RequestInit = {}, timeoutMs = 12000) => {
@@ -1469,7 +1469,7 @@ export default function App() {
           // 405 comes from the host, not the provider: the API is not deployed at this
           // address, so no key would make this test pass.
           if (response.status === 405 && !data?.error) {
-            return `${label}: this host serves Curator’s pages but not its API (HTTP 405).`;
+            return `${label}: this host serves the News Curator’s pages but not its API (HTTP 405).`;
           }
           return `${label}: ${String(data?.error || `Test failed (HTTP ${response.status}).`).slice(0, 240)}`;
         }
@@ -1482,12 +1482,12 @@ export default function App() {
     try {
       const health = await fetchStatusJson('/api/health');
       if (!health.response.ok || health.data?.ok !== true) {
-        throw new Error(`Curator server returned HTTP ${health.response.status}.`);
+        throw new Error(`The News Curator server returned HTTP ${health.response.status}.`);
       }
 
       const usage = await fetchStatusJson('/api/usage');
       if (!usage.response.ok || !Number.isFinite(Number(usage.data?.today?.apiCalls))) {
-        throw new Error('Curator server activity tracking did not return a valid status.');
+        throw new Error('The News Curator’s server activity tracking did not return a valid status.');
       }
 
       const semanticStatus = await fetchStatusJson('/api/semantic-status');
@@ -1539,8 +1539,8 @@ export default function App() {
 
       setStartupApiStatus('healthy');
       setStartupApiMessage(checks.length > 0
-        ? 'Curator API, server activity tracking, and configured providers are responding.'
-        : 'Curator API and server activity tracking are responding. Built-in services are ready; no external provider needs checking.');
+        ? 'The News Curator API, server activity tracking, and configured providers are responding.'
+        : 'The News Curator API and server activity tracking are responding. Built-in services are ready; no external provider needs checking.');
     } catch (error: any) {
       if (!isCurrentCheck()) return;
       setServerGeminiAvailable(false);
@@ -1549,8 +1549,8 @@ export default function App() {
       // still read. Today already says which edition is on screen, so this is only reported here.
       setStartupApiStatus('issue');
       setStartupApiMessage(error?.name === 'AbortError'
-        ? 'Curator’s server did not answer in time. The edition saved in this browser is still readable.'
-        : 'Curator’s server could not be reached. The edition saved in this browser is still readable.');
+        ? 'The News Curator’s server did not answer in time. The edition saved in this browser is still readable.'
+        : 'The News Curator’s server could not be reached. The edition saved in this browser is still readable.');
     }
   };
 
@@ -2065,7 +2065,7 @@ export default function App() {
 
   const loadCalibration = async () => {
     if (sources.length === 0) {
-      setSetupError('Add or import a source before calibrating Curator.');
+      setSetupError('Add or import a source before calibrating the News Curator.');
       return;
     }
     setLoadingCalibration(true);
@@ -2257,7 +2257,7 @@ export default function App() {
     }
     setNewSourceTitleError(null);
     if (!trimmedUrl) {
-      setNewSourceUrlError('A website or feed address is required — it is where Curator fetches new stories.');
+      setNewSourceUrlError('A website or feed address is required — it is where the News Curator fetches new stories.');
       return;
     }
     if (!/^https?:\/\/(localhost(:\d+)?|127\.0\.0\.1(:\d+)?|\S+\.\S+)/i.test(trimmedUrl)) {
@@ -2603,7 +2603,7 @@ export default function App() {
     const opmlContent = `<?xml version="1.0" encoding="UTF-8"?>
 <opml version="1.0">
   <head>
-    <title>Curator Subscriptions Export</title>
+    <title>The News Curator Subscriptions Export</title>
   </head>
   <body>
     ${sources.map(s => `<outline text="${escapeXmlAttribute(s.title)}" title="${escapeXmlAttribute(s.title)}" type="rss" xmlUrl="${escapeXmlAttribute(s.feedUrl)}" category="${escapeXmlAttribute(s.folder)}" curatorCategories="${escapeXmlAttribute(JSON.stringify(normalizeCategoryLabels(s.categories, s.folder)))}"/>`).join('\n    ')}
@@ -3285,7 +3285,7 @@ export default function App() {
 
   // Settings › Read aloud › Hear this voice
   const handlePreviewSpeech = () => {
-    const preview = 'Curator. Your reading, read aloud.';
+    const preview = 'The News Curator. Your reading, read aloud.';
 
     if (speechEngine === 'device' && (typeof window === 'undefined' || !('speechSynthesis' in window))) {
       showToast('Speech audio is not supported in this browser.');
@@ -3548,7 +3548,7 @@ export default function App() {
             onClick={(e) => { e.stopPropagation(); openArticle(item); }}
             className="inline-flex min-h-11 shrink-0 items-center gap-1 text-xs font-semibold text-[#1c1a17] transition hover:underline hover:underline-offset-4 sm:gap-1.5 sm:text-sm"
           >
-            Read in Curator <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+            Read in the News Curator <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
           </button>
           <a
             href={webUrlHref(item.url) || '#'}
@@ -4781,7 +4781,7 @@ export default function App() {
 
             {hasCuratorNote(selectedArticle.why) && (
               <div className="reader-note font-sans mt-8">
-                <div className="reader-accent text-[0.75rem] font-semibold">Curator’s note</div>
+                <div className="reader-accent text-[0.75rem] font-semibold">The News Curator’s note</div>
                 <p className="reader-ink mt-2 text-[0.94rem] italic leading-relaxed opacity-85">{selectedArticle.why}</p>
               </div>
             )}
@@ -5061,7 +5061,7 @@ export default function App() {
           <header ref={todayHeaderRef} inert={backgroundInert} className="w-full">
             <div className="mx-auto w-full max-w-3xl px-4 pb-1 pt-[max(0.5rem,env(safe-area-inset-top))] sm:px-6 sm:pt-[max(0.75rem,env(safe-area-inset-top))]">
               <h1 className="flex items-baseline justify-center gap-[0.12em] whitespace-nowrap font-serif text-[clamp(1.55rem,7vw,2.25rem)] leading-none">
-                <span className="text-[0.42em] font-semibold uppercase tracking-[0.24em] text-[#8a5a24]">The</span>
+                <span className="text-[0.42em] font-semibold uppercase tracking-[0.24em] text-[#8a5a24]">The News</span>
                 <span className="font-semibold uppercase tracking-[0.015em] text-[#1c1a17]">Curator</span>
               </h1>
 
@@ -5168,7 +5168,7 @@ export default function App() {
         <header inert={backgroundInert} className="sticky top-0 z-40 w-full safe-header bg-[#f6f1e7]/95 backdrop-blur-md pb-2 shrink-0">
           <div className="mx-auto w-full max-w-3xl px-4 sm:px-6">
             <h1 className="flex items-baseline justify-center gap-[0.12em] whitespace-nowrap font-serif text-[clamp(1.55rem,7vw,2.25rem)] leading-none">
-              <span className="text-[0.42em] font-semibold uppercase tracking-[0.24em] text-[#8a5a24]">The</span>
+              <span className="text-[0.42em] font-semibold uppercase tracking-[0.24em] text-[#8a5a24]">The News</span>
               <span className="font-semibold uppercase tracking-[0.015em] text-[#1c1a17]">Curator</span>
             </h1>
 
@@ -5207,7 +5207,7 @@ export default function App() {
             <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
             <p className="min-w-0 flex-1 leading-relaxed">
               {storageFailure === 'quota'
-                ? 'This browser is out of space for Curator, so new saves may not survive a reload.'
+                ? 'This browser is out of space for the News Curator, so new saves may not survive a reload.'
                 : 'This browser is blocking local storage, so nothing new can be kept after a reload.'}
               {' '}Export a copy to keep your library.
             </p>
@@ -5413,7 +5413,7 @@ export default function App() {
                         onClick={() => openArticle(leadStory)}
                         className="inline-flex min-h-11 shrink-0 items-center gap-1 text-xs font-semibold text-[#1c1a17] transition hover:underline hover:underline-offset-4 sm:gap-1.5 sm:text-sm"
                       >
-                        Read in Curator <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                        Read in the News Curator <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                       </button>
                       <a
                         href={webUrlHref(leadStory.url) || '#'}
@@ -5511,7 +5511,7 @@ export default function App() {
                               onClick={() => openArticle(item)}
                               className="inline-flex min-h-11 shrink-0 items-center gap-1 text-xs font-semibold text-[#1c1a17] transition hover:underline hover:underline-offset-4"
                             >
-                              Read in Curator <ArrowRight className="h-3.5 w-3.5" />
+                              Read in the News Curator <ArrowRight className="h-3.5 w-3.5" />
                             </button>
                             <a
                               href={webUrlHref(item.url) || '#'}
@@ -5762,7 +5762,7 @@ export default function App() {
                     <p className="mt-1.5 text-xs leading-relaxed text-[#6f675c]">{thinDayNote}</p>
                   )}
                   <p className="mt-1.5 text-xs leading-relaxed text-[#6f675c]">
-                    There is no delivery time: the next edition is built the next time you open Curator.
+                    There is no delivery time: the next edition is built the next time you open the News Curator.
                   </p>
 
                   {/* The one action a finished edition needs, in the place a reader reaches after
@@ -6099,7 +6099,7 @@ export default function App() {
               </div>
             </div>
             <p className="text-xs text-[#6f675c] leading-relaxed">
-              Settings are open. If a provider failed, update its URL, model, or key. If Curator’s server is unreachable, retry when your connection is back. You can also ignore this warning for now.
+              Settings are open. If a provider failed, update its URL, model, or key. If the News Curator’s server is unreachable, retry when your connection is back. You can also ignore this warning for now.
             </p>
             <div className="flex gap-2">
               <button
@@ -6184,7 +6184,7 @@ export default function App() {
                   <p role="alert" className="text-xs text-[#1c1a17] mt-1">{newSourceUrlError}</p>
                 )}
                 {!newSourceUrlError && (
-                  <p className="text-xs text-[#6f675c] mt-1">Paste a site address and Curator will find its feed.</p>
+                  <p className="text-xs text-[#6f675c] mt-1">Paste a site address and the News Curator will find its feed.</p>
                 )}
                 {newSourceSuggesting && !newSourceSuggestion && (
                   <p className="text-xs text-[#6f675c] mt-1" role="status">Suggesting a folder…</p>
@@ -6287,7 +6287,7 @@ export default function App() {
             ref={wizardOverlayRef}
             role="dialog"
             aria-modal="true"
-            aria-label="Set up Curator"
+            aria-label="Set up the News Curator"
             className="w-full max-w-lg my-auto rounded-3xl bg-[#ece4d1] border border-[#ddd2bc] p-6 space-y-5 animate-fade-in"
           >
             <div className="flex items-start justify-between gap-3">
@@ -6325,7 +6325,7 @@ export default function App() {
             {setupStep === 1 && (
               <div className="space-y-4">
                 <p className="text-xs text-[#6f675c] leading-relaxed">
-                  Curator ranks your feeds by similarity to what you vote on. That profile comes from a few quick
+                  The News Curator ranks your feeds by similarity to what you vote on. That profile comes from a few quick
                   verdicts below and stays in this browser — no account, no key, no third-party calls.
                 </p>
 
@@ -6630,7 +6630,7 @@ export default function App() {
                 </div>
                 {importResult.unread && importResult.unread.length > 0 && (
                   <div className="space-y-1 border-t border-[#c9bc9f] pt-2">
-                    <div className="font-medium">Not added — Curator could not read these feeds</div>
+                    <div className="font-medium">Not added — the News Curator could not read these feeds</div>
                     <ul className="space-y-1 text-xs text-[#1c1a17]">
                       {importResult.unread.map((f, idx) => (
                         <li key={idx}>

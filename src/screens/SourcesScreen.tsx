@@ -292,7 +292,7 @@ export function SourcesScreen({
                   <span>Discover new sources</span>
                 </h3>
                 <p className="text-xs text-[#6f675c] mt-0.5">
-Search for writers, publications, or topics. Curator checks whether each result has a feed you can follow.
+Search for writers, publications, or topics. The News Curator checks whether each result has a feed you can follow.
                 </p>
               </div>
               {hasSearchedSources && (
@@ -359,16 +359,16 @@ Search for writers, publications, or topics. Curator checks whether each result 
             {hasSearchedSources && !isDiscovering && !discoverError && discoverResults.length === 0 && (
               <p className="text-xs text-[#6f675c] py-2">
                 {discoverAllInLibrary
-                  ? 'Everything Curator matched for those terms is already in your library. Try a different subject.'
+                  ? 'Everything the News Curator matched for those terms is already in your library. Try a different subject.'
                   : discoverAiAssisted === false
-                    ? 'Nothing in Curator’s built-in directory matches those terms. Add a Gemini API key in Settings, or an Apify token on the server, to search the wider web.'
+                    ? 'Nothing in the News Curator’s built-in directory matches those terms. Add a Gemini API key in Settings, or an Apify token on the server, to search the wider web.'
                     : 'No matching publications found for those search terms. Try broader keywords.'}
               </p>
             )}
 
             {discoverAiAssisted === false && discoverResults.length > 0 && (
               <p className="text-xs text-[#6f675c] pb-1">
-                Matched from Curator’s built-in directory. Add a Gemini API key in Settings, or an Apify token on the server, to search the wider web.
+                Matched from the News Curator’s built-in directory. Add a Gemini API key in Settings, or an Apify token on the server, to search the wider web.
               </p>
             )}
 

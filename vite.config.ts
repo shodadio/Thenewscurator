@@ -75,8 +75,8 @@ export default defineConfig(({ command }) => {
         includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'fonts/*.woff2'],
         manifest: {
           id: '/',
-          name: 'Curator — Daily Curated Reading Digest',
-          short_name: 'Curator',
+          name: 'The News Curator — Daily Curated Reading Digest',
+          short_name: 'The News Curator',
           description: 'A daily curated reading digest — your personal editor.',
           // Keep the manifest in step with the app's own background and <meta name="theme-color">
           theme_color: '#f6f1e7',

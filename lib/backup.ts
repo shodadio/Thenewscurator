@@ -41,25 +41,25 @@ export function readBackupFile(raw: string): BackupRead {
   try {
     value = JSON.parse(raw);
   } catch {
-    return { ok: false, error: 'That file is not valid JSON, so it is not a Curator backup.' };
+    return { ok: false, error: 'That file is not valid JSON, so it is not a News Curator backup.' };
   }
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    return { ok: false, error: 'That file is not a Curator backup.' };
+    return { ok: false, error: 'That file is not a News Curator backup.' };
   }
 
   const record = value as Record<string, unknown>;
   if (record.app !== BACKUP_APP) {
-    return { ok: false, error: 'That file was not written by Curator.' };
+    return { ok: false, error: 'That file was not written by the News Curator.' };
   }
 
   const version = typeof record.version === 'number' ? record.version : NaN;
   if (!Number.isFinite(version) || version < 1) {
-    return { ok: false, error: 'That backup does not say which version of Curator wrote it.' };
+    return { ok: false, error: 'That backup does not say which version of the News Curator wrote it.' };
   }
   if (version > BACKUP_VERSION) {
     return {
       ok: false,
-      error: 'That backup was written by a newer version of Curator. Update the app, then restore it.',
+      error: 'That backup was written by a newer version of the News Curator. Update the app, then restore it.',
     };
   }
 
@@ -79,7 +79,7 @@ export function readBackupFile(raw: string): BackupRead {
   }
 
   if (Object.keys(restored).length === 0) {
-    return { ok: false, error: 'That backup holds no Curator library.' };
+    return { ok: false, error: 'That backup holds no News Curator library.' };
   }
 
   const exportedAt = typeof record.exportedAt === 'string' ? Date.parse(record.exportedAt) : NaN;

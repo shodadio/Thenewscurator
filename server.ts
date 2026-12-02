@@ -1149,7 +1149,7 @@ async function startServer() {
         unread.push({
           title: source.title,
           feedUrl: source.feedUrl,
-          reason: (check?.error || 'Curator could not read that address').trim(),
+          reason: (check?.error || 'The News Curator could not read that address').trim(),
         });
       });
 
@@ -2926,7 +2926,7 @@ Return a JSON array (wrapped in \`\`\`json ... \`\`\`) where each object has:
   app.get('/api/generated-feed', rateLimit('generated-feed', 20), requestBudget('Generating the feed', 20_000), async (req, res) => {
     try {
       const targetUrl = String(req.query.url || '').trim();
-      const feedTitle = String(req.query.title || 'Generated Curator Feed').trim();
+      const feedTitle = String(req.query.title || 'Generated News Curator Feed').trim();
       if (!targetUrl) {
         return res.status(400).send('Missing url parameter');
       }

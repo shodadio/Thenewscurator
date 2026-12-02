@@ -6,7 +6,7 @@ interface LogoProps {
 }
 
 /**
- * The Curator Emblem Mark (Rising sun, open book wings, winding road, sparkle stars)
+ * The News Curator Emblem Mark (Rising sun, open book wings, winding road, sparkle stars)
  */
 export function CuratorMark({ className = 'w-9 h-9', size }: LogoProps) {
   const style = size ? { width: size, height: size } : undefined;
@@ -16,7 +16,7 @@ export function CuratorMark({ className = 'w-9 h-9', size }: LogoProps) {
       viewBox="0 0 320 320" 
       className={`shrink-0 ${className}`} 
       style={style}
-      aria-label="The Curator Emblem"
+      aria-label="The News Curator Emblem"
     >
       <defs>
         <radialGradient id="markBgDef" cx="50%" cy="45%" r="60%">
@@ -96,7 +96,7 @@ export function CuratorMark({ className = 'w-9 h-9', size }: LogoProps) {
 }
 
 /**
- * Full Logo with Emblem + "THE CURATOR" typography
+ * Full Logo with Emblem + "THE NEWS CURATOR" typography
  */
 export function CuratorFullLogo({ className = 'w-full max-w-sm', showTagline = true }: { className?: string; showTagline?: boolean }) {
   return (
@@ -106,10 +106,10 @@ export function CuratorFullLogo({ className = 'w-full max-w-sm', showTagline = t
       {/* Emblem */}
       <CuratorMark className="w-24 h-24 mb-4" />
 
-      {/* Typography: THE CURATOR */}
+      {/* Typography: THE NEWS CURATOR */}
       <div className="flex items-baseline gap-2.5 text-center">
         <span className="font-serif text-xl sm:text-2xl font-semibold text-[#8a5a24] tracking-[0.1em]">THE</span>
-        <span className="font-serif text-xl sm:text-2xl font-semibold text-[#1c1a17] tracking-[0.1em]">CURATOR</span>
+        <span className="font-serif text-xl sm:text-2xl font-semibold text-[#1c1a17] tracking-[0.1em]">NEWS CURATOR</span>
       </div>
 
       {showTagline && (

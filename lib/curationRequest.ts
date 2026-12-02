@@ -219,12 +219,12 @@ export type DigestOutcome<T> =
 export function digestOutcome<T>(status: number, data: any, hadEdition: boolean): DigestOutcome<T> {
   if (status < 200 || status >= 300) {
     const message = data?.error
-      ? `Curator could not build the digest: ${String(data.error).slice(0, 200)}`
+      ? `The News Curator could not build the digest: ${String(data.error).slice(0, 200)}`
       // A 5xx with no reason in it did not come from Curator: a host answers that way while an
       // instance starts or rolls out. The reader can act on that; a bare status code, not.
       : status >= 500
-        ? `Curator’s server is unavailable right now (HTTP ${status}). It may be starting up — try again in a moment.`
-        : `Curator’s server returned HTTP ${status}.`;
+        ? `The News Curator’s server is unavailable right now (HTTP ${status}). It may be starting up — try again in a moment.`
+        : `The News Curator’s server returned HTTP ${status}.`;
     return { kind: 'error', message, surface: hadEdition ? 'toast' : 'card' };
   }
   if (Array.isArray(data?.digest) && data.digest.length > 0) {
@@ -249,12 +249,12 @@ export interface DigestTransportFailure {
 export function digestTransportFailure(timedOut: boolean): DigestTransportFailure {
   return timedOut
     ? {
-        message: 'Curator’s server did not answer in time. It may be waking up from idle — try again in a moment.',
+        message: 'The News Curator’s server did not answer in time. It may be waking up from idle — try again in a moment.',
         toast: 'Digest took too long — try refreshing again',
         offline: true,
       }
     : {
-        message: 'Could not reach Curator’s server. Check your connection and try again.',
+        message: 'Could not reach the News Curator’s server. Check your connection and try again.',
         toast: 'Could not refresh the digest',
         offline: true,
       };

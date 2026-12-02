@@ -36,8 +36,8 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
     const downloaded = downloadAppData();
     this.setState({
       exportNote: downloaded
-        ? 'Downloaded a copy of everything Curator has stored in this browser.'
-        : 'This browser would not let Curator read its storage. Try Reload first.',
+        ? 'Downloaded a copy of everything the News Curator has stored in this browser.'
+        : 'This browser would not let the News Curator read its storage. Try Reload first.',
     });
   };
 
@@ -50,7 +50,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
           <div className="flex items-start gap-3">
             <CuratorMark className="w-10 h-10" />
             <div className="min-w-0">
-              <h1 className="font-serif text-lg font-semibold tracking-tight text-[#1c1a17]">Curator hit a problem</h1>
+              <h1 className="font-serif text-lg font-semibold tracking-tight text-[#1c1a17]">The News Curator hit a problem</h1>
               <p className="text-xs text-[#6f675c] mt-1">The page stopped loading, but your library was not deleted.</p>
             </div>
           </div>

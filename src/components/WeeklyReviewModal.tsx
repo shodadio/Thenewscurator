@@ -151,17 +151,17 @@ export function WeeklyReviewModal({
     .slice(0, 5);
 
   const handleShare = async () => {
-    const summaryText = `📖 My Curator Weekly Reading Review:
+    const summaryText = `📖 My News Curator Weekly Reading Review:
 ⏱️ ${totalMinutes} minutes spent reading
 📚 ${totalArticles} articles completed
 🏷️ Top topics: ${sortedTopics.slice(0, 3).map(t => `${t.topic} (${t.pct}%)`).join(' · ')}
-📰 Curated with The Curator`;
+📰 Curated with The News Curator`;
 
     // On iOS the clipboard write succeeds silently and the summary lands nowhere the reader can
     // reach, so ask for the real share sheet whenever the device offers one.
     if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
       try {
-        await navigator.share({ title: 'My Curator Weekly Reading Review', text: summaryText });
+        await navigator.share({ title: 'My News Curator Weekly Reading Review', text: summaryText });
         return;
       } catch (error) {
         // A cancelled share sheet is not a failure; anything else falls back to the clipboard.
@@ -204,7 +204,7 @@ export function WeeklyReviewModal({
             <CuratorMark className="w-11 h-11" />
             <div>
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                <span className="whitespace-nowrap font-serif text-sm tracking-[0.08em] font-semibold text-[#8a5a24]">THE CURATOR</span>
+                <span className="whitespace-nowrap font-serif text-sm tracking-[0.08em] font-semibold text-[#8a5a24]">THE NEWS CURATOR</span>
                 <span className="whitespace-nowrap text-[11px] font-medium px-2 py-0.5 rounded-full bg-transparent text-[#3f3a33] border border-[#c9bc9f]">
                   Weekly Review
                 </span>
@@ -429,7 +429,7 @@ export function WeeklyReviewModal({
           <div className="p-5 rounded-2xl bg-[#ece4d1] border border-[#c9bc9f] text-xs space-y-2">
             <div className="flex items-center gap-2 text-[#1c1a17] font-semibold">
               <NotebookPen className="w-4 h-4" />
-              <span>Curator Editorial Synthesis</span>
+              <span>The News Curator’s Editorial Synthesis</span>
             </div>
             <p className="text-[#3f3a33] leading-relaxed">
               {totalArticles === 0

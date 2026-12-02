@@ -70,7 +70,7 @@ export function setListeningPiece(piece: ListeningPiece | null, state: MediaSess
   media.metadata = new MediaMetadata({
     title: piece.title,
     artist: piece.source,
-    album: 'The Curator',
+    album: 'The News Curator',
     artwork: ARTWORK,
   });
 }
