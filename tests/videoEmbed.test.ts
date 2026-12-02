@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { findVideoEmbed, readVideoEmbed, videoEmbedFromUrl, videoWatchUrl } from '../lib/videoEmbed.ts';
+import { findStructuredVideo, findVideoEmbed, readVideoEmbed, videoEmbedFromUrl, videoWatchUrl } from '../lib/videoEmbed.ts';
 
 test('a YouTube watch, short or embed link becomes one no-tracking embed address', () => {
   const expected = { url: 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ', kind: 'embed' };
@@ -127,6 +127,11 @@ test('a player that cannot be embedded still has somewhere to send the reader', 
     videoWatchUrl({ url: 'https://cdn.example.com/clip.mp4', kind: 'file' }),
     'https://cdn.example.com/clip.mp4',
   );
+  // A Brightcove player has no separate watch page: its frame is the page.
+  assert.equal(
+    videoWatchUrl({ url: 'https://players.brightcove.net/665003303001/6tKQRAx7lu_default/index.html?videoId=6404580158112', kind: 'embed' }),
+    'https://players.brightcove.net/665003303001/6tKQRAx7lu_default/index.html?videoId=6404580158112',
+  );
 });
 
 test('a stored video is trusted only when it is one this app can play', () => {
@@ -149,4 +154,76 @@ test('a stored video is trusted only when it is one this app can play', () => {
     url: 'https://cdn.example.com/clip.mp4',
     kind: 'file',
   });
+});
+
+test('a Brightcove player is rebuilt from its account, its player and the video id', () => {
+  assert.deepEqual(
+    videoEmbedFromUrl('https://players.brightcove.net/665003303001/6tKQRAx7lu_default/index.html?videoId=6404580158112&foo=bar'),
+    {
+      url: 'https://players.brightcove.net/665003303001/6tKQRAx7lu_default/index.html?videoId=6404580158112',
+      kind: 'embed',
+    },
+  );
+  // The id is what names the video; a player address without one is a page, not a video.
+  assert.equal(videoEmbedFromUrl('https://players.brightcove.net/665003303001/6tKQRAx7lu_default/index.html'), null);
+  assert.equal(videoEmbedFromUrl('https://players.brightcove.net/665003303001/6tKQRAx7lu_default/index.html?videoId=abc'), null);
+  // Only the player page is framed, and only over https.
+  assert.equal(videoEmbedFromUrl('https://players.brightcove.net/665003303001/6tKQRAx7lu_default/other.html?videoId=6404580158112'), null);
+  assert.equal(videoEmbedFromUrl('http://players.brightcove.net/665003303001/6tKQRAx7lu_default/index.html?videoId=6404580158112'), null);
+  // A host that only looks like the player host is not the player host.
+  assert.equal(videoEmbedFromUrl('https://players.brightcove.net.evil.example/665003303001/6tKQRAx7lu_default/index.html?videoId=1'), null);
+});
+
+test('a video the page only advertises in its structured data is still found', () => {
+  // Al Jazeera's shape: no frame in the markup, a <video> element with no address, and the player
+  // named only in the page head.
+  const metadata = JSON.stringify({
+    '@context': 'https://schema.org',
+    '@type': 'VideoObject',
+    name: 'US parents sue Google demanding removal of Gemini AI from schools',
+    uploadDate: '2026-12-02T21:10:24Z',
+    embedUrl: 'https://players.brightcove.net/665003303001/6tKQRAx7lu_default/index.html?videoId=6404580158112',
+    duration: 'PT0H2M45S',
+    thumbnailUrl: 'https://www.aljazeera.com/wp-content/uploads/2026/12/ai-1796241159.jpg?resize=1920%2C1440',
+  });
+  const page = `<html><head><script type="application/ld+json">${metadata}</script></head>`
+    + '<body><article><div class="article-panel"><video aria-hidden="true" class="u-hidden"></video>'
+    + '<div class="post-icon-parent"><span class="screen-reader-text">Video Duration 02 minutes 45 seconds </span></div>'
+    + '</div><p>' + 'Prose. '.repeat(120) + '</p></article></body></html>';
+  const pageUrl = 'https://www.aljazeera.com/news/2026/12/2/us-parents-sue-google-demanding-removal-of-gemini-ai-from-schools';
+
+  assert.deepEqual(findStructuredVideo(page, pageUrl), {
+    url: 'https://players.brightcove.net/665003303001/6tKQRAx7lu_default/index.html?videoId=6404580158112',
+    kind: 'embed',
+    poster: 'https://www.aljazeera.com/wp-content/uploads/2026/12/ai-1796241159.jpg?resize=1920%2C1440',
+  });
+  // The markup itself gives nothing, which is why the second reading exists at all.
+  assert.equal(findVideoEmbed(page.slice(page.indexOf('<body>')), pageUrl), null);
+});
+
+test('structured data is read through arrays and graphs, and only for videos', () => {
+  const graph = `<script type="application/ld+json">${JSON.stringify({
+    '@context': 'https://schema.org',
+    '@graph': [
+      { '@type': 'NewsArticle', headline: 'A piece' },
+      { '@type': ['VideoObject'], embedUrl: { '@id': 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' } },
+    ],
+  })}</script>`;
+  assert.deepEqual(findStructuredVideo(graph), {
+    url: 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ',
+    kind: 'embed',
+  });
+
+  // A file handed over in the metadata plays in the page's own player, as a <video> would.
+  assert.deepEqual(
+    findStructuredVideo('<script type="application/ld+json">{"@type":"VideoObject","contentUrl":"https://cdn.example.com/clip.mp4"}</script>'),
+    { url: 'https://cdn.example.com/clip.mp4', kind: 'file' },
+  );
+
+  // An article, a broken block or an unknown host is no video, and none of it throws.
+  assert.equal(findStructuredVideo('<script type="application/ld+json">{"@type":"NewsArticle","headline":"x"}</script>'), null);
+  assert.equal(findStructuredVideo('<script type="application/ld+json">{not json</script>'), null);
+  assert.equal(findStructuredVideo('<script type="application/ld+json">{"@type":"VideoObject","embedUrl":"https://example.com/watch"}</script>'), null);
+  assert.equal(findStructuredVideo('<p>no metadata at all</p>'), null);
+  assert.equal(findStructuredVideo(''), null);
 });

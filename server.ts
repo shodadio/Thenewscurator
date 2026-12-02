@@ -39,7 +39,7 @@ import { parseArticleAuthor, parseFeedChannelDescription, parseFeedItemAuthor, p
 import { buildReadableDigest } from './lib/digestAvailability';
 import { legacyStoryIdFor, storyIdFor } from './lib/storyId';
 import { deduplicateFeedArticles } from './lib/feedDeduplication';
-import { findVideoEmbed, videoEmbedFromUrl, type VideoEmbed } from './lib/videoEmbed';
+import { findStructuredVideo, findVideoEmbed, videoEmbedFromUrl, type VideoEmbed } from './lib/videoEmbed';
 import { keepsEditionPlace } from './lib/editionPlacement';
 import { apifyCandidatesFromDataset, apifySearchInput, apifySearchUrl } from './lib/apifySearch';
 import { normalizeModelCatalog } from './lib/modelCatalog';
@@ -1274,7 +1274,10 @@ async function startServer() {
         text = extractArticleBody(page.text, pageUrl);
         // The page often carries a player the feed never mentioned, so the video is looked for
         // here too. A page with no article region is a video page of its own, read whole.
-        video = findVideoEmbed(articleRegion(page.text) || page.text, pageUrl);
+        // Structured data sits in the page head, outside the article region, so a page that only
+        // advertises its player there — Al Jazeera and its kind — is read again whole for it.
+        video = findVideoEmbed(articleRegion(page.text) || page.text, pageUrl) ||
+          findStructuredVideo(page.text, pageUrl);
       }
     } catch {
       // Preserve the feed excerpt when an article is unavailable, blocked, or fails extraction.

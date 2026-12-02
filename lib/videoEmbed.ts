@@ -6,10 +6,16 @@
 // one address the reader can actually play.
 //
 // "Playable" is deliberately narrow. A frame is a page inside our page, so only video hosts known
-// to allow it are kept — YouTube and Vimeo, both through their no-tracking hosts — and every
-// other <iframe> is ignored rather than framed. A file has to be a format a browser plays without
-// a plugin. Every address has to be https, because a plain-http video is blocked as mixed content
-// on the page that would show it, and a player that silently fails is worse than no player.
+// to allow it are kept — YouTube and Vimeo through their no-tracking hosts, and Brightcove, whose
+// player page is built to be framed — and every other <iframe> is ignored rather than framed. A
+// file has to be a format a browser plays without a plugin. Every address has to be https, because
+// a plain-http video is blocked as mixed content on the page that would show it, and a player that
+// silently fails is worse than no player.
+//
+// A third source is a page that never names its video in markup at all. Al Jazeera carries no frame
+// and a <video> element with no address, and its player exists only in the page's structured data,
+// where a VideoObject points at the Brightcove frame. That is read too, or such a piece would show
+// the video's duration as prose and nothing to play.
 
 import { decodeEntities } from './markup';
 
@@ -37,6 +43,7 @@ const YOUTUBE_HOSTS = new Set([
 ]);
 const SHORT_YOUTUBE_HOSTS = new Set(['youtu.be', 'www.youtu.be']);
 const VIMEO_HOSTS = new Set(['vimeo.com', 'www.vimeo.com', 'player.vimeo.com']);
+const BRIGHTCOVE_HOSTS = new Set(['players.brightcove.net']);
 
 // YouTube ids are always eleven characters of this alphabet; anything else in the address is a
 // playlist, a channel or a search, none of which is a video.
@@ -45,6 +52,15 @@ const YOUTUBE_PATH_IDS = new Set(['embed', 'shorts', 'live', 'v', 'e']);
 const VIMEO_ID = /^\d{6,12}$/;
 // An unlisted Vimeo video is playable only with the hash the publisher's own page carries.
 const VIMEO_HASH = /^[0-9a-f]{6,16}$/i;
+// A Brightcove player address is an account, a player name and a numeric video id; the account is
+// numeric in practice but may carry letters, so both are allowed and everything else is refused.
+const BRIGHTCOVE_ACCOUNT = /^[A-Za-z0-9]{1,32}$/;
+const BRIGHTCOVE_PLAYER = /^[A-Za-z0-9_-]{1,64}$/;
+const BRIGHTCOVE_ID = /^\d{1,20}$/;
+
+// A stored embed must name one of the hosts this module itself builds addresses for; anything else
+// is a link, not a player, whatever the save says.
+const STORED_EMBED = /^https:\/\/(?:www\.youtube-nocookie\.com\/embed\/[A-Za-z0-9_-]+|player\.vimeo\.com\/video\/\d+(?:\?[^\s]*)?|players\.brightcove\.net\/[A-Za-z0-9]{1,32}\/[A-Za-z0-9_-]{1,64}\/index\.html\?videoId=\d{1,20})$/i;
 
 const attributeOf = (tag: string, name: string): string => {
   const match = tag.match(new RegExp(`\\b${name}\\s*=\\s*["']([^"']+)["']`, 'i'));
@@ -71,6 +87,19 @@ function youtubeIdFrom(parsed: URL): string {
     return parts[1];
   }
   return '';
+}
+
+// The player the address names, rebuilt from its parts so no other parameter travels into a frame
+// that would then be playing under someone else's settings.
+function brightcoveUrlFrom(parsed: URL): string {
+  const parts = parsed.pathname.split('/').filter(Boolean);
+  if (parts.length !== 3 || parts[2].toLowerCase() !== 'index.html') return '';
+  const [account, player] = parts;
+  const videoId = parsed.searchParams.get('videoId') || '';
+  if (!BRIGHTCOVE_ACCOUNT.test(account) || !BRIGHTCOVE_PLAYER.test(player) || !BRIGHTCOVE_ID.test(videoId)) {
+    return '';
+  }
+  return `https://players.brightcove.net/${account}/${player}/index.html?videoId=${videoId}`;
 }
 
 function vimeoUrlFrom(parsed: URL): string {
@@ -109,6 +138,10 @@ export function videoEmbedFromUrl(rawUrl: string, baseUrl = ''): VideoEmbed | nu
   }
   if (VIMEO_HOSTS.has(host)) {
     const url = vimeoUrlFrom(parsed);
+    return url ? { url, kind: 'embed' } : null;
+  }
+  if (BRIGHTCOVE_HOSTS.has(host)) {
+    const url = brightcoveUrlFrom(parsed);
     return url ? { url, kind: 'embed' } : null;
   }
   return VIDEO_FILE.test(parsed.pathname) ? { url: absolute, kind: 'file' } : null;
@@ -162,6 +195,78 @@ export function findVideoEmbed(html: string, baseUrl = ''): VideoEmbed | null {
   return null;
 }
 
+// The video objects inside one parsed JSON-LD document. A page hands over a single object, an
+// array of them, or a @graph holding the whole site's metadata, so the few keys that can carry a
+// video are followed rather than the object's shape being assumed.
+function structuredVideoNodes(value: unknown, found: Record<string, unknown>[] = [], depth = 0): Record<string, unknown>[] {
+  if (depth > 6 || !value) return found;
+  if (Array.isArray(value)) {
+    for (const entry of value) structuredVideoNodes(entry, found, depth + 1);
+    return found;
+  }
+  if (typeof value !== 'object') return found;
+  const record = value as Record<string, unknown>;
+  const types = Array.isArray(record['@type']) ? record['@type'] : [record['@type']];
+  if (types.some(type => String(type).toLowerCase() === 'videoobject')) found.push(record);
+  for (const key of ['@graph', 'mainEntity', 'video', 'associatedMedia']) {
+    if (key in record) structuredVideoNodes(record[key], found, depth + 1);
+  }
+  return found;
+}
+
+// Structured data names an address as a string, as an object, or as a list of either.
+function addressFrom(value: unknown): string {
+  if (typeof value === 'string') return value;
+  if (Array.isArray(value)) {
+    for (const entry of value) {
+      const address = addressFrom(entry);
+      if (address) return address;
+    }
+    return '';
+  }
+  if (value && typeof value === 'object') {
+    const record = value as Record<string, unknown>;
+    return addressFrom(record.url) || addressFrom(record['@id']) || addressFrom(record['@url']);
+  }
+  return '';
+}
+
+const JSON_LD_SCRIPT = /<script\b[^>]*\btype\s*=\s*["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script\s*>/gi;
+
+/**
+ * The video a page advertises rather than renders. Al Jazeera is the case this exists for: no frame
+ * in its markup, a <video> element with no address, and a VideoObject in its structured data naming
+ * the Brightcove player that actually plays the piece. Only an address this module already plays is
+ * kept, so this adds a place to find a video, not a wider set of hosts to frame.
+ */
+export function findStructuredVideo(html: string, baseUrl = ''): VideoEmbed | null {
+  if (!html) return null;
+  const scripts = html.match(JSON_LD_SCRIPT) || [];
+  for (const script of scripts) {
+    // The element wrapper and any comment markers are not JSON; what is inside them is.
+    const body = script
+      .replace(/^[\s\S]*?>/, '')
+      .replace(/<\/script\s*>$/i, '')
+      .replace(/^\s*<!--/, '')
+      .replace(/-->\s*$/, '');
+    let data: unknown;
+    try {
+      data = JSON.parse(body);
+    } catch {
+      // A page with malformed metadata still has markup, and markup is read before this.
+      continue;
+    }
+    for (const node of structuredVideoNodes(data)) {
+      const video = videoEmbedFromUrl(addressFrom(node.embedUrl), baseUrl) ||
+        videoEmbedFromUrl(addressFrom(node.contentUrl), baseUrl);
+      if (!video) continue;
+      const poster = resolveHttpsUrl(addressFrom(node.thumbnailUrl), baseUrl);
+      return poster ? { ...video, poster } : video;
+    }
+  }
+  return null;
+}
+
 /**
  * The page a reader lands on when the player cannot be shown inside the reader: the video's own
  * page on its host, which is what "watch this video" means outside an app.
@@ -186,9 +291,7 @@ export function readVideoEmbed(value: unknown): VideoEmbed | null {
   const url = typeof record.url === 'string' ? record.url.trim() : '';
   if (!kind || !/^https:\/\//i.test(url)) return null;
   // The embed host is fixed by the parser, so a stored link to anywhere else is not trusted.
-  if (kind === 'embed' && !/^https:\/\/(?:www\.youtube-nocookie\.com\/embed\/|player\.vimeo\.com\/video\/)/i.test(url)) {
-    return null;
-  }
+  if (kind === 'embed' && !STORED_EMBED.test(url)) return null;
   const poster = typeof record.poster === 'string' ? record.poster.trim() : '';
   return /^https:\/\//i.test(poster) ? { url, kind, poster } : { url, kind };
 }
