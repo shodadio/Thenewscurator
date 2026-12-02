@@ -14,8 +14,21 @@ It grew out of a general-interest reading digest called Curate. The engine, the 
 
 ---
 
+## Screenshots
+
+![The Today edition: the masthead, the date, the edition's reading time and the lead story](docs/screenshots/today.png)
+
+*The Today edition — a dated front page that ends. Each story carries its publication, its newsroom folder, a reading time and the two thumbs that tune what comes next.*
+
+![The reader: a headline, a byline, reading progress and the article's own text](docs/screenshots/reader.png)
+
+*The reader — the article's text in Literata, with its writer credited, the reading position saved on the device, and nothing from the publication's page around it.*
+
+---
+
 ## Contents
 
+- [Screenshots](#screenshots)
 - [Why a news curator](#why-a-news-curator)
 - [What it does](#what-it-does)
   - [A finite front page](#a-finite-front-page)
