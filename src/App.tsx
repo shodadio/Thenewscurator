@@ -32,7 +32,7 @@ import { sourceLabelFor, sourceLabelsFor } from '../lib/sourceLabels';
 import { SettingsSection } from './components/SettingsSection';
 import { SourceDescription } from './components/SourceDescription';
 import { SourceFeedLink } from './components/SourceFeedLink';
-import { ReaderVideo } from './components/ReaderVideo';
+import { StoryVideo } from './components/StoryVideo';
 import { NewBuildPrompt } from './components/NewBuildPrompt';
 import { BuildIdentity } from './components/BuildIdentity';
 import { readVideoEmbed, type VideoEmbed } from '../lib/videoEmbed';
@@ -3446,6 +3446,23 @@ export default function App() {
   // them together keeps a card from naming a shelf its own search cannot find.
   const sourceLabels = sourceLabelsFor(sources);
 
+  // A story the curator picked can carry a video: a player the publisher framed, a file it handed
+  // over, or a channel feed whose whole item is the video. It leads the story, and the still stands
+  // in for it until the reader asks for it, so nothing is played — or fetched from the video host —
+  // on their behalf. The piece's own picture is the still when the video brought none.
+  const storyVideoFor = (item: DigestItem) => {
+    const video = readVideoEmbed(item.video);
+    if (!video) return null;
+    const poster = video.poster || item.bannerImage;
+    return (
+      <StoryVideo
+        video={poster ? { ...video, poster } : video}
+        title={headline(item)}
+        variant="edition"
+      />
+    );
+  };
+
   // Every story outside the edition — the Feeds stream and the Saved queue — is set like the
   // edition's second reads: image, kicker, headline, standfirst and byline on rules, not in a
   // card. The Saved queue differs only in its single save action: taking the piece back out.
@@ -3475,7 +3492,7 @@ export default function App() {
         }}
         className="group cursor-pointer border-t border-[#ddd2bc] pt-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8a5a24]/50 focus-visible:ring-offset-2 focus-visible:ring-offset-[#f6f1e7]"
       >
-        {item.bannerImage && (
+        {storyVideoFor(item) || (item.bannerImage && (
           <div className="-mx-4 mb-6 overflow-hidden bg-[#ece4d1] sm:-mx-6">
             <img
               src={item.bannerImage}
@@ -3484,7 +3501,7 @@ export default function App() {
               className="aspect-[16/9] w-full object-cover"
             />
           </div>
-        )}
+        ))}
 
         <div className="flex items-baseline justify-between gap-3 text-[11px]">
           <span className="min-w-0">
@@ -4755,7 +4772,7 @@ export default function App() {
             )}
 
             {articleVideoWithPoster && (
-              <ReaderVideo
+              <StoryVideo
                 video={articleVideoWithPoster}
                 title={selectedArticle.title}
                 onExternalClick={handleExternalClick}
@@ -5338,7 +5355,7 @@ export default function App() {
                     own opening paragraph. Only one story in an edition gets this size. */}
                 {leadStory && (
                   <article className="animate-fade-in">
-                    {leadStory.bannerImage && (
+                    {storyVideoFor(leadStory) || (leadStory.bannerImage && (
                       <div className="-mx-4 mb-6 overflow-hidden bg-[#ece4d1] sm:-mx-6">
                         <img
                           src={leadStory.bannerImage}
@@ -5346,7 +5363,7 @@ export default function App() {
                           className="aspect-[16/9] w-full object-cover"
                         />
                       </div>
-                    )}
+                    ))}
 
                     <div className="text-[11px]">
                       <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
@@ -5446,6 +5463,7 @@ export default function App() {
                       const status = actions.isReadThrough ? 'Read through' : actions.isClicked ? actions.openedLabel : '';
                       return (
                         <article key={item.id} className="border-t border-[#ddd2bc] pt-5">
+                          {storyVideoFor(item)}
                           <div className="flex items-baseline justify-between gap-3 text-[11px]">
                             <span className="min-w-0">
                               <span className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-1">

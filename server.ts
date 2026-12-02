@@ -1349,13 +1349,15 @@ async function startServer() {
         // is no fuller than the feed's own text, so the stored body stays — and the story is marked
         // as having no article to read, which is what its card then says.
         if (!articleText || articleLooksIncomplete({ url: item.url, fullText: articleText })) {
-          item.articleUnavailable = true;
+          // A page that gave up a player instead of prose is not a dead end: the video is the
+          // piece, so its card still opens something worth watching.
+          item.articleUnavailable = !item.video;
           continue;
         }
         // A teaser is worth replacing only by something longer than the excerpt the feed gave;
         // a page that yields less is the same cut, reached a different way.
         if (item.teaser && articleText.length <= String(item.fullText || '').length) {
-          item.articleUnavailable = true;
+          item.articleUnavailable = !item.video;
           continue;
         }
         item.fullText = articleText;
@@ -1715,7 +1717,9 @@ async function startServer() {
             // The extractor only returns a body it could find and that is not a paywall's face,
             // so anything it returns is readable; nothing means the page gave nothing.
             if (!text) {
-              item.articleUnavailable = true;
+              // A page with no article but a playable video is the video, so the piece keeps
+              // its place in the edition rather than being dropped for having no prose.
+              item.articleUnavailable = !item.video;
               continue;
             }
             item.fullText = text;
