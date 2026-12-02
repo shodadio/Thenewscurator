@@ -114,7 +114,7 @@ jobs:
             printf '%s\n' "$TAGS"
             echo '```'
             echo
-            echo 'The digest names this image even after \`latest\` moves again:'
+            echo 'The digest names this image even after `latest` moves again:'
             echo
             echo '```bash'
             echo "docker pull $IMAGE@${DIGEST:-<digest>}"
