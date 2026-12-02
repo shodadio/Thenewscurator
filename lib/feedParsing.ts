@@ -2,7 +2,8 @@
 // to live inside the server's start function, where no test could reach it. It takes the
 // document and a description of the source, and answers with the items as the reader sees them.
 
-import { ARTICLE_BODY_CLEANER_VERSION, articleLooksIncomplete, cleanHtml, decodeEntities, htmlToReadableText, trimSummaryFurniture } from './markup';
+import { ARTICLE_BODY_CLEANER_VERSION, articleLooksIncomplete, cleanHtml, decodeUrl, htmlToReadableText, trimSummaryFurniture } from './markup';
+import { PICTURE_CLEANER_VERSION } from './pictureUrls';
 import { DIGEST_MAX_AGE_MS } from './ranking';
 import { parseFeedChannelDescription, parseFeedItemAuthor } from './sourceMetadata';
 import { storyIdFor } from './storyId';
@@ -91,11 +92,6 @@ const STALE_RUN_LIMIT = 2;
 
 // A story with no date cannot prove it belongs to today, so it counts as past the day: an
 // undated feed is read to the floor and no further, exactly as it always was.
-// A feed escapes the ampersands in an address ("…?width=700&amp;quality=85"). The entity is
-// markup, not part of the URL: left in a signed image address, the signature no longer
-// matches, the publisher's CDN refuses it, and the card shows a broken frame.
-const mediaUrl = (raw: string): string => decodeEntities(raw).trim();
-
 const pastDigestDay = (publishedAtMs: number, now: Date): boolean =>
   !Number.isFinite(publishedAtMs) || now.getTime() - publishedAtMs > DIGEST_MAX_AGE_MS;
 
@@ -190,14 +186,14 @@ export function parseFeedItems(xml: string, context: FeedParseContext): ParsedFe
       if (!urlMatch) continue;
       if (!enclosureVideoUrl &&
         (/\bmedium\s*=\s*["']video["']/i.test(tag) || /\btype\s*=\s*["']video\/[^"']+["']/i.test(tag))) {
-        enclosureVideoUrl = mediaUrl(urlMatch[1]);
+        enclosureVideoUrl = decodeUrl(urlMatch[1]);
       }
       const isImage = /<media:thumbnail\b/i.test(tag) ||
         /\bmedium\s*=\s*["']image["']/i.test(tag) ||
         /\btype\s*=\s*["']image\/[^"']+["']/i.test(tag) ||
         /\.(?:avif|gif|jpe?g|png|webp)(?:[?#]|$)/i.test(urlMatch[1]);
       if (isImage) {
-        bannerImage = mediaUrl(urlMatch[1]);
+        bannerImage = decodeUrl(urlMatch[1]);
         break;
       }
     }
@@ -205,19 +201,19 @@ export function parseFeedItems(xml: string, context: FeedParseContext): ParsedFe
     if (!bannerImage) {
       const enclosureMatch = block.match(/<enclosure\b[^>]*url\s*=\s*["']([^"']+)["'][^>]*type\s*=\s*["']image\/[^"']+["'][^>]*>/i) ||
         block.match(/<enclosure\b[^>]*type\s*=\s*["']image\/[^"']+["'][^>]*url\s*=\s*["']([^"']+)["'][^>]*>/i);
-      if (enclosureMatch && enclosureMatch[1]) bannerImage = mediaUrl(enclosureMatch[1]);
+      if (enclosureMatch && enclosureMatch[1]) bannerImage = decodeUrl(enclosureMatch[1]);
     }
 
     if (!enclosureVideoUrl) {
       const videoEnclosure = block.match(/<enclosure\b[^>]*url\s*=\s*["']([^"']+)["'][^>]*type\s*=\s*["']video\/[^"']+["'][^>]*>/i) ||
         block.match(/<enclosure\b[^>]*type\s*=\s*["']video\/[^"']+["'][^>]*url\s*=\s*["']([^"']+)["'][^>]*>/i);
-      if (videoEnclosure && videoEnclosure[1]) enclosureVideoUrl = mediaUrl(videoEnclosure[1]);
+      if (videoEnclosure && videoEnclosure[1]) enclosureVideoUrl = decodeUrl(videoEnclosure[1]);
     }
 
     if (!bannerImage) {
       const imgMatch = fullRaw.match(/<img\b[^>]*src\s*=\s*["'](https?:\/\/[^"']+)["'][^>]*>/i);
       if (imgMatch && imgMatch[1] && !imgMatch[1].includes('feedburner') && !imgMatch[1].includes('tracking') && !imgMatch[1].includes('spacer')) {
-        bannerImage = mediaUrl(imgMatch[1]);
+        bannerImage = decodeUrl(imgMatch[1]);
       }
     }
 
@@ -273,6 +269,8 @@ export function parseFeedItems(xml: string, context: FeedParseContext): ParsedFe
       publishedAt,
       publishedAtMs: Number.isFinite(publishedAtMs) ? publishedAtMs : undefined,
       bannerImage,
+      // Stamped so a story read from storage is never decoded a second time.
+      pictureCleanerVersion: PICTURE_CLEANER_VERSION,
       video: video || undefined,
       isOutOfBubble: false,
       why: `From your ${sourceTitle} subscription.`

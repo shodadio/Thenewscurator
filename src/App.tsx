@@ -130,6 +130,7 @@ import { ARTICLE_BODY_BATCH, readArticleBodies } from './lib/articleBodies';
 import { registerListeningCommands, setListeningPiece, type ListeningCommands } from './lib/mediaSession';
 import { ReadAloudSettings } from './components/ReadAloudSettings';
 import { ARTICLE_BODY_CLEANER_VERSION, articleLooksIncomplete, articleNeedsBodyRefresh, blockMarker, decodeEntities, distinctLeadOpening, stripMarkdownBlocks, stripMarkdownSyntax, trimSummaryFurniture } from '../lib/markup';
+import { withPictureDecoded } from '../lib/pictureUrls';
 import { buildArticleParagraphs, linkifyParagraph, openingParagraph, parseImageBlock, parseTableBlock, webUrlHref } from '../lib/readerProse';
 import { bucketLine, formatGbp, formatUsd, monthTokensLine, rateNote, type UsageBucketView } from '../lib/usageView';
 
@@ -267,17 +268,10 @@ function idsInFrontOfReader(): string[] {
   return ids;
 }
 
-// A feed writes an ampersand in a picture's address as an XML entity ("…&amp;quality=85"),
-// and a story saved before the parser decoded it still carries that entity. Repairing it as
-// the story is read means an old edition and an old library show their pictures again
-// without being curated a second time.
-function repairStoredPicture(item: DigestItem): DigestItem {
-  const bannerImage = typeof item.bannerImage === 'string' ? decodeEntities(item.bannerImage).trim() : '';
-  return {
-    ...item,
-    summary: trimSummaryFurniture(item.summary),
-    ...(bannerImage ? { bannerImage } : {}),
-  };
+// A story stored before the parser decoded its picture address is repaired on the first read
+// and stamped, so a later load leaves the address alone instead of decoding it again.
+function readStoredStory(item: DigestItem): DigestItem {
+  return { ...withPictureDecoded(item), summary: trimSummaryFurniture(item.summary) };
 }
 
 // How many rows a long list builds before offering the rest. The stream can hold several hundred
@@ -408,7 +402,7 @@ export default function App() {
     try {
       const cached = JSON.parse(safeGetItem('curator_digest_cache') || 'null');
       return Array.isArray(cached?.items)
-        ? cached.items.map(repairStoredPicture)
+        ? cached.items.map(readStoredStory)
         : [];
     } catch {
       return [];
@@ -461,7 +455,7 @@ export default function App() {
       try {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed)) {
-          return parsed.map(repairStoredPicture);
+          return parsed.map(readStoredStory);
         }
       } catch (e) { /* ignore */ }
     }

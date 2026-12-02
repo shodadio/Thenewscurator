@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { formatPublishDate, normalizeFeedCategories, parseFeedItems } from '../lib/feedParsing.ts';
+import { PICTURE_CLEANER_VERSION } from '../lib/pictureUrls.ts';
 
 const NOW = new Date('2026-11-30T12:00:00Z');
 const FEED_URL = 'https://example.com/feed.xml';
@@ -153,6 +154,7 @@ test('an address the feed escaped is decoded before the picture is stored', () =
 
   const [story] = parseFeedItems(xml, context());
   assert.equal(story.bannerImage, 'https://cdn.example.com/lead.jpg?width=700&quality=85&s=abc');
+  assert.equal(story.pictureCleanerVersion, PICTURE_CLEANER_VERSION);
 });
 
 test('a piece that ends by offering the rest is marked as a teaser', () => {

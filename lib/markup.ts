@@ -33,6 +33,12 @@ export const decodeEntities = (str: string): string =>
     .replace(/&gt;/gi, '>')
     .replace(/&amp;/gi, '&');
 
+// A feed writes an ampersand in an address as an XML entity ("…?width=700&amp;quality=85").
+// The entity is markup, not part of the address: left in a signed image URL, the signature no
+// longer matches and the publisher's CDN refuses it. Every address taken out of a feed goes
+// through here, so the rule cannot mean one thing in one place and another somewhere else.
+export const decodeUrl = (raw: string): string => decodeEntities(raw).trim();
+
 // A link reaches a cleaner as "[label](url)", but the reader wants the words: a promo line that
 // happens to be a link ("Learn more") stays a promo line, and a standfirst written in Markdown
 // keeps its label and loses its address.

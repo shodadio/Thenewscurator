@@ -27,6 +27,10 @@ export interface DigestItem {
     publishedAtMs?: number;
   }>;
   bannerImage?: string;
+  // The version of the picture-address cleaner that wrote `bannerImage`. A story stored before
+  // the feed parser decoded the XML entity in an address is repaired on the first read and
+  // stamped, so a later load never decodes the same address twice.
+  pictureCleanerVersion?: number;
   // A video the feed or the piece's own page carried, played inside the reader instead of
   // sending the reader out to the publisher to watch it.
   video?: VideoEmbed;
