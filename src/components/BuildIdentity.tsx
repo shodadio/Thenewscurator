@@ -1,10 +1,8 @@
 import { useEffect, useState, type MouseEvent } from 'react';
 
-import { formatBuildStamp, type BuildStampInfo } from '../../lib/buildStamp';
+import { formatBuildStamp, githubRepoUrl, type BuildStampInfo } from '../../lib/buildStamp';
 import { compareBuildWithMain, type UpstreamReport } from '../../lib/upstream';
 import { fetchMainCommit } from '../buildUpdate';
-
-const GITHUB_REPO_URL = 'https://github.com/shodadio/Thenewscurator';
 
 function formattedBuildTime(value: string): string {
   const timestamp = Date.parse(value);
@@ -91,13 +89,15 @@ export function BuildIdentity({
     ? `${info.repo}@${info.commit}`
     : `${info.repo} source snapshot ${info.buildId || 'unavailable'}`;
   const builtAt = formattedBuildTime(info.builtAt);
-  // With a commit, GitHub can compare it directly. With a snapshot, point at the commit the
-  // status line just named so the built time can be checked against it.
+  // The build names its own repository, so a fork compares against itself rather than against
+  // this source tree. With a commit, GitHub can compare it directly. With a snapshot, point at
+  // the commit the status line just named so the built time can be checked against it.
+  const repoUrl = githubRepoUrl(info.repo);
   const compareUrl = info.commit
-    ? `${GITHUB_REPO_URL}/compare/${info.commit}...main`
+    ? `${repoUrl}/compare/${info.commit}...main`
     : report?.ok
-      ? `${GITHUB_REPO_URL}/commit/${report.commit}`
-      : `${GITHUB_REPO_URL}/commits/main`;
+      ? `${repoUrl}/commit/${report.commit}`
+      : `${repoUrl}/commits/main`;
 
   return (
     <div className="flex flex-col items-center gap-1 px-1 pt-1">

@@ -3,10 +3,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { normalizeNote, parseBuildStamp, type BuildStampInfo } from './buildStamp.ts';
+import { DEFAULT_REPO, normalizeNote, parseBuildStamp, type BuildStampInfo } from './buildStamp.ts';
 
 export const BUILD_INFO_FILE = 'build-info.json';
-export const DEFAULT_REPO = 'shodadio/Thenewscurator';
+
+// Kept here for the server and the build, which import it from this module; it lives in
+// buildStamp.ts so the client can reach the same default without pulling in node:fs.
+export { DEFAULT_REPO };
 
 // The first non-empty value names the commit supplied by a build host. SOURCE_COMMIT remains the
 // documented override; full commit hashes are retained in build-info.json.

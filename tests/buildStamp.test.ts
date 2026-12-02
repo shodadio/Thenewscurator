@@ -1,7 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { formatBuildStamp, isNewerBuild, normalizeNote, parseBuildStamp } from '../lib/buildStamp.ts';
+import {
+  DEFAULT_REPO,
+  formatBuildStamp,
+  githubRepoUrl,
+  isNewerBuild,
+  normalizeNote,
+  parseBuildStamp,
+} from '../lib/buildStamp.ts';
 
 const REPO = 'shodadio/Thenewscurator';
 const BUILT_AT = '2026-11-20T07:23:00.000Z';
@@ -13,6 +20,18 @@ const build = (patch: Partial<{ commit: string; buildId: string; builtAt: string
   builtAt: BUILT_AT,
   repo: REPO,
   ...patch,
+});
+
+test('the compare link follows the repository the build names', () => {
+  assert.equal(githubRepoUrl('someone/fork'), 'https://github.com/someone/fork');
+  assert.equal(githubRepoUrl('  someone/fork  '), 'https://github.com/someone/fork');
+  assert.equal(githubRepoUrl(DEFAULT_REPO), `https://github.com/${DEFAULT_REPO}`);
+});
+
+test('a build that names no usable repository links to the default one', () => {
+  assert.equal(githubRepoUrl(''), `https://github.com/${DEFAULT_REPO}`);
+  assert.equal(githubRepoUrl('not a repository'), `https://github.com/${DEFAULT_REPO}`);
+  assert.equal(githubRepoUrl('someone/'), `https://github.com/${DEFAULT_REPO}`);
 });
 
 test('the visible stamp identifies a real source commit', () => {

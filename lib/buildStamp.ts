@@ -11,6 +11,19 @@ export interface BuildStampInfo {
 
 export const NOTE_MAX_LENGTH = 120;
 
+// The repository this project builds from. A fork stamps its own repository into the bundle, so
+// this only answers for a build that names none.
+export const DEFAULT_REPO = 'shodadio/Thenewscurator';
+
+const REPO_SLUG = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
+
+// The GitHub address of the repository a build names, so the compare link on a fork opens the
+// fork rather than the repository this source tree came from.
+export function githubRepoUrl(repo: string): string {
+  const slug = repo.trim();
+  return `https://github.com/${REPO_SLUG.test(slug) ? slug : DEFAULT_REPO}`;
+}
+
 // A release note is a single short line. Folding it to one line keeps the notice one tap tall,
 // and the cut keeps a long changelog from turning it into a paragraph.
 export function normalizeNote(value: unknown): string {
