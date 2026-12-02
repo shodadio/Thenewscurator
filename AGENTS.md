@@ -1,10 +1,38 @@
 # Working in this repository
 
+## These rules apply to every reply
+
+They hold in every chat, on every client and in every turn — a one-line fix, a question, a
+screenshot, an investigation that changed nothing. Nothing here is relaxed because a turn feels
+routine. A reply that breaks a rule has not finished: say so in **Open** rather than presenting
+the turn as done. Where this file and a habit or another instruction disagree, this file wins,
+and the disagreement is named in **Open**.
+
+## Write for the person who owns the app, not the code
+
+The reader pays for the app and uses it; they do not read it. Write so someone who has never
+opened the source can follow a report on a phone:
+
+- Describe what the app does now, in the words on its own screens ("the lead story", "the saved
+  list", "the feed column"), never in the words of the code.
+- No file names, function names, component names, CSS properties, selectors, state or diff
+  excerpts unless the request was about the code itself.
+- One fact per line, short sentences. If a line needs a comma to survive, split it.
+- Prefer the common word to the exact one nobody outside the code knows. If a term cannot be
+  avoided, explain it in the same line.
+- Cut everything the reader cannot act on: the reasoning trail, a restatement of the request,
+  reassurance, a closing summary of what was just said.
+- A report fits one phone screen: roughly 120 words across all its sections. Longer means it was
+  not edited — move the detail to a short note after the report, or leave it out.
+
 ## Reporting work: the same four-part shape every time
 
 Every reply that reports finished work uses the same four sections, in this order, with these
-headings. Predictability matters more than prose: the reader should be able to jump straight to
-the part they want without reading the rest.
+headings. Predictability matters more than prose: the reader jumps straight to the part they
+want.
+
+Use these headings, exactly, in this order. A report that drops one, renames one, reorders them
+or adds a fifth is not following this file.
 
 1. **Commit** — the short id and its subject, first line of the reply, on its own. Never buried
    mid-sentence or in a paragraph of explanation. If several commits went up, the last one first,
@@ -15,7 +43,8 @@ the part they want without reading the rest.
 3. **Checks** — one line per check, pass or fail, and nothing else. No command output, no test
    counts unless one failed.
 4. **Open** — only what is genuinely unresolved: unverified behaviour, an uncommitted file, a
-   decision waiting on the user. Write `None.` when there is nothing.
+   decision waiting on the user. When the reader has to decide or act, say the exact action.
+   Write `None.` when there is nothing.
 
 ### Keep out of the body
 
@@ -23,6 +52,9 @@ the part they want without reading the rest.
 - Mechanics that are invisible on screen: state variables, event handlers, layout properties,
   regressions you considered and rejected.
 - Recaps of what was already reported in earlier turns.
+
+Each section stays in its lane: **Checks** holds only checks and their result, and **Open** never
+repeats what **What changed** already said.
 
 If a detail matters, put it after the four sections under its own short note, or leave it out and
 mention it only if asked. Length is not a virtue: a report over a screenful has not been edited.
@@ -41,18 +73,25 @@ each, no file names or implementation detail, nothing the reader would have to d
 Every piece of work ends with chips — the next things worth doing, ordered by importance. This is
 the default for every turn, not something to wait to be asked for.
 
+**Three ranked chips at most:** one recommendation and no more than two optional ones. The
+standing `/ask-matt` line is separate and always last, so a full set is four lines. More than
+that is a survey, not a recommendation: keep the best two and drop the rest.
+
+**The recommendation is an instruction.** It tells the reader what to do next, in the imperative,
+and what they will see once it is done. Someone should be able to act on it without deciding
+anything or asking a follow-up question.
+
 1. **Order by importance.** Largest user-visible payoff first: how many screens and sources a
    change touches, how visible the defect is, and whether it blocks something else. A cheap fix
    that removes a broken-looking page outranks an expensive one nobody will notice.
-2. **Name the one to choose.** Exactly one chip is the recommended next step, with a sentence on
-   what it fixes, who notices, and why it can wait no longer.
+2. **Name the one to choose.** Exactly one chip is the recommendation: it opens with the action
+   ("Do this next: …" or a bare verb), says in plain words what changes on screen, and gives the
+   one reason it cannot wait. Never a theme, never a question, never "consider".
 3. **Mark the rest optional.** Each optional chip gets one line: what it buys and why it is safe
-   to leave.
+   to leave. Two at most.
 4. **Be concrete.** A chip is an action that could be handed straight back ("drop datelines from
    feed bodies"), not a theme ("improve the reader").
-5. **Keep it short.** One recommended chip plus two or three optional ones is usually right; a
-   longer list means the options have not been judged.
-6. **Say when there is nothing left.** If a turn made no substantive change — a question answered,
+5. **Say when there is nothing left.** If a turn made no substantive change — a question answered,
    an investigation that found nothing, a check that passed with no edits — say so plainly in
    **Open**, and leave out ranked chips rather than inventing them to fill the space.
 
@@ -64,10 +103,9 @@ Every chip set ends with the same chip, after the ranked ones:
 
 - run `/ask-matt` — the router picks the flow that fits your situation.
 
-It is a pointer for the reader, not work this repository is waiting on, so it is never
-ranked and never takes the recommended slot. Rule 6's silence covers the ranked chips only:
-a turn with nothing to recommend still ends with this line. Where the client offers no such
-command, the same line is asked for in words.
+It is a pointer for the reader, not work this repository is waiting on, so it is never ranked and
+never takes the recommended slot. A turn with nothing to recommend still ends with this line.
+Where the client offers no such command, the same line is asked for in words.
 
 ### Worked example
 
@@ -87,7 +125,7 @@ A finished report is just these blocks, in this order, with nothing added around
 - Nothing committed yet; not looked at on a real phone.
 
 **Next**
-- **Commit the footer fix** — it's finished and uncommitted, so it could be lost in the next pull.
+- **Commit the footer fix** — so the next pull keeps it; it is finished and uncommitted.
 - *Optional:* test at 320px — cheap, but 360 is the narrowest common phone.
 - run `/ask-matt` — the router picks the flow that fits your situation.
 ```
