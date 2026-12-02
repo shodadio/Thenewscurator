@@ -648,7 +648,7 @@ async function startServer() {
   // Lightweight liveness check used at app startup before provider requests are attempted.
   app.get('/api/health', (_req, res) => {
     res.setHeader('Cache-Control', 'no-store');
-    res.json({ ok: true, service: 'curator' });
+    res.json({ ok: true, service: 'the-news-curator' });
   });
 
   // This reports only the identity embedded in the running build. The endpoint deliberately

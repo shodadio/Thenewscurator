@@ -230,7 +230,7 @@ Every route lives on the same Express server, so there is no separate API host a
 | `GET /api/favicon` | Proxies and caches a source's icon, so the browser asks no third party | 400/min |
 | `GET /api/version` | The build identity embedded in the running bundle | — |
 | `GET /api/main` | Whether GitHub `main` still matches this build (cached 5 min) | — |
-| `GET /api/health` | Liveness probe: `{ "ok": true, "service": "curator" }` | — |
+| `GET /api/health` | Liveness probe: `{ "ok": true, "service": "the-news-curator" }` | — |
 | `GET /api/semantic-status` | Whether a server-side Gemini key is configured | — |
 | `GET /api/usage` | Token and cost tally, 120-day retention | — |
 
