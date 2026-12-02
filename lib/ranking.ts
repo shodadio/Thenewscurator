@@ -430,31 +430,100 @@ export const clusterStories = (
   );
   const vectors = buildSemanticVectors(texts);
 
-  const clusters: Array<{ lead: any; memberVectors: Array<Map<string, number>>; angles: any[] }> = [];
+  // A cluster is its lead plus the reports already folded into it. Each one also remembers the
+  // highest weight it has seen for each term, and those terms are indexed back to the clusters
+  // that hold them. Two reports can only reach the match threshold through a term they share, so
+  // a candidate is measured against a short list instead of every cluster built so far — which,
+  // on a wide fetch, is the difference between a digest and several seconds of comparison.
+  interface Cluster {
+    lead: any;
+    outlet: string;
+    leadTime: number;
+    memberVectors: Array<Map<string, number>>;
+    angles: any[];
+    termMax: Map<string, number>;
+  }
+  const clusters: Cluster[] = [];
+  const termIndex = new Map<string, number[]>();
+  // Scratch for one candidate at a time: the clusters it shares a term with, and the best score
+  // each of them could still reach.
+  const touchedAt = new Int32Array(candidates.length).fill(-1);
+  const ceiling = new Float64Array(candidates.length);
+  const touched: number[] = [];
 
-  candidates.forEach((item, index) => {
-    const vector = vectors[index];
+  // One index entry per term and cluster: the first member to bring a term in lists the cluster
+  // once, and any later member raises that term's best weight without listing it again.
+  const indexTerms = (owner: number, vector: Map<string, number>) => {
+    const cluster = clusters[owner];
+    for (const [term, weight] of vector) {
+      const seen = cluster.termMax.get(term);
+      if (seen !== undefined) {
+        if (weight > seen) cluster.termMax.set(term, weight);
+        continue;
+      }
+      cluster.termMax.set(term, weight);
+      let owners = termIndex.get(term);
+      if (!owners) {
+        owners = [];
+        termIndex.set(term, owners);
+      }
+      owners.push(owner);
+    }
+  };
+
+  candidates.forEach((item, position) => {
+    const vector = vectors[position];
     const headline = String(item.title || '').trim();
     const outlet = outletKey(item);
+    const itemTime = Number(item.publishedAtMs);
     if (headline && outlet) {
-      for (const cluster of clusters) {
-        const lead = cluster.lead;
-        const leadOutlet = outletKey(lead);
-        if (!leadOutlet || leadOutlet === outlet) continue;
-        const leadTime = Number(lead.publishedAtMs);
-        const itemTime = Number(item.publishedAtMs);
-        if (Number.isFinite(leadTime) && Number.isFinite(itemTime) && Math.abs(leadTime - itemTime) > maxAgeMs) continue;
-        const similarity = cluster.memberVectors.reduce(
-          (best, member) => Math.max(best, sparseCosine(vector, member)),
-          0,
-        );
+      touched.length = 0;
+      // Every weight is non-negative, so the best a cluster can score against this report is the
+      // sum over shared terms of this report's weight times the cluster's best weight for that
+      // term. Accumulating it while gathering costs one lookup per shared term and rules out most
+      // clusters without ever comparing a member.
+      for (const [term, weight] of vector) {
+        const owners = termIndex.get(term);
+        if (!owners) continue;
+        for (const owner of owners) {
+          if (touchedAt[owner] !== position) {
+            touchedAt[owner] = position;
+            ceiling[owner] = 0;
+            touched.push(owner);
+          }
+          ceiling[owner] += weight * (clusters[owner].termMax.get(term) || 0);
+        }
+      }
+      // Creation order decides who claims a report, so the narrowed set is walked in that order.
+      touched.sort((left, right) => left - right);
+      for (const owner of touched) {
+        if (ceiling[owner] < threshold) continue;
+        const cluster = clusters[owner];
+        if (!cluster.outlet || cluster.outlet === outlet) continue;
+        if (Number.isFinite(cluster.leadTime) && Number.isFinite(itemTime) && Math.abs(cluster.leadTime - itemTime) > maxAgeMs) continue;
+        // One member over the line settles the match; the rest cannot raise the answer or change
+        // which cluster the report joins.
+        let similarity = 0;
+        for (const member of cluster.memberVectors) {
+          similarity = Math.max(similarity, sparseCosine(vector, member));
+          if (similarity >= threshold) break;
+        }
         if (similarity < threshold) continue;
         cluster.angles.push(item);
         cluster.memberVectors.push(vector);
+        indexTerms(owner, vector);
         return;
       }
     }
-    clusters.push({ lead: item, memberVectors: [vector], angles: [] });
+    clusters.push({
+      lead: item,
+      outlet,
+      leadTime: itemTime,
+      memberVectors: [vector],
+      angles: [],
+      termMax: new Map(),
+    });
+    indexTerms(clusters.length - 1, vector);
   });
 
   return clusters.map(cluster => ({ lead: cluster.lead, angles: cluster.angles }));
