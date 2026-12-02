@@ -52,12 +52,13 @@ test('a detached HEAD is its own commit', () => {
   withCheckout({ '.git/HEAD': `${OTHER}\n` }, dir => assert.equal(readGitCommit(dir), OTHER));
 });
 
-test('a worktree whose .git is a file follows the git directory it names', () => {
+test('a linked worktree reads the branch ref from its common Git directory', () => {
   withCheckout(
     {
       '.git': `gitdir: ../main-checkout/.git/worktrees/side\n`,
       '../main-checkout/.git/worktrees/side/HEAD': 'ref: refs/heads/side\n',
-      '../main-checkout/.git/worktrees/side/refs/heads/side': `${OTHER}\n`,
+      '../main-checkout/.git/worktrees/side/commondir': '../..\n',
+      '../main-checkout/.git/refs/heads/side': `${OTHER}\n`,
     },
     dir => assert.equal(readGitCommit(dir), OTHER),
   );

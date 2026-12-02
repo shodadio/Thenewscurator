@@ -43,11 +43,17 @@ export function readGitCommit(root: string = process.cwd()): string {
   const ref = /^ref:\s*(\S+)$/.exec(head)?.[1];
   if (!ref) return '';
 
-  const loose = readText(path.join(dir, ref));
+  // A linked worktree keeps HEAD in its own Git directory, but refs and packed-refs in the
+  // repository's common Git directory, named by `commondir`. Looking only beside HEAD finds
+  // neither, so a worktree on a normal branch would fall back to a source snapshot id.
+  const common = readText(path.join(dir, 'commondir'));
+  const refsDir = common ? path.resolve(dir, common) : dir;
+
+  const loose = readText(path.join(refsDir, ref));
   if (FULL_SHA.test(loose.toLowerCase())) return loose.toLowerCase();
 
   // A packed ref lives in packed-refs, one `<sha> <ref>` per line, after a comment header.
-  for (const line of readText(path.join(dir, 'packed-refs')).split('\n')) {
+  for (const line of readText(path.join(refsDir, 'packed-refs')).split('\n')) {
     const row = line.trim();
     if (!row || row.startsWith('#') || row.startsWith('^')) continue;
     const [sha, name] = row.split(/\s+/);
