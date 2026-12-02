@@ -144,6 +144,20 @@ test('an image or video enclosure becomes the lead frame and the player', () => 
   assert.match(String(story.video?.url), /youtube/);
 });
 
+test('the widest declared picture becomes the lead, not the thumbnail listed first', () => {
+  const xml = rss(item(`
+    <title>A picture at the edition's size</title>
+    <link>https://example.com/story</link>
+    <media:content width="140" url="https://cdn.example.com/lead.jpg?width=140&amp;s=small"/>
+    <media:content width="460" url="https://cdn.example.com/lead.jpg?width=460&amp;s=medium"/>
+    <media:content width="700" url="https://cdn.example.com/lead.jpg?width=700&amp;s=large"/>
+    <description>${'Body. '.repeat(30)}</description>
+  `));
+
+  const [story] = parseFeedItems(xml, context());
+  assert.equal(story.bannerImage, 'https://cdn.example.com/lead.jpg?width=700&s=large');
+});
+
 test('an address the feed escaped is decoded before the picture is stored', () => {
   const xml = rss(item(`
     <title>A signed picture</title>

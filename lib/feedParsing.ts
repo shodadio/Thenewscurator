@@ -181,6 +181,12 @@ export function parseFeedItems(xml: string, context: FeedParseContext): ParsedFe
     // are read for both: the picture becomes the lead frame, the video becomes the player.
     let enclosureVideoUrl = '';
     const mediaTags = block.match(/<media:(?:content|thumbnail)\b[^>]*>/gi) || [];
+    // Several sizes of the same lead picture commonly arrive smallest first. Stopping at the
+    // first one leaves a 140-pixel thumbnail stretched across the whole edition. Use the widest
+    // declared picture instead, keeping its signed CDN address intact. A feed that names no
+    // sizes at all keeps the first picture it offers, as it always did.
+    let bannerImageWidth = -1;
+    let firstUnsizedImage: string | undefined;
     for (const tag of mediaTags) {
       const urlMatch = tag.match(/\burl\s*=\s*["']([^"']+)["']/i);
       if (!urlMatch) continue;
@@ -192,11 +198,22 @@ export function parseFeedItems(xml: string, context: FeedParseContext): ParsedFe
         /\bmedium\s*=\s*["']image["']/i.test(tag) ||
         /\btype\s*=\s*["']image\/[^"']+["']/i.test(tag) ||
         /\.(?:avif|gif|jpe?g|png|webp)(?:[?#]|$)/i.test(urlMatch[1]);
-      if (isImage) {
-        bannerImage = decodeUrl(urlMatch[1]);
-        break;
+      if (!isImage) continue;
+      const pictureUrl = decodeUrl(urlMatch[1]);
+      const widthMatch = tag.match(/\bwidth\s*=\s*["'](\d+)["']/i)
+        || pictureUrl.match(/[?&]width=(\d+)(?:&|$)/i);
+      const width = widthMatch ? Number(widthMatch[1]) : Number.NaN;
+      if (!Number.isFinite(width)) {
+        firstUnsizedImage ||= pictureUrl;
+        continue;
+      }
+      if (!bannerImage || width > bannerImageWidth) {
+        bannerImage = pictureUrl;
+        bannerImageWidth = width;
       }
     }
+    // A feed naming no sizes at all still gets its first picture, as it always did.
+    bannerImage ||= firstUnsizedImage;
 
     if (!bannerImage) {
       const enclosureMatch = block.match(/<enclosure\b[^>]*url\s*=\s*["']([^"']+)["'][^>]*type\s*=\s*["']image\/[^"']+["'][^>]*>/i) ||
