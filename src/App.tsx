@@ -267,6 +267,19 @@ function idsInFrontOfReader(): string[] {
   return ids;
 }
 
+// A feed writes an ampersand in a picture's address as an XML entity ("…&amp;quality=85"),
+// and a story saved before the parser decoded it still carries that entity. Repairing it as
+// the story is read means an old edition and an old library show their pictures again
+// without being curated a second time.
+function repairStoredPicture(item: DigestItem): DigestItem {
+  const bannerImage = typeof item.bannerImage === 'string' ? decodeEntities(item.bannerImage).trim() : '';
+  return {
+    ...item,
+    summary: trimSummaryFurniture(item.summary),
+    ...(bannerImage ? { bannerImage } : {}),
+  };
+}
+
 // How many rows a long list builds before offering the rest. The stream can hold several hundred
 // entries and the library scores of sources, and rendering them all made a page nobody could scroll.
 
@@ -395,7 +408,7 @@ export default function App() {
     try {
       const cached = JSON.parse(safeGetItem('curator_digest_cache') || 'null');
       return Array.isArray(cached?.items)
-        ? cached.items.map((item: DigestItem) => ({ ...item, summary: trimSummaryFurniture(item.summary) }))
+        ? cached.items.map(repairStoredPicture)
         : [];
     } catch {
       return [];
@@ -448,7 +461,7 @@ export default function App() {
       try {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed)) {
-          return parsed.map((item: DigestItem) => ({ ...item, summary: trimSummaryFurniture(item.summary) }));
+          return parsed.map(repairStoredPicture);
         }
       } catch (e) { /* ignore */ }
     }

@@ -143,6 +143,18 @@ test('an image or video enclosure becomes the lead frame and the player', () => 
   assert.match(String(story.video?.url), /youtube/);
 });
 
+test('an address the feed escaped is decoded before the picture is stored', () => {
+  const xml = rss(item(`
+    <title>A signed picture</title>
+    <link>https://example.com/signed</link>
+    <media:content url="https://cdn.example.com/lead.jpg?width=700&amp;quality=85&amp;s=abc" medium="image"/>
+    <description>${'Body. '.repeat(30)}</description>
+  `));
+
+  const [story] = parseFeedItems(xml, context());
+  assert.equal(story.bannerImage, 'https://cdn.example.com/lead.jpg?width=700&quality=85&s=abc');
+});
+
 test('a piece that ends by offering the rest is marked as a teaser', () => {
   const xml = rss(item(`
     <title>Cut short</title>
