@@ -200,7 +200,8 @@ export default defineConfig(({ command }) => {
       format: 'es',
     },
     server: {
-      // HMR is disabled in AI Studio cloud iframe environment to prevent WebSocket closed errors.
+      // HMR is disabled in an embedded iframe preview, where a hot-reload socket closing
+      // mid-session would surface as an error the reader never caused.
       hmr: false,
       allowedHosts: ['thecurator.ai.studio', '.ai.studio', '.run.app', 'localhost', '127.0.0.1'],
       // Disable file watching when DISABLE_HMR is true to save CPU during agent edits.

@@ -568,7 +568,7 @@ async function startServer() {
         apiKey,
         httpOptions: {
           headers: {
-            'User-Agent': 'aistudio-build',
+            'User-Agent': 'the-news-curator',
           },
         },
       })
@@ -599,7 +599,7 @@ async function startServer() {
     });
 
     const gemini = provider === 'gemini'
-      ? new GoogleGenAI({ apiKey, httpOptions: { headers: { 'User-Agent': 'aistudio-build' } } })
+      ? new GoogleGenAI({ apiKey, httpOptions: { headers: { 'User-Agent': 'the-news-curator' } } })
       : null;
 
     for (let start = 0; start < pending.length; start += 50) {
@@ -982,7 +982,7 @@ async function startServer() {
 
         if (provider === 'gemini') {
           const gemini = apiKey
-            ? new GoogleGenAI({ apiKey, httpOptions: { headers: { 'User-Agent': 'aistudio-build' } } })
+            ? new GoogleGenAI({ apiKey, httpOptions: { headers: { 'User-Agent': 'the-news-curator' } } })
             : ai;
           if (!gemini) throw new Error('Add a Gemini key here or set GEMINI_API_KEY on the server.');
           const model = requestedModel || 'gemini-2.5-flash';
@@ -1821,7 +1821,7 @@ CURATION RULES:
           }
         } else if (provider === 'gemini') {
           const activeAi = clientApiKey.trim()
-            ? new GoogleGenAI({ apiKey: clientApiKey.trim(), httpOptions: { headers: { 'User-Agent': 'aistudio-build' } } })
+            ? new GoogleGenAI({ apiKey: clientApiKey.trim(), httpOptions: { headers: { 'User-Agent': 'the-news-curator' } } })
             : ai;
 
           if (activeAi) {
@@ -2723,7 +2723,7 @@ CURATION RULES:
       // grounded search bills the key it runs on. The operator's key is opt-in via
       // ALLOW_SERVER_KEY=1; without a key the curated directory answers instead.
       const discoveryAi = trimmedClientKey
-        ? new GoogleGenAI({ apiKey: trimmedClientKey, httpOptions: { headers: { 'User-Agent': 'aistudio-build' } } })
+        ? new GoogleGenAI({ apiKey: trimmedClientKey, httpOptions: { headers: { 'User-Agent': 'the-news-curator' } } })
         : ALLOW_SERVER_KEY
           ? ai
           : null;
