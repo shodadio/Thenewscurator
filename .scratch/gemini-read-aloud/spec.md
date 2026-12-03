@@ -53,10 +53,13 @@ three confirmed against Google's 30 prebuilt voices.
 **What is sent.** The same speech script the device voice reads, so switching voices never changes
 the words.
 
-**Splitting.** Paragraphs are packed into blocks of about 1,200 words, sized under the output
-ceiling (16,384 audio tokens ≈ eleven minutes ≈ 1,600 words). A paragraph over the budget is split
-at sentence boundaries, never mid-sentence. Four blocks an article at most; past the fourth the
-device voice reads to the end, with one sentence saying why.
+**Splitting.** Paragraphs are packed into blocks of about 600 words. The figure is a timing
+decision, not a model one: measured on 3 December 2026, Google answered a 397-word block in 18.8
+seconds (about 0.04 seconds a word), so 1,200 words needs roughly a minute and overran the route's
+budget, while 600 words arrives in 23 seconds. The output ceiling (16,384 audio tokens ≈ eleven
+minutes ≈ 1,600 words) sits far above either. A paragraph over the budget is split at sentence
+boundaries, never mid-sentence. Four blocks an article at most — about 2,400 words — and past the
+fourth the device voice reads to the end, with one sentence saying why.
 
 **The allowance.** Eight clips a day, counted on the server in the tally it already keeps, one clip
 per accepted request. Over the allowance the route answers 429 without calling Google; a Google
@@ -111,8 +114,9 @@ counts.
    panel and Google agree on when "today" starts. The rest of the tally keeps its UTC days; only the
    speech bucket is Pacific-dated, which means one tally file holds two kinds of day.
 4. **Truncation at the output ceiling.** A block that produces more than 16,384 audio tokens is cut
-   mid-sentence. The split leaves headroom, but a slow voice could still reach it; a clip that ends
-   without its final punctuation should be treated as a failure and the block re-split smaller.
+   mid-sentence. At 600 words a block is about four minutes of speech against the ceiling's eleven,
+   so the headroom is now large; a slow voice could still reach it, and a clip that ends without its
+   final punctuation should be treated as a failure and the block re-split smaller.
 5. **The free tier may not exist for every project.** Some projects need verification; some regions
    may not be served. The engine then always hands over. It must still explain rather than disappear.
 

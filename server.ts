@@ -1032,8 +1032,10 @@ async function startServer() {
   });
 
   // Read-aloud: one block of text in, one WAV out. The key never leaves the server, the day's
-  // count is kept in the tally, and a tab cannot spend past the allowance by asking twice.
-  app.post('/api/speech', rateLimit('speech', 30), requestBudget('Making the clip', 55_000), async (req, res) => {
+  // count is kept in the tally, and a tab cannot spend past the allowance by asking twice. A block
+  // is 600 words and Google answers in about 0.04 seconds a word, so the budget is set well beyond
+  // the minute a slow block needs rather than at the 55 seconds the other routes use.
+  app.post('/api/speech', rateLimit('speech', 30), requestBudget('Making the clip', 90_000), async (req, res) => {
     const body = req.body && typeof req.body === 'object' ? req.body as Record<string, unknown> : {};
     const result = await makeSpeechClip({
       text: typeof body.text === 'string' ? body.text : '',

@@ -4,9 +4,10 @@ import type { KokoroDevice, KokoroVoice } from './kokoroVoices';
 import { kokoroDownloadMb } from './kokoroVoices';
 import type { PiperVoice } from './piperVoices';
 
-// The device's own voice, or a neural voice loaded once and kept: Piper's small downloaded model,
-// or Kokoro's much better and much larger one.
-export type SpeechEngine = 'device' | 'piper' | 'kokoro';
+// The device's own voice, a neural voice loaded once and kept (Piper's small downloaded model, or
+// Kokoro's much better and much larger one), or Gemini, which is made on our server a block at a
+// time and needs only a connection.
+export type SpeechEngine = 'device' | 'piper' | 'kokoro' | 'gemini';
 
 export type VoiceDownloadStatus = 'idle' | 'checking' | 'downloading' | 'ready' | 'unsupported' | 'error';
 

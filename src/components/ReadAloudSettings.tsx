@@ -42,6 +42,11 @@ const ENGINE_OPTIONS: Array<{ id: SpeechEngine; label: string; note: string }> =
     label: 'Kokoro',
     note: 'The best of the three. A large download, kept by the browser afterwards.',
   },
+  {
+    id: 'gemini',
+    label: 'Gemini',
+    note: 'Made on our server in a broadcast-quality voice. Needs a connection; four blocks a piece.',
+  },
 ];
 
 const FIELD_CLASS =
@@ -159,7 +164,7 @@ export function ReadAloudSettings({
     >
       <div>
         <label className="block text-xs font-medium text-[#3f3a33] mb-1.5">Voice engine</label>
-        <div className="grid grid-cols-3 gap-1.5" role="radiogroup" aria-label="Read aloud voice engine">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5" role="radiogroup" aria-label="Read aloud voice engine">
           {ENGINE_OPTIONS.map(option => (
             <button
               key={option.id}

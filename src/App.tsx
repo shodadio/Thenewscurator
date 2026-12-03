@@ -114,6 +114,8 @@ import {
   type SpeechPositions,
   type VoiceDownloadState,
 } from '../lib/readAloud';
+import { planSpeechBlocks, speechHandoverNote, speechRunFrom, type SpeechBlock } from '../lib/geminiBlocks';
+import { GEMINI_VOICE, GEMINI_VOICE_LABEL, SpeechClipRefused, cachedSpeechClip, keepSpeechClip, requestSpeechClip } from './lib/geminiSpeech';
 import { downloadPiperVoice, piperSupported, removePiperVoice, storedPiperVoices, synthesizePiper } from './lib/piper';
 import { prepareKokoro, removeKokoro, synthesizeKokoro } from './lib/kokoro';
 import {
@@ -832,6 +834,9 @@ export default function App() {
   // and the token cancels a next piece being prepared after a stop or a newer start.
   const speechQueueRunRef = React.useRef(false);
   const speechRunTokenRef = React.useRef(0);
+  // The Gemini voice reads a piece in blocks: the blocks still to hear, which one is next, and the
+  // sentence the four-block allowance hands the rest of the piece to the device voice at.
+  const speechGeminiRef = React.useRef<{ segments: SpeechBlock[]; at: number; handoverIndex: number } | null>(null);
 
   // Hidden cards: each "Less like this" keeps the story in place as an inline Undo target
   const [mutedCards, setMutedCards] = useState<Record<string, DigestItem>>({});
@@ -1057,12 +1062,13 @@ export default function App() {
       : SPEECH_RATE_DEFAULT;
   });
 
-  // Three voices are offered: the device's own, a Piper voice downloaded once and kept on the
-  // device, and Kokoro, which is better still and much larger. The device voice is always the
-  // floor, so a chosen engine that fails takes nothing away from the reading.
+  // Four voices are offered: the device's own, a Piper voice downloaded once and kept on the
+  // device, Kokoro, which is better still and much larger, and Gemini, which is made on our server
+  // and needs no download at all. The device voice is always the floor, so a chosen engine that
+  // fails takes nothing away from the reading.
   const [speechEngine, setSpeechEngine] = useState<SpeechEngine>(() => {
     const saved = safeGetItem(SPEECH_ENGINE_STORAGE_KEY);
-    return saved === 'piper' || saved === 'kokoro' ? saved : 'device';
+    return saved === 'piper' || saved === 'kokoro' || saved === 'gemini' ? saved : 'device';
   });
   const [piperVoiceId, setPiperVoiceId] = useState<string>(
     () => safeGetItem(SPEECH_PIPER_VOICE_STORAGE_KEY) || PIPER_DEFAULT_VOICE_ID
@@ -1164,6 +1170,7 @@ export default function App() {
   const speechVoiceLabel = React.useMemo(() => {
     if (speechEngine === 'piper') return `${findPiperVoice(piperVoiceId).label} (downloaded)`;
     if (speechEngine === 'kokoro') return `${findKokoroVoice(kokoroVoiceId).label} (Kokoro)`;
+    if (speechEngine === 'gemini') return `${GEMINI_VOICE_LABEL} (${GEMINI_VOICE})`;
     return activeSpeechVoice ? activeSpeechVoice.name : 'your device voice';
   }, [speechEngine, piperVoiceId, kokoroVoiceId, activeSpeechVoice]);
 
@@ -2948,6 +2955,7 @@ export default function App() {
     }
     speechQueueRef.current = [];
     speechIndexRef.current = 0;
+    speechGeminiRef.current = null;
     speechArticleIdRef.current = null;
     speechArticleItemRef.current = null;
     speechUtteranceRef.current = null;
@@ -3140,9 +3148,121 @@ export default function App() {
     window.speechSynthesis.speak(utterance);
   };
 
+  // ---- Gemini: one clip per block ----------------------------------------------
+  // A block is asked for once and kept for the session, so listening again to the same piece — or
+  // coming back to it after stopping — makes no new request and spends no clip.
+  const geminiClipFor = (segment: SpeechBlock): Promise<Blob> => {
+    const cached = cachedSpeechClip(GEMINI_VOICE, segment.text);
+    if (cached) return Promise.resolve(cached);
+    const key = `gemini|${GEMINI_VOICE}|${segment.text}`;
+    const asked = takePrefetchedSpeechAudio(key) ?? requestSpeechClip(segment.text, GEMINI_VOICE);
+    return asked.then(blob => {
+      keepSpeechClip(GEMINI_VOICE, segment.text, blob);
+      return blob;
+    });
+  };
+
+  // The next block is asked for while this one plays, so the wait between blocks is the pause the
+  // prose asks for rather than a wait for Google.
+  const prefetchGeminiClip = (segment: SpeechBlock | undefined) => {
+    if (!segment || cachedSpeechClip(GEMINI_VOICE, segment.text)) return;
+    prefetchSpeechAudio(`gemini|${GEMINI_VOICE}|${segment.text}`, () =>
+      requestSpeechClip(segment.text, GEMINI_VOICE).then(blob => {
+        keepSpeechClip(GEMINI_VOICE, segment.text, blob);
+        return blob;
+      }));
+  };
+
+  // The rest of the piece belongs to the device voice: from the block that could not be made, or
+  // from the sentence the four-block allowance stopped at. One sentence says why, and the run's
+  // own reason wins when the route gave one — a spent allowance is worth naming exactly.
+  const handGeminiToDevice = (reason: 'limit' | 'failed', index: number, session: number, detail?: string) => {
+    if (session !== speechSessionRef.current) return;
+    speechGeminiRef.current = null;
+    speechVoiceFallbackRef.current = true;
+    if (index >= speechQueueRef.current.length) {
+      finishSpeech();
+      return;
+    }
+    showToast(detail || speechHandoverNote(reason));
+    speechIndexRef.current = Math.max(0, index);
+    speakDeviceChunk();
+  };
+
+  // One block, from the plan. The queue index follows the block's first sentence, which is both
+  // the progress line and the place the piece resumes from.
+  const speakGeminiSegment = () => {
+    const run = speechGeminiRef.current;
+    const queue = speechQueueRef.current;
+    if (!run) return;
+    const session = speechSessionRef.current;
+    const segment = run.segments[run.at];
+    if (!segment) {
+      handGeminiToDevice('limit', run.handoverIndex, session);
+      return;
+    }
+
+    prefetchGeminiClip(run.segments[run.at + 1]);
+
+    const paragraph = queue[segment.startIndex]?.paragraphIndex ?? -1;
+    speechIndexRef.current = segment.startIndex;
+    speechStateRef.current = 'playing';
+    setSpeechPlaying(true);
+    setSpeechPaused(false);
+    setSpeechProgress({ index: segment.startIndex, total: queue.length, paragraph });
+    storeSpeechPosition(speechArticleIdRef.current, segment.startIndex, queue.length, paragraph);
+
+    geminiClipFor(segment)
+      .then(blob => {
+        if (session !== speechSessionRef.current || speechStateRef.current === 'idle') return;
+        playSpeechAudio(blob, speechRate, {
+          onStarted: () => {
+            if (session === speechSessionRef.current) setSpeechHeard(true);
+          },
+          onEnded: () => {
+            if (session !== speechSessionRef.current || speechStateRef.current === 'idle') return;
+            run.at += 1;
+            const next = run.segments[run.at];
+            speechIndexRef.current = segment.endIndex + 1;
+            storeSpeechPosition(
+              speechArticleIdRef.current,
+              segment.endIndex + 1,
+              queue.length,
+              queue[segment.endIndex + 1]?.paragraphIndex ?? -1,
+            );
+            // The clip already holds the beats between its own paragraphs; between two blocks one
+            // paragraph pause keeps the join from running the last sentence into the next
+            const gapMs = next ? SPEECH_NEURAL_PARAGRAPH_PAUSE_MS : 0;
+            speechGapTimerRef.current = setTimeout(() => {
+              speechGapTimerRef.current = null;
+              if (session !== speechSessionRef.current) return;
+              if (speechStateRef.current !== 'playing') return;
+              speakGeminiSegment();
+            }, gapMs);
+          },
+          // Nothing of this block was heard, so the device voice takes it from its first sentence
+          onError: () => handGeminiToDevice('failed', segment.startIndex, session),
+        });
+      })
+      .catch((error: unknown) => handGeminiToDevice(
+        'failed',
+        segment.startIndex,
+        session,
+        error instanceof SpeechClipRefused ? error.message : undefined,
+      ));
+  };
+
   // One entry point: the chosen engine, or the device voice when that engine has stepped aside
   const speakSpeechChunk = () => {
-    if (speechEngine === 'device' || speechVoiceFallbackRef.current) {
+    if (speechVoiceFallbackRef.current) {
+      speakDeviceChunk();
+      return;
+    }
+    if (speechEngine === 'gemini') {
+      speakGeminiSegment();
+      return;
+    }
+    if (speechEngine === 'device') {
       speakDeviceChunk();
       return;
     }
@@ -3166,7 +3286,9 @@ export default function App() {
     // reader reopening it expects. A tap on a paragraph still wins: it names the sentence.
     const resumeAt = startIndex === undefined ? resumeSpeechIndex(savedSpeechPositions(), article.id, queue.length) : 0;
     const first = Math.max(0, Math.min(startIndex ?? resumeAt, queue.length - 1));
-    speechQueueRunRef.current = true;
+    // A Gemini reading ends with its piece: carrying on into the next article would spend one of
+    // the day's clips without the reader asking for it.
+    speechQueueRunRef.current = speechEngine !== 'gemini';
     speechRunTokenRef.current += 1;
     speechQueueRef.current = queue;
     speechIndexRef.current = first;
@@ -3195,6 +3317,13 @@ export default function App() {
       showToast('Loading Kokoro — the reading starts as soon as it is ready.');
     }
     if (speechEngine !== 'device' && !speechVoiceFallbackRef.current) primeSpeechAudio();
+    // Gemini reads in blocks, so where the piece was cut and where the four-block allowance stops
+    // is decided once, here, rather than as the reading goes.
+    if (speechEngine === 'gemini' && !speechVoiceFallbackRef.current) {
+      const plan = planSpeechBlocks(queue);
+      const run = speechRunFrom(plan, queue, first, startIndex === undefined);
+      speechGeminiRef.current = { segments: run.segments, at: 0, handoverIndex: run.handoverIndex };
+    }
     setSpeechArticleId(article.id);
     setSpeechPanelOpen(true);
     setSpeechProgress({ index: first, total: queue.length, paragraph: queue[first].paragraphIndex });
@@ -3286,6 +3415,13 @@ export default function App() {
     window.speechSynthesis.cancel();
     stopSpeechAudio();
     speechIndexRef.current = at;
+    // A tapped paragraph means that paragraph: the Gemini run starts there, not at the top of the
+    // block it happens to sit in.
+    if (speechEngine === 'gemini' && !speechVoiceFallbackRef.current) {
+      const plan = planSpeechBlocks(speechQueueRef.current);
+      const run = speechRunFrom(plan, speechQueueRef.current, at, false);
+      speechGeminiRef.current = { segments: run.segments, at: 0, handoverIndex: run.handoverIndex };
+    }
     requestWakeLock();
     speakSpeechChunk();
   };
@@ -3305,6 +3441,12 @@ export default function App() {
     // Hearing the voice is also a way to ask for it: the same on-demand load, then the preview
     if (speechEngine === 'kokoro' && kokoroState.status !== 'ready') {
       void handlePrepareKokoro();
+    }
+    // The Gemini voice has no preview: hearing four words would spend one of the day's clips, which
+    // is the one number this panel cannot get back.
+    if (speechEngine === 'gemini') {
+      showToast('The Gemini voice has no preview — listening to a piece is what spends a clip.');
+      return;
     }
 
     stopSpeech();
@@ -5022,12 +5164,16 @@ export default function App() {
                   <div className="min-w-0 flex-1 pl-1">
                     <p className="reader-ink truncate text-[0.8rem] font-semibold">
                       {speechPreparing
-                        ? (speechDownloading ? 'Loading Kokoro' : 'Getting ready')
+                        ? (speechDownloading
+                          ? 'Loading Kokoro'
+                          : speechEngine === 'gemini' ? 'Making the first clip…' : 'Getting ready')
                         : readAloudActive ? (speechPaused ? 'Paused' : 'Listening') : 'Ready to listen'}
                     </p>
                     <p className="reader-dim truncate text-[0.68rem] tabular-nums">
                       {speechPreparing
-                        ? (speechDownloading ? `${speechBarPercent}% · downloading the voice` : 'preparing the first sentence')
+                        ? (speechDownloading
+                          ? `${speechBarPercent}% · downloading the voice`
+                          : speechEngine === 'gemini' ? 'one request for this block' : 'preparing the first sentence')
                         : readAloudActive
                           ? `${speechPercent}% · ${Math.min(speechProgress.index + 1, speechProgress.total || 1)} of ${speechProgress.total || 1} sentences`
                           : `${speechVoiceLabel} at ${speechRate.toFixed(2)}×`}

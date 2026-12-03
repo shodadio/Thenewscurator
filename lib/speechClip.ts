@@ -10,8 +10,8 @@ export const SPEECH_VOICES = ['Kore', 'Puck', 'Charon'] as const;
 export type SpeechVoice = (typeof SPEECH_VOICES)[number];
 export const SPEECH_DEFAULT_VOICE: SpeechVoice = 'Kore';
 
-// One request per block, and a block is about 1,200 words; this ceiling only stops a caller
-// posting something that is not a block.
+// One request per block, and a block is about 600 words; this ceiling only stops a caller posting
+// something that is not a block.
 export const SPEECH_MAX_CHARS = 9_000;
 
 export const SPEECH_DEFAULT_DAILY_CLIPS = 8;
