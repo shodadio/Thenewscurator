@@ -100,7 +100,7 @@ interface SettingsScreenProps {
   piperDownloadState: VoiceDownloadState;
   geminiVoice: SpeechVoice;
   setGeminiVoice: Dispatch<SetStateAction<SpeechVoice>>;
-  geminiAllowance: { left: number; cap: number } | null;
+  geminiAllowance: { left: number; cap: number; hasKey: boolean | null } | null;
   loadingDigest: boolean;
   setRebuildTick: Dispatch<SetStateAction<number>>;
   checkStartupServices: () => void;

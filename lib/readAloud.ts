@@ -165,6 +165,17 @@ export function speechAllowanceLabel(clipsLeft: number, cap: number): string {
   return `${left} of ${count} ${total === 1 ? 'clip' : 'clips'} left today. The count starts again at midnight Pacific.`;
 }
 
+// Whether this deployment can speak at all, said before the reader taps Listen. A server without
+// the speech key refuses every block, and until now the only place that was written down was the
+// server log. `null` means Settings has not heard back yet, so it stays quiet rather than guess.
+export function speechKeyNote(hasKey: boolean | null | undefined): string | null {
+  if (hasKey === true) return 'This server has its speech key.';
+  if (hasKey === false) {
+    return 'This server has no speech key, so the Gemini voice cannot read yet. The other voices still work.';
+  }
+  return null;
+}
+
 // What the reader is told about the downloaded voice, in every state it can be in.
 export function piperStatusLabel(state: VoiceDownloadState, voice: PiperVoice): string {
   switch (state.status) {

@@ -1063,11 +1063,15 @@ async function startServer() {
 
   // What Settings shows as "x of eight clips left today". It reads the count without making a
   // clip, so opening the panel never spends one.
+  // `hasKey` is here because a phone cannot read the server's log: a deployment without the
+  // secret refuses every block, and Settings should say so before the reader taps Listen. Asking
+  // spends no clip.
   app.get('/api/speech', rateLimit('speech-state', 30), (_req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     res.json({
       clipsLeft: Math.max(0, SPEECH_DAILY_CLIPS - speechTally.clips(pacificDay())),
       cap: SPEECH_DAILY_CLIPS,
+      hasKey: Boolean(speechKey()),
     });
   });
 

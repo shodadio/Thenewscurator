@@ -23,6 +23,7 @@ import {
   kokoroStatusLabel,
   piperStatusLabel,
   speechAllowanceLabel,
+  speechKeyNote,
   type SpeechEngine,
   type VoiceDownloadState,
 } from '../../lib/readAloud';
@@ -132,7 +133,7 @@ export interface ReadAloudSettingsProps {
   onKokoroRemove: () => void;
   geminiVoice: SpeechVoice;
   onGeminiVoiceChange: (voice: SpeechVoice) => void;
-  geminiAllowance: { left: number; cap: number } | null;
+  geminiAllowance: { left: number; cap: number; hasKey: boolean | null } | null;
   onPreview: () => void;
 }
 
@@ -164,6 +165,7 @@ export function ReadAloudSettings({
 }: ReadAloudSettingsProps) {
   const piperVoice = findPiperVoice(piperVoiceId);
   const kokoroVoice = findKokoroVoice(kokoroVoiceId);
+  const keyNote = speechKeyNote(geminiAllowance?.hasKey);
 
   return (
     <SettingsSection
@@ -309,6 +311,17 @@ export function ReadAloudSettings({
               ? speechAllowanceLabel(geminiAllowance.left, geminiAllowance.cap)
               : 'Reading how many clips are left today…'}
           </p>
+          {keyNote && (
+            <p
+              role="status"
+              aria-live="polite"
+              className={`text-xs leading-relaxed ${
+                geminiAllowance?.hasKey === false ? 'text-[#8a5a24]' : 'text-[#6f675c]'
+              }`}
+            >
+              {keyNote}
+            </p>
+          )}
         </div>
       )}
 

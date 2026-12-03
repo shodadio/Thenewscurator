@@ -1090,7 +1090,9 @@ export default function App() {
   );
   // The day's speech allowance as the server counts it: read when Settings opens and after a
   // preview, so the panel never shows a number this tab worked out for itself.
-  const [geminiAllowance, setGeminiAllowance] = useState<{ left: number; cap: number } | null>(null);
+  const [geminiAllowance, setGeminiAllowance] = useState<
+    { left: number; cap: number; hasKey: boolean | null } | null
+  >(null);
 
   // Which copy of the model this machine will fetch is decided before the download starts, so
   // the settings can quote 332 MB on a graphics card rather than the processor's 110 MB.
@@ -1782,7 +1784,9 @@ export default function App() {
       const data = await res.json();
       const left = Number(data?.clipsLeft);
       const cap = Number(data?.cap);
-      if (Number.isFinite(left) && Number.isFinite(cap)) setGeminiAllowance({ left, cap });
+      // An older server does not answer with `hasKey`; null keeps the panel quiet about it
+      const hasKey = typeof data?.hasKey === 'boolean' ? data.hasKey : null;
+      if (Number.isFinite(left) && Number.isFinite(cap)) setGeminiAllowance({ left, cap, hasKey });
     } catch {
       // The panel keeps saying it could not read the count rather than inventing one
     }

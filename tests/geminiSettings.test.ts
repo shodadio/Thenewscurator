@@ -2,7 +2,7 @@
 // that says how much of the day's allowance is left.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { geminiVoiceFrom, geminiVoiceNote, speechAllowanceLabel } from '../lib/readAloud.ts';
+import { geminiVoiceFrom, geminiVoiceNote, speechAllowanceLabel, speechKeyNote } from '../lib/readAloud.ts';
 
 test('the remembered Gemini voice accepts the three voices and nothing else', () => {
   assert.equal(geminiVoiceFrom('Kore'), 'Kore');
@@ -32,6 +32,16 @@ test('the allowance line names the count, the cap in words, and the reset', () =
   assert.match(speechAllowanceLabel(1, 1), /^1 of one clip left today/);
   // A cap somebody set beyond the words at hand is written as its digits, not guessed at
   assert.match(speechAllowanceLabel(12, 20), /^12 of 20 clips left today/);
+});
+
+test('the panel says whether this server can speak at all', () => {
+  // Before the count arrives there is nothing honest to say, so it says nothing
+  assert.equal(speechKeyNote(null), null);
+  assert.equal(speechKeyNote(undefined), null);
+  assert.match(speechKeyNote(true) ?? '', /has its speech key/);
+  // A deployment without the secret refuses every block, so the panel names that cause and the way out
+  assert.match(speechKeyNote(false) ?? '', /no speech key/);
+  assert.match(speechKeyNote(false) ?? '', /other voices still work/);
 });
 
 test('a nonsense count cannot become a negative or fractional number', () => {
