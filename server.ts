@@ -407,8 +407,11 @@ const speechLimitSetting = Number(process.env.SPEECH_DAILY_CLIPS || SPEECH_DEFAU
 const SPEECH_DAILY_CLIPS = Number.isFinite(speechLimitSetting)
   ? Math.max(0, Math.trunc(speechLimitSetting))
   : SPEECH_DEFAULT_DAILY_CLIPS;
-// A clip takes a few seconds; one that takes much longer has stopped being a clip.
-const SPEECH_TIMEOUT_MS = 40_000;
+// The route's own deadline, and the work it allows. A block measured 23 seconds at its slowest, so
+// the budget is generous; the clip's own share sits five seconds inside it, so the answer is
+// written before the socket's deadline closes the response.
+const SPEECH_ROUTE_BUDGET_MS = 90_000;
+const SPEECH_CLIP_BUDGET_MS = SPEECH_ROUTE_BUDGET_MS - 5_000;
 
 const speechKey = (): string => (process.env.GEMINI_TTS_KEY || process.env.GEMINI_API_KEY || '').trim();
 
@@ -447,8 +450,13 @@ function withSpeechTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
 }
 
 // One clip from Google, or the plain reason there is none. A dropped socket is the only failure
-// worth retrying, and that retry happens one level up, where the count can be put back.
-async function synthesizeSpeech(text: string, voice: SpeechVoice): Promise<SpeechClip> {
+// worth retrying, and that retry happens one level up, where the count can be put back — so this
+// takes the time the caller has left rather than holding a deadline of its own.
+async function synthesizeSpeech(
+  text: string,
+  voice: SpeechVoice,
+  timeoutMs: number = SPEECH_CLIP_BUDGET_MS,
+): Promise<SpeechClip> {
   const apiKey = speechKey();
   if (!apiKey) throw new SpeechRefusal('No speech key is set on this server.');
 
@@ -462,7 +470,7 @@ async function synthesizeSpeech(text: string, voice: SpeechVoice): Promise<Speec
         response_format: { type: 'audio' },
         generation_config: { speech_config: [{ voice }] },
       } as any),
-      SPEECH_TIMEOUT_MS,
+      Math.max(1, Math.round(timeoutMs)),
     );
 
     const encoded: string | undefined = interaction?.output_audio?.data;
@@ -1035,14 +1043,15 @@ async function startServer() {
   // count is kept in the tally, and a tab cannot spend past the allowance by asking twice. A block
   // is 600 words and Google answers in about 0.04 seconds a word, so the budget is set well beyond
   // the minute a slow block needs rather than at the 55 seconds the other routes use.
-  app.post('/api/speech', rateLimit('speech', 30), requestBudget('Making the clip', 90_000), async (req, res) => {
+  app.post('/api/speech', rateLimit('speech', 30), requestBudget('Making the clip', SPEECH_ROUTE_BUDGET_MS), async (req, res) => {
     const body = req.body && typeof req.body === 'object' ? req.body as Record<string, unknown> : {};
     const result = await makeSpeechClip({
       text: typeof body.text === 'string' ? body.text : '',
       voice: typeof body.voice === 'string' ? body.voice : '',
       cap: SPEECH_DAILY_CLIPS,
       tally: speechTally,
-      synthesize: (request) => synthesizeSpeech(request.text, request.voice),
+      budgetMs: SPEECH_CLIP_BUDGET_MS,
+      synthesize: (request) => synthesizeSpeech(request.text, request.voice, request.timeoutMs),
     });
 
     res.setHeader('Cache-Control', 'no-store');

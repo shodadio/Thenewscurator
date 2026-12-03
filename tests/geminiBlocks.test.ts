@@ -85,6 +85,19 @@ test('reopening a piece resumes at the start of the block it stopped in', () => 
   assert.equal(resumed.handoverIndex, plan.handoverIndex);
 });
 
+test('a reading from the top asks for each block once, never the piece again', () => {
+  const queue = piece(Array.from({ length: 12 }, () => 400));
+  const plan = planSpeechBlocks(queue, { words: 1_200 });
+  assert.equal(plan.blocks.length, 4);
+
+  const run = speechRunFrom(plan, queue, 0);
+
+  assert.deepEqual(run.segments.map(segment => segment.text), plan.blocks.map(block => block.text));
+  assert.deepEqual(run.segments.map(segment => segment.startIndex), plan.blocks.map(block => block.startIndex));
+  // Nothing is asked for twice: the blocks together say each sentence exactly once
+  assert.equal(run.segments.reduce((total, segment) => total + segment.endIndex - segment.startIndex + 1, 0), plan.blocks[3].endIndex + 1);
+});
+
 test('a tap on a paragraph starts that paragraph, not the top of its block', () => {
   const queue = piece(Array.from({ length: 4 }, () => 400));
   const plan = planSpeechBlocks(queue, { words: 1_200 });

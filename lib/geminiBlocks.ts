@@ -137,9 +137,11 @@ export function speechRunFrom(
   const containing = plan.blocks.find(block => from >= block.startIndex && from <= block.endIndex);
   const start = containing && snapToBlock ? containing.startIndex : from;
 
+  // Only the block the reading starts inside is cut: every later block is already whole, and
+  // re-slicing it from the first sentence would read the piece over again in every block.
   const segments = plan.blocks
     .filter(block => block.endIndex >= start)
-    .map(block => (block.startIndex === start
+    .map(block => (block.startIndex >= start
       ? block
       : { text: blockText(queue, start, block.endIndex), startIndex: start, endIndex: block.endIndex }));
 

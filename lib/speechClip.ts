@@ -73,15 +73,26 @@ export function speechAudioTokens(usage: any): number {
   return Number.isFinite(total) && total > 0 ? total : 0;
 }
 
+// How little of the budget has to be left before another attempt is worth making. A dropped socket
+// fails in milliseconds, so the retry usually has nearly the whole budget to itself; an attempt that
+// burned the budget by being slow has nothing left to try again with.
+export const SPEECH_RETRY_FLOOR_MS = 5_000;
+
 export interface SpeechRequest {
   text: string;
   voice: string;
   cap: number;
   tally: SpeechTally;
-  synthesize: (request: { text: string; voice: SpeechVoice }) => Promise<SpeechClip>;
+  // Each attempt is told how long it may take, so the model call and the route's own deadline
+  // cannot disagree: a slow block is cut only when the budget is spent, never at a fixed number.
+  synthesize: (request: { text: string; voice: SpeechVoice; timeoutMs?: number }) => Promise<SpeechClip>;
   now?: number;
   retryDelayMs?: number;
   sleep?: (ms: number) => Promise<void>;
+  // The whole request, retry and the pause between attempts included.
+  budgetMs?: number;
+  // Injected so a test can spend the budget without waiting for it.
+  clock?: () => number;
 }
 
 const wait = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
@@ -104,18 +115,35 @@ export async function makeSpeechClip(options: SpeechRequest): Promise<SpeechResu
 
   const voice = asSpeechVoice(options.voice);
   const sleep = options.sleep ?? wait;
+  const clock = options.clock ?? Date.now;
+  const budgetMs = Math.max(0, Math.trunc(options.budgetMs ?? 0));
+  const startedAt = clock();
+  // No budget means no deadline: the caller has already bounded the work some other way.
+  const remainingMs = () => (budgetMs > 0 ? Math.max(0, budgetMs - (clock() - startedAt)) : Number.POSITIVE_INFINITY);
+
   options.tally.add(day, { clips: 1 });
 
   let retried = false;
   for (;;) {
+    const leftMs = remainingMs();
+    if (leftMs <= 0) {
+      options.tally.add(day, { clips: -1 });
+      return { ok: false, reason: 'unreachable', message: 'The Gemini voice ran out of time making that block.', clipsLeft };
+    }
+
     try {
-      const clip = await options.synthesize({ text, voice });
+      const clip = await options.synthesize({
+        text,
+        voice,
+        timeoutMs: Number.isFinite(leftMs) ? leftMs : undefined,
+      });
       const audioTokens = Math.max(0, Number(clip.audioTokens) || 0);
       if (audioTokens > 0) options.tally.add(day, { audioTokens });
       return { ok: true, audio: clip.audio, audioTokens, clipsLeft: Math.max(0, cap - used - 1) };
     } catch (error) {
       const refusal = error instanceof SpeechRefusal;
-      if (!refusal && !retried) {
+      // A second attempt is only worth making if there is time for it to finish
+      if (!refusal && !retried && remainingMs() > SPEECH_RETRY_FLOOR_MS) {
         retried = true;
         await sleep(options.retryDelayMs ?? 400);
         continue;
