@@ -16,17 +16,27 @@
 // and a <video> element with no address, and its player exists only in the page's structured data,
 // where a VideoObject points at the Brightcove frame. That is read too, or such a piece would show
 // the video's duration as prose and nothing to play.
+//
+// A fourth source is a page that will not hand the video over at all. BBC's video pages carry no
+// frame and no file, and the address of the film is only ever assembled by the site's own script,
+// so nothing in what the app is given can be played. Such a page is shown as what it honestly is:
+// the still, how long the video runs, and a link to the publisher — never as its pictures dressed
+// up as prose.
 
 import { decodeEntities } from './markup';
 
-export type VideoKind = 'file' | 'embed';
+export type VideoKind = 'file' | 'embed' | 'watch';
 
 export interface VideoEmbed {
-  // The address the reader hands to a <video> element or to an iframe.
+  // The address the reader hands to a <video> element or to an iframe. A 'watch' video has no
+  // player here: its address is the publisher's own page, and the reader links out to it.
   url: string;
   kind: VideoKind;
   // A still the publisher shipped with the video; most embeds have none of their own.
   poster?: string;
+  // How long the video runs, as the page states it (an ISO 8601 span such as "PT53S"). Only a
+  // page that cannot be played states this, because there it is all the reader has to go on.
+  duration?: string;
 }
 
 // The formats iOS Safari and the desktop browsers play without a plugin. HLS (.m3u8) is included
@@ -239,32 +249,139 @@ const JSON_LD_SCRIPT = /<script\b[^>]*\btype\s*=\s*["']application\/ld\+json["']
  * the Brightcove player that actually plays the piece. Only an address this module already plays is
  * kept, so this adds a place to find a video, not a wider set of hosts to frame.
  */
-export function findStructuredVideo(html: string, baseUrl = ''): VideoEmbed | null {
-  if (!html) return null;
-  const scripts = html.match(JSON_LD_SCRIPT) || [];
-  for (const script of scripts) {
+// The video objects a page's structured data names, in the order it names them.
+function structuredVideoObjects(html: string): Record<string, unknown>[] {
+  const nodes: Record<string, unknown>[] = [];
+  for (const script of html.match(JSON_LD_SCRIPT) || []) {
     // The element wrapper and any comment markers are not JSON; what is inside them is.
     const body = script
       .replace(/^[\s\S]*?>/, '')
       .replace(/<\/script\s*>$/i, '')
       .replace(/^\s*<!--/, '')
       .replace(/-->\s*$/, '');
-    let data: unknown;
     try {
-      data = JSON.parse(body);
+      structuredVideoNodes(JSON.parse(body), nodes);
     } catch {
       // A page with malformed metadata still has markup, and markup is read before this.
-      continue;
-    }
-    for (const node of structuredVideoNodes(data)) {
-      const video = videoEmbedFromUrl(addressFrom(node.embedUrl), baseUrl) ||
-        videoEmbedFromUrl(addressFrom(node.contentUrl), baseUrl);
-      if (!video) continue;
-      const poster = resolveHttpsUrl(addressFrom(node.thumbnailUrl), baseUrl);
-      return poster ? { ...video, poster } : video;
     }
   }
+  return nodes;
+}
+
+export function findStructuredVideo(html: string, baseUrl = ''): VideoEmbed | null {
+  if (!html) return null;
+  for (const node of structuredVideoObjects(html)) {
+    const video = videoEmbedFromUrl(addressFrom(node.embedUrl), baseUrl) ||
+      videoEmbedFromUrl(addressFrom(node.contentUrl), baseUrl);
+    if (!video) continue;
+    const poster = resolveHttpsUrl(addressFrom(node.thumbnailUrl), baseUrl);
+    return poster ? { ...video, poster } : video;
+  }
   return null;
+}
+
+// The page address a story is read at, without the fragment: a feed appends tracking parameters
+// to its link, and they are the publisher's business, not the reader's.
+function pageAddressOf(pageUrl: string): string {
+  try {
+    const parsed = new URL(pageUrl);
+    parsed.hash = '';
+    return parsed.toString();
+  } catch {
+    return '';
+  }
+}
+
+// How wide a rendition is, when the address names it: "…/ace/standard/1920/…" is a 1920-pixel
+// still, and the number in the path is the only thing that says so.
+function renditionWidth(url: string): number {
+  try {
+    for (const segment of new URL(url).pathname.split('/')) {
+      if (/^\d{3,4}$/.test(segment)) return Number(segment);
+    }
+  } catch {
+    // An address that will not parse names no width, and is not worth drawing either.
+  }
+  return 0;
+}
+
+// A video page lists the same still at several sizes; the widest is the one worth showing.
+function widestThumbnail(value: unknown, baseUrl: string): string {
+  const addresses = Array.isArray(value) ? value : [value];
+  const usable = addresses
+    .map(entry => resolveHttpsUrl(typeof entry === 'string' ? entry : '', baseUrl))
+    .filter(Boolean);
+  if (usable.length === 0) return '';
+  return usable.reduce(
+    (widest, address) => (renditionWidth(address) > renditionWidth(widest) ? address : widest),
+    usable[0],
+  );
+}
+
+// A page that is the video: BBC's /news/videos/… and the /watch/ or /video/ pages of other
+// publishers. An article that merely mentions a video is not one, and keeps its own prose.
+const VIDEO_PAGE_PATH = /\/(?:videos?|watch|player)\//i;
+
+/**
+ * The video a page will not hand over. BBC's video pages are the case this exists for: no frame and
+ * no file — the player is drawn by the site's own script after the page loads, so the address of
+ * the film never appears in anything the app is given. Its metadata still says a video is here and
+ * how long it runs, which is enough for the reader to show the still, the length and a way to the
+ * publisher, instead of showing the video's own pictures as though they were the article.
+ *
+ * Only a page whose own address is a video page is read this way, and only when it names nothing
+ * the app can play: a playable video always wins.
+ */
+export function findVideoPage(html: string, pageUrl = ''): VideoEmbed | null {
+  if (!html) return null;
+  const page = resolveHttpsUrl(pageUrl);
+  if (!page) return null;
+  let parsed: URL;
+  try {
+    parsed = new URL(page);
+  } catch {
+    return null;
+  }
+  if (!VIDEO_PAGE_PATH.test(parsed.pathname)) return null;
+  if (findVideoEmbed(html, page) || findStructuredVideo(html, page)) return null;
+
+  const url = pageAddressOf(page);
+  if (!url) return null;
+  for (const node of structuredVideoObjects(html)) {
+    const duration = typeof node.duration === 'string' ? node.duration.trim() : '';
+    // Without a length the card would be a bare picture with no reason to be one
+    if (!videoDurationLabel(duration)) continue;
+    const poster = widestThumbnail(node.thumbnailUrl, page);
+    return poster ? { url, kind: 'watch', poster, duration } : { url, kind: 'watch', duration };
+  }
+  return null;
+}
+
+/**
+ * How long a video runs, in words: "53 sec", "1 min 4 sec", "2 hr". A span this cannot read says
+ * nothing at all, rather than guessing a length the page never gave.
+ */
+export function videoDurationLabel(duration?: string): string {
+  const match = /^P(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?)$/i.exec((duration || '').trim());
+  if (!match) return '';
+  const hours = Number(match[1] || 0);
+  const minutes = Number(match[2] || 0);
+  const seconds = Math.round(Number(match[3] || 0));
+  const parts: string[] = [];
+  if (hours) parts.push(`${hours} hr`);
+  if (minutes) parts.push(`${minutes} min`);
+  // Under an hour the seconds matter; over it they are noise beside the minutes
+  if (seconds && !hours) parts.push(`${seconds} sec`);
+  return parts.join(' ');
+}
+
+/** The publication a watch link leads to, as its address names it: "bbc.co.uk". */
+export function videoHostLabel(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./i, '');
+  } catch {
+    return '';
+  }
 }
 
 /**
@@ -272,7 +389,8 @@ export function findStructuredVideo(html: string, baseUrl = ''): VideoEmbed | nu
  * page on its host, which is what "watch this video" means outside an app.
  */
 export function videoWatchUrl(video: VideoEmbed): string {
-  if (video.kind === 'file') return video.url;
+  // A file is its own address, and a watch page is the publisher's page minus the player
+  if (video.kind !== 'embed') return video.url;
   const youtube = video.url.match(/^https:\/\/www\.youtube-nocookie\.com\/embed\/([A-Za-z0-9_-]{11})/i);
   if (youtube) return `https://www.youtube.com/watch?v=${youtube[1]}`;
   const vimeo = video.url.match(/^https:\/\/player\.vimeo\.com\/video\/(\d+)/i);
@@ -287,11 +405,18 @@ export function videoWatchUrl(video: VideoEmbed): string {
 export function readVideoEmbed(value: unknown): VideoEmbed | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   const record = value as Record<string, unknown>;
-  const kind: VideoKind | null = record.kind === 'embed' ? 'embed' : record.kind === 'file' ? 'file' : null;
+  const kind: VideoKind | null =
+    record.kind === 'embed' ? 'embed'
+      : record.kind === 'file' ? 'file'
+        : record.kind === 'watch' ? 'watch'
+          : null;
   const url = typeof record.url === 'string' ? record.url.trim() : '';
   if (!kind || !/^https:\/\//i.test(url)) return null;
   // The embed host is fixed by the parser, so a stored link to anywhere else is not trusted.
   if (kind === 'embed' && !STORED_EMBED.test(url)) return null;
   const poster = typeof record.poster === 'string' ? record.poster.trim() : '';
-  return /^https:\/\//i.test(poster) ? { url, kind, poster } : { url, kind };
+  const read: VideoEmbed = /^https:\/\//i.test(poster) ? { url, kind, poster } : { url, kind };
+  // A length is only worth keeping when it can still be said in words
+  const duration = typeof record.duration === 'string' ? record.duration.trim() : '';
+  return videoDurationLabel(duration) ? { ...read, duration } : read;
 }

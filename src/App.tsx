@@ -4069,6 +4069,9 @@ export default function App() {
   const articleVideoWithPoster = articleVideo
     ? { ...articleVideo, poster: articleVideo.poster || selectedArticle?.bannerImage }
     : null;
+  // A page that is the video rather than an article: the pictures its prose arrives with belong
+  // to the film, so they are not drawn as article pictures beside the card that stands for it.
+  const articleIsWatchPage = articleVideo?.kind === 'watch';
   const readAloudActive = Boolean(selectedArticle && speechArticleId === selectedArticle.id);
   // The tick on the progress line marks the furthest point this piece has been read to, so
   // scrolling back up does not wipe out where the reader actually got to.
@@ -4522,6 +4525,8 @@ export default function App() {
                 const isSpeakingHere = readAloudActive && speechProgress.paragraph === idx;
                 const picture = parseImageBlock(paragraph);
                 if (picture) {
+                  // The video's own stills are not the piece's pictures
+                  if (articleIsWatchPage) return null;
                   // The lead picture already sits above the byline; a body that repeats it would
                   // show the same image twice.
                   if (webUrlHref(selectedArticle.bannerImage) === picture.url) return null;

@@ -39,7 +39,7 @@ import { parseArticleAuthor, parseFeedChannelDescription, parseFeedItemAuthor, p
 import { buildReadableDigest } from './lib/digestAvailability';
 import { legacyStoryIdFor, storyIdFor } from './lib/storyId';
 import { deduplicateFeedArticles } from './lib/feedDeduplication';
-import { findStructuredVideo, findVideoEmbed, videoEmbedFromUrl, type VideoEmbed } from './lib/videoEmbed';
+import { findStructuredVideo, findVideoEmbed, findVideoPage, videoEmbedFromUrl, type VideoEmbed } from './lib/videoEmbed';
 import { keepsEditionPlace } from './lib/editionPlacement';
 import { apifyCandidatesFromDataset, apifySearchInput, apifySearchUrl } from './lib/apifySearch';
 import { normalizeModelCatalog } from './lib/modelCatalog';
@@ -1277,7 +1277,10 @@ async function startServer() {
         // Structured data sits in the page head, outside the article region, so a page that only
         // advertises its player there — Al Jazeera and its kind — is read again whole for it.
         video = findVideoEmbed(articleRegion(page.text) || page.text, pageUrl) ||
-          findStructuredVideo(page.text, pageUrl);
+          findStructuredVideo(page.text, pageUrl) ||
+          // A video page the publisher will not hand over: the reader shows it as a still, a
+          // length and a way out rather than as the pictures belonging to a film it cannot play.
+          findVideoPage(page.text, pageUrl);
       }
     } catch {
       // Preserve the feed excerpt when an article is unavailable, blocked, or fails extraction.
