@@ -121,3 +121,13 @@ When the client has no slash menu of its own, a skill is reached by reading it. 
 `.claude/skills/grill-with-docs/SKILL.md` and follow it. The same holds for every skill
 named in this section, in any client that does not surface the checked-in skills as
 commands. Never report a skill as unavailable just because a slash menu does not list it.
+
+## Agent skills
+
+### Issue tracker
+
+Work is tracked as markdown files under `.scratch/<feature>/`. See `docs/agents/issue-tracker.md`.
+
+### Domain docs
+
+Single-context: `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
