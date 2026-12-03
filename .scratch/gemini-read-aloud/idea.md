@@ -1,7 +1,7 @@
 # Gemini as a fourth read-aloud voice
 
-Status: grilled. Every branch settled on 3 December 2026; ready for `/to-spec`. No code until the
-spec is agreed.
+Status: grilled, then specced. The agreed plan is `spec.md`, split into `issues/`. No code has been
+written against it yet.
 
 ## Problem
 
