@@ -102,3 +102,39 @@ export function nextUnreadPieces(
   return [...orderedIds.slice(from + 1), ...orderedIds.slice(0, from)]
     .filter(id => id !== currentId && !isFinished(id));
 }
+
+// ---- Carrying on after the phone takes the voice away ------------------------
+// The device voice is the only one there is, and iOS does not always say when it stops. A call,
+// Siri, another app asking for the audio, the screen locking or the page being hidden can cut a
+// sentence and leave the engine silent: no end event, so the queue waits for one that never
+// comes and the reader is left looking at a bar that says it is playing. These are the numbers
+// and the two decisions that let the reading pick itself back up.
+
+// A sentence the engine has not touched for this long is one it has lost, not one still playing
+// (a sentence is at most 220 characters, so a real one never sits this long in silence).
+export const SPEECH_STALL_MS = 4000;
+// A beat after an interruption, so the phone's own audio has finished yielding
+// before the reading asks for the voice again.
+export const SPEECH_INTERRUPTION_DELAY_MS = 450;
+// How long to wait for a voice list that has not arrived yet, which is how Safari starts.
+export const SPEECH_VOICE_WAIT_MS = 1200;
+// Tries at the same sentence before the reading gives up and says why.
+export const SPEECH_RECOVERY_ATTEMPTS = 2;
+
+export type SpeechRecovery = 'respeak' | 'stop';
+
+// Whether a silent engine means a lost sentence. Anything the engine still holds is left alone:
+// re-speaking a sentence that is merely between words would put two voices on top of each other.
+export function speechStallRecovery(
+  engine: { speaking: boolean; pending: boolean },
+  attempts: number,
+): SpeechRecovery | null {
+  if (engine.speaking || engine.pending) return null;
+  return attempts < SPEECH_RECOVERY_ATTEMPTS ? 'respeak' : 'stop';
+}
+
+// WebKit reports an interruption as interrupted or cancelled. A refusal — the voice not allowed
+// to start, or the synthesis failing — is not something to push the same sentence at twice.
+export function speechInterruption(reason: string): boolean {
+  return reason === 'interrupted' || reason === 'canceled' || reason === 'cancelled';
+}
