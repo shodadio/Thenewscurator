@@ -55,7 +55,14 @@ export interface SpeechClip {
 
 export type SpeechResult =
   | { ok: true; audio: Buffer; audioTokens: number; clipsLeft: number }
-  | { ok: false; reason: 'empty' | 'too-long' | 'over-allowance' | 'refused' | 'unreachable'; message: string; clipsLeft: number };
+  | {
+      ok: false;
+      reason: 'empty' | 'too-long' | 'over-allowance' | 'refused' | 'unreachable';
+      message: string;
+      // What actually went wrong, for the server log. The reader only ever sees `message`.
+      detail?: string;
+      clipsLeft: number;
+    };
 
 const allowanceMessage = (cap: number) =>
   `The Gemini voice has used its ${cap} clip${cap === 1 ? '' : 's'} for today. It starts again at midnight Pacific.`;
@@ -128,7 +135,13 @@ export async function makeSpeechClip(options: SpeechRequest): Promise<SpeechResu
     const leftMs = remainingMs();
     if (leftMs <= 0) {
       options.tally.add(day, { clips: -1 });
-      return { ok: false, reason: 'unreachable', message: 'The Gemini voice ran out of time making that block.', clipsLeft };
+      return {
+        ok: false,
+        reason: 'unreachable',
+        message: 'The Gemini voice ran out of time making that block.',
+        detail: `budget of ${budgetMs} ms spent`,
+        clipsLeft,
+      };
     }
 
     try {
@@ -150,9 +163,10 @@ export async function makeSpeechClip(options: SpeechRequest): Promise<SpeechResu
       }
 
       options.tally.add(day, { clips: -1 });
+      const detail = error instanceof Error ? error.message : String(error ?? 'no error given');
       return refusal
-        ? { ok: false, reason: 'refused', message: 'The Gemini voice cannot read this block right now.', clipsLeft }
-        : { ok: false, reason: 'unreachable', message: 'The Gemini voice could not be reached.', clipsLeft };
+        ? { ok: false, reason: 'refused', message: 'The Gemini voice cannot read this block right now.', detail, clipsLeft }
+        : { ok: false, reason: 'unreachable', message: 'The Gemini voice could not be reached.', detail, clipsLeft };
     }
   }
 }

@@ -1045,6 +1045,9 @@ async function startServer() {
   // the minute a slow block needs rather than at the 55 seconds the other routes use.
   app.post('/api/speech', rateLimit('speech', 30), requestBudget('Making the clip', SPEECH_ROUTE_BUDGET_MS), async (req, res) => {
     const body = req.body && typeof req.body === 'object' ? req.body as Record<string, unknown> : {};
+    // The hosted log is the only place a phone can be diagnosed from, so every clip that is made or
+    // refused says so here, with the reason the reader was given.
+    const clipStartedAt = Date.now();
     const result = await makeSpeechClip({
       text: typeof body.text === 'string' ? body.text : '',
       voice: typeof body.voice === 'string' ? body.voice : '',
@@ -1057,11 +1060,21 @@ async function startServer() {
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('X-Speech-Clips-Left', String(result.clipsLeft));
     if (result.ok) {
+      // 24 kHz mono 16-bit is 48,000 bytes a second, so the clip's length is known from its size
+      const seconds = Math.round(result.audio.byteLength / 48_000);
+      console.log(
+        `[Curator] Read-aloud clip: ${seconds}s of speech in ${((Date.now() - clipStartedAt) / 1000).toFixed(1)}s, ` +
+        `${result.clipsLeft} left today.`,
+      );
       res.setHeader('Content-Type', 'audio/wav');
       res.setHeader('Content-Length', String(result.audio.byteLength));
       res.end(result.audio);
       return;
     }
+    console.warn(
+      `[Curator] Read-aloud clip not made (${result.reason}): ${result.message}` +
+      (result.detail ? ` — ${result.detail}` : ''),
+    );
 
     const status = result.reason === 'over-allowance'
       ? 429
@@ -3131,6 +3144,14 @@ Return a JSON array (wrapped in \`\`\`json ... \`\`\`) where each object has:
   app.listen(Number(PORT), '0.0.0.0', () => {
     console.log('[Curator] Serving Curator; build identity is available at /api/version.');
     console.log(`Server running on http://localhost:${PORT}`);
+    // Read-aloud is the one feature that needs a secret, so the log says whether it has one. The key
+    // itself is never printed.
+    const speechKeySource = process.env.GEMINI_TTS_KEY
+      ? 'GEMINI_TTS_KEY'
+      : process.env.GEMINI_API_KEY
+        ? 'GEMINI_TTS_KEY unset, falling back to GEMINI_API_KEY'
+        : 'none — set GEMINI_TTS_KEY, or the Gemini voice hands over to the device voice';
+    console.log(`[Curator] Read-aloud: ${speechKeySource}; ${SPEECH_DAILY_CLIPS} clips a Pacific day.`);
   });
 }
 
