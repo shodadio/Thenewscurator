@@ -4,6 +4,7 @@
 // The key is read from the environment and never printed. `GEMINI_TTS_KEY` is the speech key;
 // `GEMINI_API_KEY` is the fallback the server itself would use. Nothing here is imported by the app:
 // it exists to answer one question once, and to be re-run whenever Google changes its free tier.
+import 'dotenv/config';
 import fs from 'fs';
 import { GoogleGenAI } from '@google/genai';
 
