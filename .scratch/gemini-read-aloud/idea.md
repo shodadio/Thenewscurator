@@ -56,7 +56,7 @@ or skipped by anyone who opens the page.
   of tabs, browsers or people.
 - A Google refusal does not increment: no audio was made and nothing was charged.
 - One retry on a dropped connection, then the device voice takes over. A refusal is never retried.
-- Reset at **UTC midnight**, matching the tally the server already keeps; the panel says so.
+- Reset at **midnight Pacific**, matching Google's own daily reset; the panel says so.
 - The route keeps the same per-minute call limit the server already applies to its other routes.
 - Free-tier clips add tokens to the tally with **no money line**: honest while it is free, and the
   number appears if Google ever starts charging.
@@ -77,7 +77,7 @@ or skipped by anyone who opens the page.
 ## What the reader is told
 
 One always-visible line under the engine: it needs a connection, the text goes to Google, and the
-free tier keeps what it is sent. Beside it, "five of eight clips left today". UTC reset named.
+free tier keeps what it is sent. Beside it, "five of eight clips left today". Pacific reset named.
 
 ## Out of scope
 

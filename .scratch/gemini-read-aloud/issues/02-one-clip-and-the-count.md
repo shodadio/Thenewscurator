@@ -12,6 +12,7 @@ and the tally.
 - [ ] Posting text and a voice name returns playable audio for the Gemini 3.8 Flash-Lite TTS model
 - [ ] The key is read on the server only; no response, log line or page ever carries it
 - [ ] The day's clip count is kept in the server's existing usage tally and never in the browser
+- [ ] The count turns over at midnight Pacific, not UTC, and the old bucket is pruned with the rest of the tally
 - [ ] The ninth clip of the day is refused with 429, a plain message, and no call to Google
 - [ ] A refusal from Google does not count against the allowance; an accepted clip counts once
 - [ ] A dropped connection is retried once, then the caller is told plainly that the voice cannot speak this block

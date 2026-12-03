@@ -10,6 +10,6 @@ of the day is left — and the engine staying put when it cannot speak.
 - [ ] Settings lists a fourth engine, "Gemini", beside This device, Downloaded and Kokoro
 - [ ] Three voices are offered — Kore, Puck, Charon — with Kore first, and the choice is remembered
 - [ ] One always-visible line says: needs a connection, the text goes to Google, the free tier keeps what it is sent
-- [ ] The panel shows "x of eight clips left today" and names the UTC reset
+- [ ] The panel shows "x of eight clips left today" and names the midnight-Pacific reset
 - [ ] When the key is missing or Google refuses, the engine stays and explains, and the reading falls back to the device voice
 - [ ] No preview button exists, and nothing in the panel spends a clip to look at it

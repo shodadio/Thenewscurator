@@ -60,9 +60,10 @@ device voice reads to the end, with one sentence saying why.
 
 **The allowance.** Eight clips a day, counted on the server in the tally it already keeps, one clip
 per accepted request. Over the allowance the route answers 429 without calling Google; a Google
-refusal does not count. One retry on a dropped connection; a refusal is never retried. Reset at UTC
-midnight, stated in the panel. The route takes the same per-minute call limit as the server's other
-routes.
+refusal does not count. One retry on a dropped connection; a refusal is never retried. Reset at **midnight Pacific**,
+matching Google's own daily reset, stated in the panel: the speech count keeps its own
+Pacific-dated bucket in the tally, while the feed and AI counters keep their UTC days. The route
+takes the same per-minute call limit as the server's other routes.
 
 **The key.** Its own environment setting, falling back to the digest key when unset. Note for
 whoever sets it: Google applies limits **per project, not per key**, so a key from the same project
@@ -76,7 +77,7 @@ session, so a second listen of the same piece makes no new request.
 sentence. Listening never carries into the next article.
 
 **Settings copy.** One always-visible line: needs a connection; the text goes to Google; the free
-tier keeps what it is sent. Beside it, "x of eight clips left today", with the UTC reset named. No
+tier keeps what it is sent. Beside it, "x of eight clips left today", with the midnight-Pacific reset named. No
 voice previews — a preview is a clip against the allowance.
 
 **Usage tally.** Clips and audio tokens are recorded; the money line is untouched, because free-tier
@@ -93,6 +94,8 @@ counts.
   refused with 429 and never reaches the provider; a provider refusal does not increment; one network
   retry then the 429 path.
 - No live Google call runs in CI; the key is absent there by design.
+- The Pacific day the count turns over on is tested either side of midnight Pacific, in both halves
+  of the year, because the offset moves with daylight saving.
 - Prior art: the existing speech suites, which test the queue and the voice choice without audio
   hardware.
 
@@ -104,9 +107,9 @@ counts.
 2. **Per-project, not per-key.** Two keys in one Google project share the speech quota, so the
    "own key" isolation is only real across projects. If the key is made in the digest project, heavy
    listening can make digests refuse too.
-3. **Reset mismatch.** Our count resets at UTC midnight; Google's daily quota resets at midnight
-   Pacific. For up to eight hours our counter can say "eight left" while Google is still counting
-   yesterday. The hand-over absorbs it; aligning the TTS day to Pacific is the fix if it bites.
+3. **Reset, now aligned.** The count follows Google's midnight-Pacific day rather than UTC, so the
+   panel and Google agree on when "today" starts. The rest of the tally keeps its UTC days; only the
+   speech bucket is Pacific-dated, which means one tally file holds two kinds of day.
 4. **Truncation at the output ceiling.** A block that produces more than 16,384 audio tokens is cut
    mid-sentence. The split leaves headroom, but a slow voice could still reach it; a clip that ends
    without its final punctuation should be treated as a failure and the block re-split smaller.

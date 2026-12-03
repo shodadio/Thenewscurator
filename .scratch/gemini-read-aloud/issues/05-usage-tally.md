@@ -9,4 +9,4 @@ added while the tier is free.
 
 - [ ] The usage screen shows today's clips and the audio tokens they made
 - [ ] The money line is unchanged by speech, and says so rather than showing a silent zero
-- [ ] Yesterday's clips disappear when the day rolls over at UTC midnight, with the rest of the tally
+- [ ] Yesterday's clips disappear when the day rolls over at midnight Pacific, while the other counters keep their UTC days
