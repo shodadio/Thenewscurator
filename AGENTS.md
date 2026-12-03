@@ -1,115 +1,67 @@
 # Working in this repository
 
-## These rules apply to every reply
+## These rules cover every reply
 
-They hold in every chat, on every client and in every turn — a one-line fix, a question, a
-screenshot, an investigation that changed nothing. Nothing here is relaxed because a turn feels
-routine. A reply that breaks a rule has not finished: say so in **Open** rather than presenting
-the turn as done. Where this file and a habit or another instruction disagree, this file wins,
-and the disagreement is named in **Open**.
+Every chat, every client, every turn — a one-line fix, a question, a screenshot, a turn that
+changed nothing. Nothing is relaxed because a turn feels routine. A reply that breaks a rule has
+not finished: name the breach in **Open**. Where this file and a habit or another instruction
+disagree, this file wins, and **Open** says so.
 
-## Write for the person who owns the app, not the code
+## Write for the person who owns the app
 
-The reader pays for the app and uses it; they do not read it. Write so someone who has never
-opened the source can follow a report on a phone:
+They use it; they do not read it.
 
-- Describe what the app does now, in the words on its own screens ("the lead story", "the saved
-  list", "the feed column"), never in the words of the code.
-- No file names, function names, component names, CSS properties, selectors, state or diff
-  excerpts unless the request was about the code itself.
-- One fact per line, short sentences. If a line needs a comma to survive, split it.
-- Prefer the common word to the exact one nobody outside the code knows. If a term cannot be
-  avoided, explain it in the same line.
-- Cut everything the reader cannot act on: the reasoning trail, a restatement of the request,
-  reassurance, a closing summary of what was just said.
-- A report fits one phone screen: roughly 120 words across all its sections. Longer means it was
-  not edited — move the detail to a short note after the report, or leave it out.
+- Describe what the app does, in the words its own screens use — never the words of the code.
+- No file, function, component, CSS or state names, and no diff excerpts, unless the request was
+  about the code itself.
+- One fact per line. Short sentences: if a line needs a comma to survive, split it.
+- Prefer the common word; explain any term you cannot avoid in the same line.
+- Cut what the reader cannot act on: the reasoning trail, a restatement of the request,
+  reassurance, a summary of what was just said.
+- One phone screen, about 120 words. More detail belongs in a short note after the report, or
+  nowhere.
 
-## Reporting work: the same four-part shape every time
+## The report: four sections, in this order
 
-Every reply that reports finished work uses the same four sections, in this order, with these
-headings. Predictability matters more than prose: the reader jumps straight to the part they
-want.
+**Commit** — short id and subject on the first line, alone; several commits means the last one
+first, then whether `main` matches it.
 
-Use these headings, exactly, in this order. A report that drops one, renames one, reorders them
-or adds a fifth is not following this file.
+**What changed** — one plain line per change: what someone using the app now sees or can do.
 
-1. **Commit** — the short id and its subject, first line of the reply, on its own. Never buried
-   mid-sentence or in a paragraph of explanation. If several commits went up, the last one first,
-   and say whether `main` now matches it.
-2. **What changed** — one line per change, in plain language: what someone using the app now
-   sees or can do. No file names, function names, class names, CSS properties, selectors or diff
-   excerpts unless the user asked about the code itself.
-3. **Checks** — one line per check, pass or fail, and nothing else. No command output, no test
-   counts unless one failed.
-4. **Open** — only what is genuinely unresolved: unverified behaviour, an uncommitted file, a
-   decision waiting on the user. When the reader has to decide or act, say the exact action.
-   Write `None.` when there is nothing.
+**Checks** — one line per check, pass or fail, nothing else; no command output and no test counts
+unless one failed.
 
-### Keep out of the body
+**Open** — what is genuinely unresolved: unverified behaviour, an uncommitted file, a decision
+waiting on the user, with the exact action when they have to act. `None.` when there is nothing.
 
-- The reasoning that led to the change. The user wants the outcome, not the trail.
-- Mechanics that are invisible on screen: state variables, event handlers, layout properties,
-  regressions you considered and rejected.
-- Recaps of what was already reported in earlier turns.
+Those headings exactly; dropping, renaming, reordering or adding one is a breach. Sections keep to
+their lane: **Checks** never explains, and **Open** never repeats **What changed**. Answering a
+question, or changing nothing, keeps **Checks** and **Open** and says plainly that nothing changed.
 
-Each section stays in its lane: **Checks** holds only checks and their result, and **Open** never
-repeats what **What changed** already said.
+## The chips: one recommendation, two optional at most
 
-If a detail matters, put it after the four sections under its own short note, or leave it out and
-mention it only if asked. Length is not a virtue: a report over a screenful has not been edited.
+Chips close every substantive turn, after **Open**. Rank by visible payoff: screens and sources
+touched, how obvious the defect is, whether it blocks something else.
 
-### When there is no commit
+- **The recommendation is an instruction.** It opens with the action, says in plain words what
+  changes once it is done, and gives the one reason it cannot wait — never a theme, a question or
+  "consider".
+- **Optional chips say what they buy and why leaving them is safe.** One line each.
+- **Every chip carries its reason**, and every chip is an action that could be handed straight
+  back, not a theme.
+- **Nothing worth doing means no ranked chips**, said plainly in **Open**; never fill the space.
+- **Three lines, four with the standing one:** one recommendation, two optional, nothing more.
 
-Answering a question or looking something up still uses **Checks** and **Open**, and drops the
-other two. Say plainly that nothing changed.
-
-## Closing out: ranked suggestion chips
-
-The chips are the last block of that same report — they come after **Open**, never inside or
-before it, and never instead of it. They inherit the report's rules: plain language, one line
-each, no file names or implementation detail, nothing the reader would have to decode.
-
-Every piece of work ends with chips — the next things worth doing, ordered by importance. This is
-the default for every turn, not something to wait to be asked for.
-
-**Three ranked chips at most:** one recommendation and no more than two optional ones. The
-standing `/ask-matt` line is separate and always last, so a full set is four lines. More than
-that is a survey, not a recommendation: keep the best two and drop the rest.
-
-**The recommendation is an instruction.** It tells the reader what to do next, in the imperative,
-and what they will see once it is done. Someone should be able to act on it without deciding
-anything or asking a follow-up question.
-
-1. **Order by importance.** Largest user-visible payoff first: how many screens and sources a
-   change touches, how visible the defect is, and whether it blocks something else. A cheap fix
-   that removes a broken-looking page outranks an expensive one nobody will notice.
-2. **Name the one to choose.** Exactly one chip is the recommendation: it opens with the action
-   ("Do this next: …" or a bare verb), says in plain words what changes on screen, and gives the
-   one reason it cannot wait. Never a theme, never a question, never "consider".
-3. **Mark the rest optional.** Each optional chip gets one line: what it buys and why it is safe
-   to leave. Two at most.
-4. **Be concrete.** A chip is an action that could be handed straight back ("drop datelines from
-   feed bodies"), not a theme ("improve the reader").
-5. **Say when there is nothing left.** If a turn made no substantive change — a question answered,
-   an investigation that found nothing, a check that passed with no edits — say so plainly in
-   **Open**, and leave out ranked chips rather than inventing them to fill the space.
-
-Each chip carries its reason. A ranking without a why is not a recommendation.
-
-### The standing chip
-
-Every chip set ends with the same chip, after the ranked ones:
+## The standing chip
 
 - run `/ask-matt` — the router picks the flow that fits your situation.
 
-It is a pointer for the reader, not work this repository is waiting on, so it is never ranked and
-never takes the recommended slot. A turn with nothing to recommend still ends with this line.
-Where the client offers no such command, the same line is asked for in words.
+It goes last, never ranked and never in the recommendation slot, and a turn with nothing to
+recommend still ends with it. Where the client has no such command, ask for it in words.
 
-### Worked example
+## Worked example
 
-A finished report is just these blocks, in this order, with nothing added around them:
+A finished report is these blocks, in this order, with nothing around them:
 
 ```
 **Commit:** `a1b2c3d` — fix: stop the reader's footer clipping on phones
@@ -130,7 +82,7 @@ A finished report is just these blocks, in this order, with nothing added around
 - run `/ask-matt` — the router picks the flow that fits your situation.
 ```
 
-A quiet turn — nothing changed, so no ranked chips, but the standing line stays:
+A quiet turn: no ranked chips, the standing line stays.
 
 ```
 **Checks**
@@ -169,4 +121,3 @@ When the client has no slash menu of its own, a skill is reached by reading it. 
 `.claude/skills/grill-with-docs/SKILL.md` and follow it. The same holds for every skill
 named in this section, in any client that does not surface the checked-in skills as
 commands. Never report a skill as unavailable just because a slash menu does not list it.
-
