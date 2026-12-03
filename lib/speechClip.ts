@@ -46,8 +46,19 @@ export interface SpeechTally {
   add: (day: string, patch: { clips?: number; audioTokens?: number }) => void;
 }
 
-// Google said no. Never retried: a refusal is the same answer the second time.
-export class SpeechRefusal extends Error {}
+// Google said no. Never retried: a refusal is the same answer the second time. `kind` splits the
+// answers a reader can act on from the one they cannot — no key on this server, and a limit on how
+// often Google will make a clip — so the sentence shown names the cause instead of all of them.
+export type SpeechRefusalKind = 'no-key' | 'limited' | 'refused';
+
+export class SpeechRefusal extends Error {
+  kind: SpeechRefusalKind;
+
+  constructor(message: string, kind: SpeechRefusalKind = 'refused') {
+    super(message);
+    this.kind = kind;
+  }
+}
 
 // The connection dropped, timed out, or answered without audio. Retried once.
 export class SpeechUnreachable extends Error {}
@@ -168,9 +179,23 @@ export async function makeSpeechClip(options: SpeechRequest): Promise<SpeechResu
 
       options.tally.add(day, { clips: -1 });
       const detail = error instanceof Error ? error.message : String(error ?? 'no error given');
-      return refusal
-        ? { ok: false, reason: 'refused', message: 'The Gemini voice cannot read this block right now.', detail, clipsLeft }
-        : { ok: false, reason: 'unreachable', message: 'The Gemini voice could not be reached.', detail, clipsLeft };
+      if (!refusal) {
+        return { ok: false, reason: 'unreachable', message: 'The Gemini voice could not be reached.', detail, clipsLeft };
+      }
+      // The reader sees one sentence, so it has to be the true one: a key the server never got is
+      // not the same trouble as Google asking us to wait, and neither is worth the same advice.
+      const kind = (error as SpeechRefusal).kind ?? 'refused';
+      return {
+        ok: false,
+        reason: 'refused',
+        message: kind === 'no-key'
+          ? 'The Gemini voice is not set up on this server yet.'
+          : kind === 'limited'
+            ? 'Google is limiting how often it will make the Gemini voice right now.'
+            : 'The Gemini voice cannot read this block right now.',
+        detail,
+        clipsLeft,
+      };
     }
   }
 }

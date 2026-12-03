@@ -86,6 +86,31 @@ test('a refusal from Google does not count against the allowance', async () => {
   assert.equal(tally.clips(day), 0);
 });
 
+test('the sentence for a refusal names the cause the reader can act on', async () => {
+  const refused = async (kind: 'no-key' | 'limited' | 'refused') => {
+    const result = await makeSpeechClip({
+      text: 'A paragraph worth reading aloud.',
+      voice: 'Kore',
+      cap: 8,
+      tally: fakeTally(),
+      now: WINTER_EVENING,
+      synthesize: async () => { throw new SpeechRefusal('the reason for the log', kind); },
+    });
+    assert.equal(result.ok, false);
+    assert.equal(!result.ok && result.reason, 'refused');
+    assert.equal(!result.ok && result.detail, 'the reason for the log', 'the log keeps the real reason');
+    return !result.ok ? result.message : '';
+  };
+
+  assert.match(await refused('no-key'), /not set up on this server/);
+  assert.match(await refused('limited'), /limiting how often/);
+  assert.equal(
+    await refused('refused'),
+    'The Gemini voice cannot read this block right now.',
+    'an unexplained refusal keeps the plain sentence',
+  );
+});
+
 test('a dropped connection is retried once, then the count is put back', async () => {
   const day = pacificDay(WINTER_EVENING);
   const tally = fakeTally();

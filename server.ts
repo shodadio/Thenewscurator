@@ -464,7 +464,7 @@ async function synthesizeSpeech(
   timeoutMs: number = SPEECH_CLIP_BUDGET_MS,
 ): Promise<SpeechClip> {
   const apiKey = speechKey();
-  if (!apiKey) throw new SpeechRefusal('No speech key is set on this server.');
+  if (!apiKey) throw new SpeechRefusal('No speech key is set on this server.', 'no-key');
 
   try {
     // The Interactions API is the current speech path; its shapes are newer than the typed
@@ -485,7 +485,12 @@ async function synthesizeSpeech(
   } catch (error: any) {
     if (error instanceof SpeechRefusal || error instanceof SpeechUnreachable) throw error;
     const status = Number(error?.status ?? error?.statusCode ?? 0);
-    // 4xx is Google saying no, and saying it again would be the same answer.
+    // A 429 is Google asking for a slower caller, not a bad key or a bad block: it gets its own
+    // sentence because the reader can wait it out, and it is the likeliest 4xx on a free quota.
+    if (status === 429) {
+      throw new SpeechRefusal(error?.message || 'Google is rate-limiting the request.', 'limited');
+    }
+    // Any other 4xx is Google saying no, and saying it again would be the same answer.
     throw status >= 400 && status < 500
       ? new SpeechRefusal(error?.message || 'Google refused the request.')
       : new SpeechUnreachable(error?.message || 'The speech request failed.');
