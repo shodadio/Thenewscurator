@@ -97,6 +97,7 @@ import { KOKORO_DEFAULT_VOICE_ID, detectKokoroDevice, findKokoroVoice, type Koko
 import { PIPER_DEFAULT_VOICE_ID, findPiperVoice } from '../lib/piperVoices';
 import {
   SPEECH_ENGINE_STORAGE_KEY,
+  SPEECH_GEMINI_VOICE_STORAGE_KEY,
   SPEECH_KOKORO_VOICE_STORAGE_KEY,
   SPEECH_PIPER_VOICE_STORAGE_KEY,
   SPEECH_POSITION_STORAGE_KEY,
@@ -105,6 +106,7 @@ import {
   SPEECH_RATE_MIN,
   carrySpeechFallback,
   forgetSpeechPosition,
+  geminiVoiceFrom,
   kokoroStatusLabel,
   readSpeechPositions,
   rememberSpeechPosition,
@@ -115,7 +117,8 @@ import {
   type VoiceDownloadState,
 } from '../lib/readAloud';
 import { planSpeechBlocks, speechHandoverNote, speechRunFrom, type SpeechBlock } from '../lib/geminiBlocks';
-import { GEMINI_VOICE, GEMINI_VOICE_LABEL, SpeechClipRefused, cachedSpeechClip, keepSpeechClip, requestSpeechClip, requestSpeechPreview } from './lib/geminiSpeech';
+import type { SpeechVoice } from '../lib/speechClip';
+import { GEMINI_VOICE_LABEL, SpeechClipRefused, cachedSpeechClip, keepSpeechClip, requestSpeechClip, requestSpeechPreview } from './lib/geminiSpeech';
 import { downloadPiperVoice, piperSupported, removePiperVoice, storedPiperVoices, synthesizePiper } from './lib/piper';
 import { prepareKokoro, removeKokoro, synthesizeKokoro } from './lib/kokoro';
 import {
@@ -1081,6 +1084,13 @@ export default function App() {
   );
   const [kokoroState, setKokoroState] = useState<VoiceDownloadState>({ status: 'idle', progress: 0 });
   const [kokoroDevice, setKokoroDevice] = useState<KokoroDevice | null>(null);
+  // Which of Google's three voices reads. The choice costs nothing until a block is made.
+  const [geminiVoice, setGeminiVoice] = useState<SpeechVoice>(
+    () => geminiVoiceFrom(safeGetItem(SPEECH_GEMINI_VOICE_STORAGE_KEY))
+  );
+  // The day's speech allowance as the server counts it: read when Settings opens and after a
+  // preview, so the panel never shows a number this tab worked out for itself.
+  const [geminiAllowance, setGeminiAllowance] = useState<{ left: number; cap: number } | null>(null);
 
   // Which copy of the model this machine will fetch is decided before the download starts, so
   // the settings can quote 332 MB on a graphics card rather than the processor's 110 MB.
@@ -1107,7 +1117,8 @@ export default function App() {
     safeSetItem(SPEECH_ENGINE_STORAGE_KEY, speechEngine);
     safeSetItem(SPEECH_PIPER_VOICE_STORAGE_KEY, piperVoiceId);
     safeSetItem(SPEECH_KOKORO_VOICE_STORAGE_KEY, kokoroVoiceId);
-  }, [speechEngine, piperVoiceId, kokoroVoiceId]);
+    safeSetItem(SPEECH_GEMINI_VOICE_STORAGE_KEY, geminiVoice);
+  }, [speechEngine, piperVoiceId, kokoroVoiceId, geminiVoice]);
 
   // A downloaded voice lives in this origin's private storage, so whether it is there is asked
   // of the browser rather than remembered here.
@@ -1170,9 +1181,9 @@ export default function App() {
   const speechVoiceLabel = React.useMemo(() => {
     if (speechEngine === 'piper') return `${findPiperVoice(piperVoiceId).label} (downloaded)`;
     if (speechEngine === 'kokoro') return `${findKokoroVoice(kokoroVoiceId).label} (Kokoro)`;
-    if (speechEngine === 'gemini') return `${GEMINI_VOICE_LABEL} (${GEMINI_VOICE})`;
+    if (speechEngine === 'gemini') return `${GEMINI_VOICE_LABEL} (${geminiVoice})`;
     return activeSpeechVoice ? activeSpeechVoice.name : 'your device voice';
-  }, [speechEngine, piperVoiceId, kokoroVoiceId, activeSpeechVoice]);
+  }, [speechEngine, piperVoiceId, kokoroVoiceId, geminiVoice, activeSpeechVoice]);
 
   const piperVoiceChoice = findPiperVoice(piperVoiceId);
   const kokoroVoiceChoice = findKokoroVoice(kokoroVoiceId);
@@ -1761,6 +1772,27 @@ export default function App() {
       // The tally is a convenience; a failure just leaves the last reading in place
     }
   };
+
+  // Settings asks the server how much of today's speech allowance is left. Only the server knows
+  // what the whole deployment has spent, and asking costs nothing.
+  const loadSpeechAllowance = async () => {
+    try {
+      const res = await fetch('/api/speech');
+      if (!res.ok) return;
+      const data = await res.json();
+      const left = Number(data?.clipsLeft);
+      const cap = Number(data?.cap);
+      if (Number.isFinite(left) && Number.isFinite(cap)) setGeminiAllowance({ left, cap });
+    } catch {
+      // The panel keeps saying it could not read the count rather than inventing one
+    }
+  };
+
+  // Opening Settings on the Gemini engine is the moment the number is worth reading
+  useEffect(() => {
+    if (activeTab !== 'settings' || speechEngine !== 'gemini') return;
+    void loadSpeechAllowance();
+  }, [activeTab, speechEngine]);
 
   const fetchFeedStream = async (sourceTitle?: string) => {
     const requestId = ++feedStreamRequestRef.current;
@@ -3152,12 +3184,12 @@ export default function App() {
   // A block is asked for once and kept for the session, so listening again to the same piece — or
   // coming back to it after stopping — makes no new request and spends no clip.
   const geminiClipFor = (segment: SpeechBlock): Promise<Blob> => {
-    const cached = cachedSpeechClip(GEMINI_VOICE, segment.text);
+    const cached = cachedSpeechClip(geminiVoice, segment.text);
     if (cached) return Promise.resolve(cached);
-    const key = `gemini|${GEMINI_VOICE}|${segment.text}`;
-    const asked = takePrefetchedSpeechAudio(key) ?? requestSpeechClip(segment.text, GEMINI_VOICE);
+    const key = `gemini|${geminiVoice}|${segment.text}`;
+    const asked = takePrefetchedSpeechAudio(key) ?? requestSpeechClip(segment.text, geminiVoice);
     return asked.then(blob => {
-      keepSpeechClip(GEMINI_VOICE, segment.text, blob);
+      keepSpeechClip(geminiVoice, segment.text, blob);
       return blob;
     });
   };
@@ -3165,10 +3197,10 @@ export default function App() {
   // The next block is asked for while this one plays, so the wait between blocks is the pause the
   // prose asks for rather than a wait for Google.
   const prefetchGeminiClip = (segment: SpeechBlock | undefined) => {
-    if (!segment || cachedSpeechClip(GEMINI_VOICE, segment.text)) return;
-    prefetchSpeechAudio(`gemini|${GEMINI_VOICE}|${segment.text}`, () =>
-      requestSpeechClip(segment.text, GEMINI_VOICE).then(blob => {
-        keepSpeechClip(GEMINI_VOICE, segment.text, blob);
+    if (!segment || cachedSpeechClip(geminiVoice, segment.text)) return;
+    prefetchSpeechAudio(`gemini|${geminiVoice}|${segment.text}`, () =>
+      requestSpeechClip(segment.text, geminiVoice).then(blob => {
+        keepSpeechClip(geminiVoice, segment.text, blob);
         return blob;
       }));
   };
@@ -3447,15 +3479,17 @@ export default function App() {
     if (speechEngine === 'gemini') {
       stopSpeech();
       primeSpeechAudio();
-      showToast(`Making the ${GEMINI_VOICE_LABEL} preview…`);
-      void requestSpeechPreview(GEMINI_VOICE)
+      showToast(`Making the ${GEMINI_VOICE_LABEL} preview in ${geminiVoice}…`);
+      void requestSpeechPreview(geminiVoice)
         .then(blob => playSpeechAudio(blob, speechRate, {
           onEnded: () => {},
           onError: () => showToast('That voice could not speak just now.'),
         }))
         .catch(error => showToast(
           error instanceof SpeechClipRefused ? error.message : 'The Gemini voice could not make a preview.',
-        ));
+        ))
+        // A preview is a clip, so the number in Settings has just changed
+        .finally(() => void loadSpeechAllowance());
       return;
     }
 
@@ -6136,6 +6170,9 @@ export default function App() {
             piperVoiceId={piperVoiceId}
             setPiperVoiceId={setPiperVoiceId}
             piperDownloadState={piperDownloadState}
+            geminiVoice={geminiVoice}
+            setGeminiVoice={setGeminiVoice}
+            geminiAllowance={geminiAllowance}
             loadingDigest={loadingDigest}
             setRebuildTick={setRebuildTick}
             checkStartupServices={checkStartupServices}

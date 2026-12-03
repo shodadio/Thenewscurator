@@ -3,6 +3,7 @@
 import type { KokoroDevice, KokoroVoice } from './kokoroVoices';
 import { kokoroDownloadMb } from './kokoroVoices';
 import type { PiperVoice } from './piperVoices';
+import { SPEECH_DEFAULT_VOICE, SPEECH_VOICES, type SpeechVoice } from './speechClip';
 
 // The device's own voice, a neural voice loaded once and kept (Piper's small downloaded model, or
 // Kokoro's much better and much larger one), or Gemini, which is made on our server a block at a
@@ -42,6 +43,7 @@ export type SpeechPositions = Record<string, SpeechPosition>;
 export const SPEECH_ENGINE_STORAGE_KEY = 'curator_speech_engine';
 export const SPEECH_PIPER_VOICE_STORAGE_KEY = 'curator_speech_piper_voice';
 export const SPEECH_KOKORO_VOICE_STORAGE_KEY = 'curator_speech_kokoro_voice';
+export const SPEECH_GEMINI_VOICE_STORAGE_KEY = 'curator_speech_gemini_voice';
 
 // Whether the next piece starts on the device voice: the run already stepped aside from the
 // chosen voice (it refused an earlier piece, and retrying a dead key at every article is the
@@ -130,6 +132,37 @@ export function nextUnreadPieces(
   if (from === -1) return [];
   return [...orderedIds.slice(from + 1), ...orderedIds.slice(0, from)]
     .filter(id => id !== currentId && !isFinished(id));
+}
+
+// Which of Google's three voices Settings last chose. Anything unrecognised — an older build, a
+// hand-edited value, a voice Google retires — falls back to Kore rather than to a request that
+// would be refused.
+export function geminiVoiceFrom(value: unknown): SpeechVoice {
+  const wanted = String(value ?? '').trim().toLowerCase();
+  return SPEECH_VOICES.find(voice => voice.toLowerCase() === wanted) ?? SPEECH_DEFAULT_VOICE;
+}
+
+// What each of those voices sounds like, in the few words the panel has room for.
+export function geminiVoiceNote(voice: SpeechVoice): string {
+  switch (voice) {
+    case 'Puck':
+      return 'upbeat and quick';
+    case 'Charon':
+      return 'calmer and deeper';
+    default:
+      return 'firm and clear';
+  }
+}
+
+const NUMBER_WORDS = ['none', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+
+// "7 of eight clips left today", and the day Google counts by, so the number is never a surprise.
+// A cap beyond the words above is written as its digits rather than guessed at.
+export function speechAllowanceLabel(clipsLeft: number, cap: number): string {
+  const left = Math.max(0, Math.trunc(Number(clipsLeft) || 0));
+  const total = Math.max(1, Math.trunc(Number(cap) || 1));
+  const count = NUMBER_WORDS[total] ?? String(total);
+  return `${left} of ${count} ${total === 1 ? 'clip' : 'clips'} left today. The count starts again at midnight Pacific.`;
 }
 
 // What the reader is told about the downloaded voice, in every state it can be in.

@@ -80,8 +80,11 @@ session, so a second listen of the same piece makes no new request.
 sentence. Listening never carries into the next article.
 
 **Settings copy.** One always-visible line: needs a connection; the text goes to Google; the free
-tier keeps what it is sent. Beside it, "x of eight clips left today", with the midnight-Pacific reset named. No
-voice previews — a preview is a clip against the allowance.
+tier keeps what it is sent. Beside it, "x of eight clips left today", with the midnight-Pacific reset named, read from
+`GET /api/speech` so opening the panel spends nothing. The three voices are chosen here and remembered.
+A preview does exist, against the rule below: it asks for one fixed sentence, the server keeps that clip per
+voice for the life of the process and the tab keeps its copy, so hearing a voice costs one clip per voice
+the first time and nothing after. That is what makes the key's health visible without sitting through a piece.
 
 **Usage tally.** Clips and audio tokens are recorded; the money line is untouched, because free-tier
 speech costs nothing. If Google ever charges, the number appears without a rewrite.
@@ -122,8 +125,9 @@ counts.
 
 ## Out of Scope
 
-Streaming audio, per-sentence gaps (a clip is one piece), voice previews, custom or designed voices,
-a paid tier, carrying into the next article, and any change to the three existing engines.
+Streaming audio, per-sentence gaps (a clip is one piece), voice previews beyond the one fixed sentence
+per voice described above, custom or designed voices, a paid tier, carrying into the next article, and any
+change to the three existing engines.
 
 ## Further Notes
 

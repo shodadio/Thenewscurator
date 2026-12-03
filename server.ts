@@ -1050,6 +1050,16 @@ async function startServer() {
     });
   });
 
+  // What Settings shows as "x of eight clips left today". It reads the count without making a
+  // clip, so opening the panel never spends one.
+  app.get('/api/speech', rateLimit('speech-state', 30), (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      clipsLeft: Math.max(0, SPEECH_DAILY_CLIPS - speechTally.clips(pacificDay())),
+      cap: SPEECH_DAILY_CLIPS,
+    });
+  });
+
   // Read-aloud: one block of text in, one WAV out. The key never leaves the server, the day's
   // count is kept in the tally, and a tab cannot spend past the allowance by asking twice. A block
   // is 600 words and Google answers in about 0.04 seconds a word, so the budget is set well beyond

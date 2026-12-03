@@ -19,11 +19,14 @@ import {
 import {
   SPEECH_RATE_MAX,
   SPEECH_RATE_MIN,
+  geminiVoiceNote,
   kokoroStatusLabel,
   piperStatusLabel,
+  speechAllowanceLabel,
   type SpeechEngine,
   type VoiceDownloadState,
 } from '../../lib/readAloud';
+import { SPEECH_DEFAULT_VOICE, SPEECH_VOICES, type SpeechVoice } from '../../lib/speechClip';
 import { SPEECH_VOICE_AUTO, SPEECH_VOICE_JAMIE_DEFAULT } from '../../lib/speech';
 
 const ENGINE_OPTIONS: Array<{ id: SpeechEngine; label: string; note: string }> = [
@@ -127,6 +130,9 @@ export interface ReadAloudSettingsProps {
   kokoroDevice: KokoroDevice | null;
   onKokoroPrepare: () => void;
   onKokoroRemove: () => void;
+  geminiVoice: SpeechVoice;
+  onGeminiVoiceChange: (voice: SpeechVoice) => void;
+  geminiAllowance: { left: number; cap: number } | null;
   onPreview: () => void;
 }
 
@@ -151,6 +157,9 @@ export function ReadAloudSettings({
   kokoroDevice,
   onKokoroPrepare,
   onKokoroRemove,
+  geminiVoice,
+  onGeminiVoiceChange,
+  geminiAllowance,
   onPreview,
 }: ReadAloudSettingsProps) {
   const piperVoice = findPiperVoice(piperVoiceId);
@@ -274,6 +283,33 @@ export function ReadAloudSettings({
             reads at full speed; without one it runs on the processor, where a sentence can take a second or two.
           </p>
         </VoiceDownloadPanel>
+      )}
+
+      {engine === 'gemini' && (
+        <div className="space-y-2 rounded-xl border border-[#ddd2bc] bg-[#f6f1e7] px-3 py-2">
+          <div>
+            <label className="block text-xs font-medium text-[#3f3a33] mb-1.5">Gemini voice</label>
+            <select
+              value={geminiVoice}
+              onChange={event => onGeminiVoiceChange(event.target.value as SpeechVoice)}
+              className={SELECT_CLASS}
+            >
+              {SPEECH_VOICES.map(voice => (
+                <option key={voice} value={voice}>
+                  {voice}{voice === SPEECH_DEFAULT_VOICE ? ' — default' : ''}, {geminiVoiceNote(voice)}
+                </option>
+              ))}
+            </select>
+          </div>
+          <p className="text-xs text-[#6f675c] leading-relaxed">
+            Needs a connection. The text of each block goes to Google, and the free tier keeps what it is sent.
+          </p>
+          <p role="status" aria-live="polite" className="text-xs text-[#1c1a17] leading-relaxed">
+            {geminiAllowance
+              ? speechAllowanceLabel(geminiAllowance.left, geminiAllowance.cap)
+              : 'Reading how many clips are left today…'}
+          </p>
+        </div>
       )}
 
       <div>

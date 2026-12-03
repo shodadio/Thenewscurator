@@ -26,6 +26,7 @@ import { SettingsSection } from '../components/SettingsSection';
 import type { KokoroDevice } from '../../lib/kokoroVoices';
 import type { SpeechEngine, VoiceDownloadState } from '../../lib/readAloud';
 import { resolveSpeechVoice, speechVoiceChoices } from '../../lib/speech';
+import type { SpeechVoice } from '../../lib/speechClip';
 import type { StorageReport } from '../../lib/storageHealth';
 import { bucketLine, formatGbp, formatUsd, monthTokensLine, rateNote, type UsageBucketView } from '../../lib/usageView';
 import { summarizeWeek } from '../../lib/weeklyReview';
@@ -97,6 +98,9 @@ interface SettingsScreenProps {
   piperVoiceId: string;
   setPiperVoiceId: Dispatch<SetStateAction<string>>;
   piperDownloadState: VoiceDownloadState;
+  geminiVoice: SpeechVoice;
+  setGeminiVoice: Dispatch<SetStateAction<SpeechVoice>>;
+  geminiAllowance: { left: number; cap: number } | null;
   loadingDigest: boolean;
   setRebuildTick: Dispatch<SetStateAction<number>>;
   checkStartupServices: () => void;
@@ -188,6 +192,9 @@ export function SettingsScreen({
   kokoroVoiceId,
   setKokoroVoiceId,
   piperVoiceId,
+  geminiVoice,
+  setGeminiVoice,
+  geminiAllowance,
   setPiperVoiceId,
   piperDownloadState,
   loadingDigest,
@@ -374,6 +381,9 @@ export function SettingsScreen({
     kokoroDevice={kokoroDevice}
     onKokoroPrepare={handlePrepareKokoro}
     onKokoroRemove={handleRemoveKokoro}
+    geminiVoice={geminiVoice}
+    onGeminiVoiceChange={setGeminiVoice}
+    geminiAllowance={geminiAllowance}
     onPreview={handlePreviewSpeech}
   />
 

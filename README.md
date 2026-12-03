@@ -233,6 +233,7 @@ Every route lives on the same Express server, so there is no separate API host a
 | `GET /api/health` | Liveness probe: `{ "ok": true, "service": "the-news-curator" }` | — |
 | `GET /api/semantic-status` | Whether a server-side Gemini key is configured | — |
 | `GET /api/usage` | Token and cost tally, 120-day retention | — |
+| `GET /api/speech` | How much of the day's read-aloud allowance is left | 30/min |
 
 ### `POST /api/curate`
 
