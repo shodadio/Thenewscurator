@@ -1,0 +1,145 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  SpeechRefusal,
+  SpeechUnreachable,
+  makeSpeechClip,
+  pacificDay,
+  speechAudioTokens,
+} from '../lib/speechClip.ts';
+
+// A tally in memory, standing in for the server's usage file.
+function fakeTally(start: Record<string, { clips?: number; audioTokens?: number }> = {}) {
+  const days = new Map<string, { clips: number; audioTokens: number }>();
+  Object.entries(start).forEach(([day, counts]) => days.set(day, { clips: counts.clips ?? 0, audioTokens: counts.audioTokens ?? 0 }));
+  const read = (day: string) => days.get(day) ?? days.set(day, { clips: 0, audioTokens: 0 }).get(day)!;
+  return {
+    days,
+    clips: (day: string) => read(day).clips,
+    add: (day: string, patch: { clips?: number; audioTokens?: number }) => {
+      const entry = read(day);
+      entry.clips = Math.max(0, entry.clips + (patch.clips ?? 0));
+      entry.audioTokens += patch.audioTokens ?? 0;
+    },
+  };
+}
+
+const WINTER_EVENING = Date.parse('2026-12-03T20:00:00Z'); // 12:00 Pacific, 3 December
+const clip = { audio: Buffer.from('RIFFaudio'), audioTokens: 440 };
+
+test('an accepted clip counts once and adds its audio tokens', async () => {
+  const tally = fakeTally();
+  let calls = 0;
+  const result = await makeSpeechClip({
+    text: 'A paragraph worth reading aloud.',
+    voice: 'Kore',
+    cap: 8,
+    tally,
+    now: WINTER_EVENING,
+    synthesize: async () => { calls += 1; return clip; },
+  });
+
+  assert.equal(result.ok, true);
+  assert.equal(calls, 1);
+  assert.equal(tally.clips(pacificDay(WINTER_EVENING)), 1);
+  assert.equal(tally.days.get(pacificDay(WINTER_EVENING))?.audioTokens, 440);
+  assert.equal(result.ok && result.clipsLeft, 7);
+});
+
+test('the clip past the allowance is refused without asking Google', async () => {
+  const day = pacificDay(WINTER_EVENING);
+  const tally = fakeTally({ [day]: { clips: 8 } });
+  let calls = 0;
+  const result = await makeSpeechClip({
+    text: 'A paragraph worth reading aloud.',
+    voice: 'Kore',
+    cap: 8,
+    tally,
+    now: WINTER_EVENING,
+    synthesize: async () => { calls += 1; return clip; },
+  });
+
+  assert.equal(result.ok, false);
+  assert.equal(!result.ok && result.reason, 'over-allowance');
+  assert.match(!result.ok ? result.message : '', /midnight Pacific/);
+  assert.equal(calls, 0, 'over the allowance the provider is never called');
+  assert.equal(tally.clips(day), 8, 'a refused caller leaves the count alone');
+});
+
+test('a refusal from Google does not count against the allowance', async () => {
+  const day = pacificDay(WINTER_EVENING);
+  const tally = fakeTally();
+  let calls = 0;
+  const result = await makeSpeechClip({
+    text: 'A paragraph worth reading aloud.',
+    voice: 'Kore',
+    cap: 8,
+    tally,
+    now: WINTER_EVENING,
+    sleep: async () => {},
+    synthesize: async () => { calls += 1; throw new SpeechRefusal('blocked'); },
+  });
+
+  assert.equal(result.ok, false);
+  assert.equal(!result.ok && result.reason, 'refused');
+  assert.equal(calls, 1, 'a refusal is never retried');
+  assert.equal(tally.clips(day), 0);
+});
+
+test('a dropped connection is retried once, then the count is put back', async () => {
+  const day = pacificDay(WINTER_EVENING);
+  const tally = fakeTally();
+  let calls = 0;
+  const result = await makeSpeechClip({
+    text: 'A paragraph worth reading aloud.',
+    voice: 'Kore',
+    cap: 8,
+    tally,
+    now: WINTER_EVENING,
+    sleep: async () => {},
+    synthesize: async () => { calls += 1; throw new SpeechUnreachable('socket closed'); },
+  });
+
+  assert.equal(result.ok, false);
+  assert.equal(!result.ok && result.reason, 'unreachable');
+  assert.equal(calls, 2, 'one quiet retry, and only one');
+  assert.equal(tally.clips(day), 0);
+});
+
+test('a retry that succeeds counts the clip once', async () => {
+  const day = pacificDay(WINTER_EVENING);
+  const tally = fakeTally();
+  let calls = 0;
+  const result = await makeSpeechClip({
+    text: 'A paragraph worth reading aloud.',
+    voice: 'Kore',
+    cap: 8,
+    tally,
+    now: WINTER_EVENING,
+    sleep: async () => {},
+    synthesize: async () => {
+      calls += 1;
+      if (calls === 1) throw new SpeechUnreachable('socket closed');
+      return clip;
+    },
+  });
+
+  assert.equal(result.ok, true);
+  assert.equal(calls, 2);
+  assert.equal(tally.clips(day), 1);
+});
+
+test('the Pacific day turns at midnight Pacific, in both halves of the year', () => {
+  // Winter is UTC−8: the day turns over at 08:00 UTC.
+  assert.equal(pacificDay(Date.parse('2026-12-03T07:59:00Z')), '2026-12-02');
+  assert.equal(pacificDay(Date.parse('2026-12-03T08:00:00Z')), '2026-12-03');
+  // Summer is UTC−7: the same midnight is 07:00 UTC.
+  assert.equal(pacificDay(Date.parse('2026-07-01T06:59:00Z')), '2026-06-30');
+  assert.equal(pacificDay(Date.parse('2026-07-01T07:00:00Z')), '2026-07-01');
+});
+
+test('audio tokens come from the modality breakdown when Google sends one', () => {
+  assert.equal(speechAudioTokens({ output_tokens_by_modality: [{ modality: 'audio', tokens: 512 }], total_output_tokens: 512 }), 512);
+  assert.equal(speechAudioTokens({ total_output_tokens: 300 }), 300);
+  assert.equal(speechAudioTokens({}), 0);
+});

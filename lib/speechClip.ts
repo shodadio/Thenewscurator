@@ -1,0 +1,130 @@
+// One clip of Gemini speech, and the day's allowance that keeps a public route from spending the
+// key. Counting lives here rather than in the route so a refusal, a dropped connection and the
+// retry can all be watched in a test, with no network and no key.
+
+export const SPEECH_MODEL = 'gemini-3.8-flash-lite-tts';
+
+// The three voices chosen from Google's thirty prebuilt ones: a firm female reader, an upbeat
+// male reader, and a calmer male one.
+export const SPEECH_VOICES = ['Kore', 'Puck', 'Charon'] as const;
+export type SpeechVoice = (typeof SPEECH_VOICES)[number];
+export const SPEECH_DEFAULT_VOICE: SpeechVoice = 'Kore';
+
+// One request per block, and a block is about 1,200 words; this ceiling only stops a caller
+// posting something that is not a block.
+export const SPEECH_MAX_CHARS = 9_000;
+
+export const SPEECH_DEFAULT_DAILY_CLIPS = 8;
+
+export function asSpeechVoice(value: unknown): SpeechVoice {
+  const wanted = String(value ?? '').trim().toLowerCase();
+  return SPEECH_VOICES.find(voice => voice.toLowerCase() === wanted) ?? SPEECH_DEFAULT_VOICE;
+}
+
+// Google's free speech quota turns over at midnight Pacific, so "today" is read from the clock
+// that moves: 08:00 UTC in winter, 07:00 in summer. Read through the zone name rather than a fixed
+// offset, because the offset itself changes twice a year.
+export function pacificDay(at: number = Date.now()): string {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/Los_Angeles',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date(at));
+  const read = (type: string) => parts.find(part => part.type === type)?.value ?? '';
+  return `${read('year')}-${read('month')}-${read('day')}`;
+}
+
+// The tally, as the route keeps it: how many clips a Pacific day has already made, and a way to
+// put one back when Google refused to make it.
+export interface SpeechTally {
+  clips: (day: string) => number;
+  add: (day: string, patch: { clips?: number; audioTokens?: number }) => void;
+}
+
+// Google said no. Never retried: a refusal is the same answer the second time.
+export class SpeechRefusal extends Error {}
+
+// The connection dropped, timed out, or answered without audio. Retried once.
+export class SpeechUnreachable extends Error {}
+
+export interface SpeechClip {
+  audio: Buffer;
+  audioTokens?: number;
+}
+
+export type SpeechResult =
+  | { ok: true; audio: Buffer; audioTokens: number; clipsLeft: number }
+  | { ok: false; reason: 'empty' | 'too-long' | 'over-allowance' | 'refused' | 'unreachable'; message: string; clipsLeft: number };
+
+const allowanceMessage = (cap: number) =>
+  `The Gemini voice has used its ${cap} clip${cap === 1 ? '' : 's'} for today. It starts again at midnight Pacific.`;
+
+// How many of a clip's tokens were audio. The speech model answers in one modality, so the total
+// output is the audio when Google gives no breakdown.
+export function speechAudioTokens(usage: any): number {
+  const byModality = usage?.output_tokens_by_modality ?? usage?.outputTokensByModality;
+  if (Array.isArray(byModality)) {
+    const audio = byModality.find((entry: any) => /audio/i.test(String(entry?.modality ?? entry?.type ?? '')));
+    const tokens = Number(audio?.tokens ?? audio?.token_count);
+    if (Number.isFinite(tokens) && tokens > 0) return tokens;
+  }
+  const total = Number(usage?.total_output_tokens ?? usage?.totalOutputTokens);
+  return Number.isFinite(total) && total > 0 ? total : 0;
+}
+
+export interface SpeechRequest {
+  text: string;
+  voice: string;
+  cap: number;
+  tally: SpeechTally;
+  synthesize: (request: { text: string; voice: SpeechVoice }) => Promise<SpeechClip>;
+  now?: number;
+  retryDelayMs?: number;
+  sleep?: (ms: number) => Promise<void>;
+}
+
+const wait = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
+
+// One clip, or the plain reason there is none. The clip is counted before Google is called, so ten
+// tabs cannot overspend together; a clip Google refused is put back, so the count only ever
+// carries clips that were actually made.
+export async function makeSpeechClip(options: SpeechRequest): Promise<SpeechResult> {
+  const text = options.text.trim();
+  const day = pacificDay(options.now);
+  const cap = Math.max(0, Math.trunc(options.cap));
+  const used = Math.max(0, options.tally.clips(day));
+  const clipsLeft = Math.max(0, cap - used);
+
+  if (!text) return { ok: false, reason: 'empty', message: 'There is no text to read.', clipsLeft };
+  if (text.length > SPEECH_MAX_CHARS) {
+    return { ok: false, reason: 'too-long', message: 'That block is too long to read as one clip.', clipsLeft };
+  }
+  if (used >= cap) return { ok: false, reason: 'over-allowance', message: allowanceMessage(cap), clipsLeft };
+
+  const voice = asSpeechVoice(options.voice);
+  const sleep = options.sleep ?? wait;
+  options.tally.add(day, { clips: 1 });
+
+  let retried = false;
+  for (;;) {
+    try {
+      const clip = await options.synthesize({ text, voice });
+      const audioTokens = Math.max(0, Number(clip.audioTokens) || 0);
+      if (audioTokens > 0) options.tally.add(day, { audioTokens });
+      return { ok: true, audio: clip.audio, audioTokens, clipsLeft: Math.max(0, cap - used - 1) };
+    } catch (error) {
+      const refusal = error instanceof SpeechRefusal;
+      if (!refusal && !retried) {
+        retried = true;
+        await sleep(options.retryDelayMs ?? 400);
+        continue;
+      }
+
+      options.tally.add(day, { clips: -1 });
+      return refusal
+        ? { ok: false, reason: 'refused', message: 'The Gemini voice cannot read this block right now.', clipsLeft }
+        : { ok: false, reason: 'unreachable', message: 'The Gemini voice could not be reached.', clipsLeft };
+    }
+  }
+}
