@@ -319,6 +319,18 @@ PORT=3000
 # or when Gemini is the configured curation/embedding provider.
 GEMINI_API_KEY=
 
+# Optional second Gemini key, used only by read-aloud. Make it in its own Google
+# project: Google counts the free speech quota per project, not per key, so a
+# spent voice cannot take the digests down with it. Unset, read-aloud falls back
+# to GEMINI_API_KEY.
+# GEMINI_TTS_KEY=
+
+# Read-aloud clips per Pacific day. Counted on the server and shared by every
+# visitor, because the key is the server's: anyone can spend the day's clips.
+# The day turns at midnight Pacific, where Google's free quota turns. 0 turns
+# the voice off. Unset, 8.
+# SPEECH_DAILY_CLIPS=8
+
 # Source discovery is public and every grounded search bills a key, so the
 # server's own key is not used there unless you opt in.
 # ALLOW_SERVER_KEY=1
@@ -379,7 +391,7 @@ docker build --build-arg SOURCE_COMMIT=$(git rev-parse HEAD) -t the-news-curator
 docker run --rm -p 8080:8080 the-news-curator
 ```
 
-The image builds the bundle, runs the identity check, then serves it from `node:22-slim` with `PORT=8080` already set. Merges to `main` that change code publish a stamped image to GitHub Container Registry (`ghcr.io/shodadio/thenewscurator`) tagged with the short SHA and `latest`, with the commit subject — or the `RELEASE_NOTE` repository variable — carried as the release note. A docs-only change publishes nothing, so `latest` names the last commit whose code shipped; rebuild for each release rather than redeploying an old image.
+The image builds the bundle, runs the identity check, then serves it from `node:22-slim` with `PORT=8080` already set. Read-aloud is the one feature that needs something in the container's environment: set `GEMINI_TTS_KEY` (and `SPEECH_DAILY_CLIPS` if eight a day is wrong) on the host. Without it that voice refuses every block, says why, and the device voice reads the piece instead. Merges to `main` that change code publish a stamped image to GitHub Container Registry (`ghcr.io/shodadio/thenewscurator`) tagged with the short SHA and `latest`, with the commit subject — or the `RELEASE_NOTE` repository variable — carried as the release note. A docs-only change publishes nothing, so `latest` names the last commit whose code shipped; rebuild for each release rather than redeploying an old image.
 
 ---
 
