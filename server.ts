@@ -1035,10 +1035,21 @@ async function startServer() {
     const withPounds = (bucket: UsageBucket) => ({ ...bucket, gbp: bucket.usd / USD_PER_GBP });
     const monthStart = utcDay(Date.now() - 29 * 86400000);
 
+    // Speech is counted on its own Pacific day, so only today's bucket is read: yesterday's clips
+    // fall away at midnight Pacific while the counters above keep their UTC days.
+    const speechDay = pacificDay();
+    const speechBucket = usageBuckets.get(speechDay);
+
     res.json({
       today: withPounds(sumOver(1)),
       week: withPounds(sumOver(7)),
       month: withPounds(sumOver(30)),
+      speech: {
+        date: speechDay,
+        clips: speechBucket?.speechClips ?? 0,
+        audioTokens: speechBucket?.speechAudioTokens ?? 0,
+        dailyCap: SPEECH_DAILY_CLIPS,
+      },
       days: [...usageBuckets.values()]
         .filter(bucket => bucket.date >= monthStart)
         .sort((a, b) => a.date.localeCompare(b.date))

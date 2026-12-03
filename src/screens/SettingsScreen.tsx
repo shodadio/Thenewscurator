@@ -28,7 +28,7 @@ import type { SpeechEngine, VoiceDownloadState } from '../../lib/readAloud';
 import { resolveSpeechVoice, speechVoiceChoices } from '../../lib/speech';
 import type { SpeechVoice } from '../../lib/speechClip';
 import type { StorageReport } from '../../lib/storageHealth';
-import { bucketLine, formatGbp, formatUsd, monthTokensLine, rateNote, type UsageBucketView } from '../../lib/usageView';
+import { bucketLine, formatGbp, formatUsd, monthTokensLine, rateNote, speechLine, speechMoneyNote, type UsageBucketView } from '../../lib/usageView';
 import { summarizeWeek } from '../../lib/weeklyReview';
 import type { InterestSet } from '../interests';
 import { useAutoBackup } from '../useAutoBackup';
@@ -334,6 +334,17 @@ export function SettingsScreen({
           </div>
         </div>
       ))}
+    </div>
+
+    {/* Speech keeps its own Pacific day, so it is reported beside the UTC rows rather than in them */}
+    <div className="p-3 rounded-xl bg-[#e9e1cf] border border-[#ddd2bc]">
+      <div className="text-xs font-medium text-[#3f3a33]">Gemini speech today</div>
+      <div className="text-xs text-[#6f675c] mt-0.5 break-words">
+        {speechLine(usageStats?.speech)}
+      </div>
+      <div className="text-xs text-[#6f675c] mt-1 leading-relaxed">
+        {speechMoneyNote()}
+      </div>
     </div>
 
     {monthTokensLine(usageStats?.month) && (

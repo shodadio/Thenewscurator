@@ -5,8 +5,8 @@ added while the tier is free.
 
 **Blocked by:** 02 — the tally is written by the route
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] The usage screen shows today's clips and the audio tokens they made
-- [ ] The money line is unchanged by speech, and says so rather than showing a silent zero
-- [ ] Yesterday's clips disappear when the day rolls over at midnight Pacific, while the other counters keep their UTC days
+- [x] The usage screen shows today's clips and the audio tokens they made
+- [x] The money line is unchanged by speech, and says so rather than showing a silent zero
+- [x] Yesterday's clips disappear when the day rolls over at midnight Pacific, while the other counters keep their UTC days

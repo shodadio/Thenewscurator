@@ -87,7 +87,11 @@ voice for the life of the process and the tab keeps its copy, so hearing a voice
 the first time and nothing after. That is what makes the key's health visible without sitting through a piece.
 
 **Usage tally.** Clips and audio tokens are recorded; the money line is untouched, because free-tier
-speech costs nothing. If Google ever charges, the number appears without a rewrite.
+speech costs nothing. If Google ever charges, the number appears without a rewrite. The usage screen
+reports speech on its own line — today's clips and the audio tokens they made — and says in words
+that the free tier added nothing to the money above, rather than leaving a zero to be read as a
+bill. Only the current Pacific bucket is read, so yesterday's clips fall away at midnight Pacific
+while the feed and AI counters keep their UTC days.
 
 ## Testing Decisions
 

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bucketLine, formatGbp, formatTokens, formatUsd, monthTokensLine, rateNote } from '../lib/usageView';
+import { bucketLine, formatGbp, formatTokens, formatUsd, monthTokensLine, rateNote, speechLine, speechMoneyNote } from '../lib/usageView';
 
 test('pounds show pennies, and less than a penny shows enough places to see it', () => {
   assert.equal(formatGbp(0), '0.00');
@@ -45,6 +45,23 @@ test('the month token line appears only when there is a month to report', () => 
     monthTokensLine({ inputTokens: 2000, cachedInputTokens: 300, outputTokens: 400 }),
     'Tokens this month: 2.0k in (300 cached) · 400 out',
   );
+});
+
+test('the speech row reads today\'s clips and audio tokens, and a new day reads as nothing', () => {
+  assert.equal(speechLine(undefined), 'No speech counted yet');
+  assert.equal(speechLine({ clips: 0, audioTokens: 0, dailyCap: 8 }), 'No clips made today');
+  assert.equal(
+    speechLine({ clips: 3, audioTokens: 35_164, dailyCap: 8 }),
+    '3 of 8 clips · 35.2k audio tokens',
+  );
+  assert.equal(speechLine({ clips: 1, audioTokens: 0, dailyCap: 8 }), '1 of 8 clips');
+});
+
+test('the speech note keeps the money line honest instead of a silent zero', () => {
+  const note = speechMoneyNote();
+  assert.match(note, /Free tier/);
+  assert.match(note, /adds nothing to the money above/);
+  assert.match(note, /midnight Pacific/);
 });
 
 test('the rate note names the rates in use and whether this hour bills double', () => {
