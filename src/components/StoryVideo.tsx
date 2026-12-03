@@ -1,6 +1,6 @@
 import { useState, type MouseEvent } from 'react';
 import { ExternalLink, Play } from 'lucide-react';
-import { videoWatchUrl, type VideoEmbed } from '../../lib/videoEmbed';
+import { videoDurationLabel, videoHostLabel, videoWatchUrl, type VideoEmbed } from '../../lib/videoEmbed';
 
 interface StoryVideoProps {
   video: VideoEmbed;
@@ -30,6 +30,58 @@ export function StoryVideo({ video, title, variant = 'reader', onExternalClick }
     if (edition) event.stopPropagation();
   };
   const figureClass = edition ? '-mx-4 mb-6 sm:-mx-6' : 'reader-video font-sans mt-7';
+
+  // A video its publisher will not hand over. There is nothing here to play, so the card says
+  // what it is instead of pretending: the still, how long it runs, and where it lives. Pressing
+  // anywhere on it leaves for the publisher.
+  if (video.kind === 'watch') {
+    const host = videoHostLabel(watchUrl);
+    const duration = videoDurationLabel(video.duration);
+    const caption = [host ? `Watch on ${host}` : 'Watch the video', duration].filter(Boolean).join(' · ');
+    return (
+      <figure
+        className={figureClass}
+        onClick={keepThePress}
+      >
+        <a
+          href={watchUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={event => { onExternalClick?.(event, watchUrl); }}
+          className={edition
+            ? 'relative block aspect-[16/9] w-full overflow-hidden bg-[#ece4d1] text-[#1c1a17]'
+            : 'reader-video-still'}
+          title="Open the video at the publisher"
+          aria-label={`${caption} — the video in ${title}`}
+        >
+          {video.poster && (
+            <img
+              src={video.poster}
+              alt=""
+              loading="lazy"
+              decoding="async"
+              className={edition ? 'absolute inset-0 h-full w-full object-cover opacity-80' : undefined}
+            />
+          )}
+          <span
+            className={edition
+              ? 'absolute left-1/2 top-1/2 flex h-12 w-12 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-[#8a5a24] pl-0.5 text-[#f6f1e7]'
+              : 'reader-video-play'}
+            aria-hidden="true"
+          >
+            <Play className="h-5 w-5 fill-current" />
+          </span>
+          <span
+            className={edition
+              ? 'absolute bottom-3 left-4 bg-[#f6f1e7]/85 px-1.5 py-0.5 text-[0.7rem] font-semibold uppercase tracking-[0.16em] text-[#1c1a17]'
+              : 'reader-video-caption'}
+          >
+            {caption}
+          </span>
+        </a>
+      </figure>
+    );
+  }
 
   if (failed) {
     return (
