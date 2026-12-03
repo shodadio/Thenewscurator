@@ -96,6 +96,37 @@ A quiet turn: no ranked chips, the standing line stays.
 ```
 
 
+## Git: work lands through a branch, never straight onto `main`
+
+`main` is what ships. Publish builds the image on every push to it, so a commit on `main` is a
+release. Work reaches it by merge, not by push.
+
+Without the owner's explicit yes, never:
+
+- commit on `main`, nor reset, revert, rebase or force-push it;
+- create a branch, push a branch, or open or merge a pull request;
+- stage a secret: a `.env` file, a key, a credential, or a large generated asset;
+- commit a file this turn did not change.
+
+Ask once per step, in the report: first the branch and its name, then the commit, then the push
+and the pull request. The chips carry the next step and **Open** says what is waiting.
+
+A branch is named for one change: `feat/`, `fix/`, `chore/` or `docs/`, then two or three words —
+`feat/speech-key-line`. A second idea found mid-task waits on its own branch; the report names it
+as the next piece rather than widening the current one.
+
+A commit subject says what the change does, behind the prefix the release note strips: `feat:`,
+`fix:`, `docs:`, `chore:`, `ci:`, `perf:`, `refactor:`, `test:`, `build:`.
+
+CI runs on every pull request, so a branch is checked before it can be merged. Before asking to
+merge: checks green, and nothing unrelated in the diff. Say plainly when a check could not run.
+
+After a merge, `main` is the checkout again: switch back to it, pull, delete the branch, and say
+the next pull is what carries the change.
+
+A one-line fix is still reported and left uncommitted for the owner to wave through. Nothing about
+a small change makes a push to `main` acceptable.
+
 ## New feature work: route before coding
 
 Before writing code for any new feature or non-trivial change, route through the Matt
