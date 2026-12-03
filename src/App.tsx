@@ -94,15 +94,21 @@ import {
   type SpeechChunk,
 } from '../lib/speech';
 import {
+  SPEECH_INTERRUPTION_DELAY_MS,
   SPEECH_POSITION_STORAGE_KEY,
   SPEECH_RATE_DEFAULT,
   SPEECH_RATE_MAX,
   SPEECH_RATE_MIN,
+  SPEECH_RECOVERY_ATTEMPTS,
+  SPEECH_STALL_MS,
+  SPEECH_VOICE_WAIT_MS,
   forgetSpeechPosition,
   readSpeechPositions,
   rememberSpeechPosition,
   nextUnreadPieces,
   resumeSpeechIndex,
+  speechInterruption,
+  speechStallRecovery,
   type SpeechPositions,
 } from '../lib/readAloud';
 import { ARTICLE_BODY_BATCH, readArticleBodies } from './lib/articleBodies';
@@ -798,6 +804,16 @@ export default function App() {
   const speechArticleItemRef = React.useRef<DigestItem | null>(null);
   // Whether the engine actually started the current session (iOS refuses silently sometimes)
   const speechStartedRef = React.useRef(false);
+  // Which utterance is speaking. A sentence that was interrupted and spoken again must not let
+  // the old one's end event move the queue on a second time.
+  const speechUtteranceSeqRef = React.useRef(0);
+  // How many times this sentence has already been pushed again, and the sentence that count
+  // belongs to, so every new sentence starts with a clean slate.
+  const speechRecoveryRef = React.useRef(0);
+  const speechRecoveryIndexRef = React.useRef(-1);
+  // The silence watchdog, and the beat after an interruption
+  const speechWatchdogRef = React.useRef<any>(null);
+  const speechRecoverTimerRef = React.useRef<any>(null);
   // Where each piece stopped being listened to. Read on first use and written through on every
   // move, so coming back to a piece carries on from the same sentence.
   const speechPositionsRef = React.useRef<SpeechPositions | null>(null);
@@ -2836,11 +2852,25 @@ export default function App() {
     setListeningPiece(article ? { title: article.title, source: article.source } : null, state);
   };
 
+  // The silence watchdog and the beat after an interruption. Both are one-shot timers owned by
+  // the session that armed them, so a stop or a newer reading drops them with one call.
+  const clearSpeechWatchdog = () => {
+    if (speechWatchdogRef.current) {
+      clearTimeout(speechWatchdogRef.current);
+      speechWatchdogRef.current = null;
+    }
+    if (speechRecoverTimerRef.current) {
+      clearTimeout(speechRecoverTimerRef.current);
+      speechRecoverTimerRef.current = null;
+    }
+  };
+
   const stopSpeech = () => {
     speechSessionRef.current += 1;
     // Stopping is the end of the run: nothing may carry on into the next piece after it
     speechQueueRunRef.current = false;
     speechRunTokenRef.current += 1;
+    clearSpeechWatchdog();
     speechStateRef.current = 'idle';
     if (speechGapTimerRef.current) {
       clearTimeout(speechGapTimerRef.current);
@@ -2933,11 +2963,95 @@ export default function App() {
     }
 
     const chunk = queue[index];
+    // A new sentence earns its own attempts, while the same sentence spoken again keeps its
+    // count: that is what stops a passage the phone keeps cutting from looping for ever.
+    if (speechRecoveryIndexRef.current !== index) {
+      speechRecoveryIndexRef.current = index;
+      speechRecoveryRef.current = 0;
+    }
     speechStateRef.current = 'playing';
     setSpeechPlaying(true);
     setSpeechPaused(false);
     setSpeechProgress({ index, total: queue.length, paragraph: chunk.paragraphIndex });
     return { queue, chunk, index, session: speechSessionRef.current };
+  };
+
+  // ---- A reading the phone interrupts -------------------------------------------
+  // iOS takes the device voice away for a call, Siri, another app's audio or a locked screen,
+  // and does not always report it: the sentence stops with no end event, so the queue waits
+  // for one that never comes. With no second voice to fall back to, the reading answers
+  // itself — it speaks the sentence again, and when that also fails, says plainly that it
+  // stopped and where.
+
+  // The same sentence again, with the engine cleared first so no half-spoken copy answers over it
+  const respeakSpeechChunk = (session: number) => {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    if (session !== speechSessionRef.current) return;
+    if (speechStateRef.current !== 'playing') return;
+    // The utterance being replaced must not move the queue on as the engine drops it
+    speechUtteranceSeqRef.current += 1;
+    window.speechSynthesis.cancel();
+    speechUtteranceRef.current = null;
+    speakDeviceChunk();
+  };
+
+  // Stops, and keeps the place it stopped at, so play carries on from that sentence
+  const abandonSpeech = (message: string) => {
+    const articleId = speechArticleIdRef.current;
+    const index = speechIndexRef.current;
+    const total = speechQueueRef.current.length;
+    const paragraph = speechQueueRef.current[index]?.paragraphIndex ?? -1;
+    stopSpeech();
+    if (articleId) storeSpeechPosition(articleId, index, total, paragraph);
+    showToast(message);
+  };
+
+  // A lost sentence looks exactly like a playing one from the outside — the bar would go on
+  // claiming it is reading — so the engine is asked, from time to time, whether it still is.
+  const armSpeechWatchdog = (session: number) => {
+    clearSpeechWatchdog();
+    speechWatchdogRef.current = setTimeout(() => {
+      speechWatchdogRef.current = null;
+      if (session !== speechSessionRef.current) return;
+      if (speechStateRef.current !== 'playing') return;
+      // Between two sentences the gap timer owns the queue, and nothing is stalled there
+      if (speechGapTimerRef.current || !speechUtteranceRef.current) return;
+      if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+
+      const next = speechStallRecovery(
+        { speaking: window.speechSynthesis.speaking, pending: window.speechSynthesis.pending },
+        speechRecoveryRef.current,
+      );
+      // Still reading that sentence: look again once it has had time to move
+      if (!next) {
+        armSpeechWatchdog(session);
+        return;
+      }
+      if (next === 'respeak') {
+        speechRecoveryRef.current += 1;
+        respeakSpeechChunk(session);
+        return;
+      }
+      abandonSpeech('Read aloud stopped — your phone interrupted it. Press play to carry on.');
+    }, SPEECH_STALL_MS);
+  };
+
+  // A sentence refused before the device had listed its voices is not a bad passage: it waits
+  // for the list, then speaks again with the chosen voice.
+  const speakWhenVoicesArrive = (session: number) => {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    const engine = window.speechSynthesis;
+    let timer: any = null;
+    let settled = false;
+    const again = () => {
+      if (settled) return;
+      settled = true;
+      engine.removeEventListener('voiceschanged', again);
+      if (timer) clearTimeout(timer);
+      respeakSpeechChunk(session);
+    };
+    engine.addEventListener('voiceschanged', again);
+    timer = setTimeout(again, SPEECH_VOICE_WAIT_MS);
   };
 
   const speakDeviceChunk = () => {
@@ -2949,32 +3063,61 @@ export default function App() {
 
     const utterance = new SpeechSynthesisUtterance(chunk.text);
     configureSpeechUtterance(utterance);
+    const seq = (speechUtteranceSeqRef.current += 1);
 
     utterance.onstart = () => {
+      if (session !== speechSessionRef.current || seq !== speechUtteranceSeqRef.current) return;
       speechStartedRef.current = true;
       setSpeechPlaying(true);
       setSpeechPaused(false);
     };
 
     utterance.onend = () => {
-      if (session !== speechSessionRef.current) return;
+      if (session !== speechSessionRef.current || seq !== speechUtteranceSeqRef.current) return;
       if (speechStateRef.current === 'idle') return;
 
+      // The sentence finished: the gap timer owns the queue from here
+      clearSpeechWatchdog();
       speechUtteranceRef.current = null;
       advanceSpeechQueue(chunk, index, session);
     };
 
     utterance.onerror = (event) => {
-      if (session !== speechSessionRef.current) return;
+      if (session !== speechSessionRef.current || seq !== speechUtteranceSeqRef.current) return;
       const reason = String(event?.error || '');
-      // A cancelled or superseded utterance is not a failure worth reporting
-      if (reason === 'interrupted' || reason === 'canceled' || reason === 'cancelled') return;
+      // A pause, a stop or a skip owns the engine now, and nothing here may speak over it
+      if (speechStateRef.current !== 'playing') return;
+      clearSpeechWatchdog();
+      speechUtteranceRef.current = null;
+
+      // A call, Siri or another app took the voice away mid-sentence. The sentence is spoken
+      // again once the phone's own audio has yielded, rather than skipped or left silent.
+      if (speechInterruption(reason)) {
+        if (speechRecoveryRef.current >= SPEECH_RECOVERY_ATTEMPTS) {
+          abandonSpeech('Read aloud stopped — your phone interrupted it. Press play to carry on.');
+          return;
+        }
+        speechRecoveryRef.current += 1;
+        speechRecoverTimerRef.current = setTimeout(() => {
+          speechRecoverTimerRef.current = null;
+          respeakSpeechChunk(session);
+        }, SPEECH_INTERRUPTION_DELAY_MS);
+        return;
+      }
+
       console.warn('SpeechSynthesis error:', event);
-      stopSpeech();
-      showToast('Read aloud stopped — this voice could not speak that passage.');
+      // Safari hands over its voice list late. A refusal while the list is still empty is a
+      // race with the device rather than a passage the voice cannot say, so it is retried
+      // once the voices arrive instead of ending the reading over it.
+      if (reason !== 'not-allowed' && window.speechSynthesis.getVoices().length === 0) {
+        speakWhenVoicesArrive(session);
+        return;
+      }
+      abandonSpeech('Read aloud stopped — this voice could not speak that passage.');
     };
 
     speechUtteranceRef.current = utterance;
+    armSpeechWatchdog(session);
     window.speechSynthesis.speak(utterance);
   };
 
@@ -3051,7 +3194,13 @@ export default function App() {
     // pause() marks the engine paused even with nothing queued, so always clear it first
     if (window.speechSynthesis.paused) window.speechSynthesis.resume();
     // Paused in the breath between two sentences: nothing is loaded with the engine
-    if (!speechUtteranceRef.current) speakDeviceChunk();
+    if (!speechUtteranceRef.current) {
+      speakDeviceChunk();
+      return;
+    }
+    // An interruption while paused can leave the engine holding a sentence it will never speak,
+    // so pressing play is watched too: silence is answered with the sentence, not left silent.
+    armSpeechWatchdog(speechSessionRef.current);
   };
 
   const handleToggleReadAloud = (article: DigestItem) => {
@@ -3108,6 +3257,27 @@ export default function App() {
     showToast(`Trying ${speechVoiceLabel} at ${speechRate.toFixed(2)}×`);
   };
 
+
+  // A hidden page is suspended by the phone, and coming back the sentence may be gone without a
+  // single error. This is the watchdog's answer, asked once at the moment the page returns.
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible') return;
+      if (speechStateRef.current !== 'playing') return;
+      if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+      if (!speechUtteranceRef.current) return;
+      if (window.speechSynthesis.speaking || window.speechSynthesis.pending) return;
+      if (speechRecoveryRef.current >= SPEECH_RECOVERY_ATTEMPTS) {
+        abandonSpeech('Read aloud stopped — your phone interrupted it. Press play to carry on.');
+        return;
+      }
+      speechRecoveryRef.current += 1;
+      respeakSpeechChunk(speechSessionRef.current);
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, []);
 
   // Leaving the article ends the session, so speech never reads a page the reader closed
   useEffect(() => {
