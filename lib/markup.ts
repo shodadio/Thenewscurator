@@ -78,6 +78,8 @@ export const stripMarkdownBlocks = (text: string): string =>
 // and the numbers under it are the argument. A stored body is plain text, so both travel as
 // markers the reader draws again — a pipe table (one row per line) and a Markdown image.
 const IMAGE_BLOCK = /^!\[[^\]]*\]\(https?:\/\/[^)\s]+\)$/;
+// Every picture marker inside one block of words, for lifting out of a line it shares.
+const PICTURE_MARKERS = /!\[[^\]]*\]\(https?:\/\/[^)\s]+\)/g;
 
 /** True for a paragraph that is one picture marker. */
 export const isImageBlock = (paragraph: string): boolean => IMAGE_BLOCK.test(paragraph.trim());
@@ -292,6 +294,10 @@ const mediaCreditWords = /https?:\/\/|\s[|·]\s|\s[-–—]\s|(?:^|[\s(])(?:(?:i
 // The caption word itself may be capitalised ("Photo: Reuters" opens the line), so only the
 // name after the colon is held to a capital letter.
 const mediaCreditName = /^[\s([“"']*(?:(?:a|an|the|this)\s+)?[^:]{0,40}:\s*\p{Lu}|[Vv]ia\s+\p{Lu}|\/\p{Lu}[\p{L}'’.-]*(?:\s+\p{Lu}[\p{L}'’.-]*)*$/u;
+// The BBC names where a picture came from without a dash or a colon: "Image source, Press
+// Association". The label and its separator are enough on their own, because the sentence that
+// follows names the agency rather than reading as prose.
+const mediaCreditSource = /^[\s([“"']*(?:image|photo|picture)\s+(?:source|credit)\s*[,:–—-]/i;
 
 // A gallery also prints the credit on a line of its own, with no caption in front of it
 // ("Scharon Harding/Amazon"). Both sides have to read as names, so a line that merely holds
@@ -302,6 +308,7 @@ const bareCreditLine = /^[-–—•*\s]*\p{Lu}[\p{L}'’.-]*(?:\s+\p{Lu}[\p{L}'
 export const isMediaCreditParagraph = (paragraph: string): boolean => {
   const text = linkLabelsOnly(paragraph).trim();
   if (text.length <= 80 && bareCreditLine.test(text)) return true;
+  if (text.length <= 240 && mediaCreditSource.test(text)) return true;
   return text.length <= 240 && mediaCreditLabel.test(text) &&
     (mediaCreditWords.test(text) || mediaCreditName.test(text));
 };
@@ -715,6 +722,20 @@ export function paragraphsFromText(text: string): string[] {
     .replace(/([a-z])([.!?])(?=[A-Z][a-z])/g, '$1$2 ')
     .replace(/\n{3,}/g, '\n\n')
     .split(/\n{2,}/)
+    // A publisher can print the credit on the line the picture sits on rather than under it: the
+    // BBC's figure carries "Image source, Press Association" beside the image. The credit names no
+    // subject on its own and is dropped, but the picture it arrived with is the piece's own and
+    // must not go with it, so the picture is lifted into a block of its own first.
+    .flatMap(paragraph => {
+      if (isImageBlock(paragraph)) return [paragraph];
+      const pictures = paragraph.match(PICTURE_MARKERS);
+      if (!pictures?.length) return [paragraph];
+      const words = paragraph.replace(PICTURE_MARKERS, ' ').replace(/\s+/g, ' ').trim();
+      // Only a line that is nothing but the credit is split this way. Words long enough to be
+      // carrying the piece's own sentence stay with the picture's block, where they were kept
+      // before and the picture was not, rather than losing the sentence to the credit cleaner.
+      return words.length <= 80 && isMediaCreditParagraph(words) ? [...pictures, words] : [paragraph];
+    })
     .map(paragraph => {
       // A table's rows are the lines of one block; collapsing them would run the grid together.
       if (isTableBlock(paragraph)) {

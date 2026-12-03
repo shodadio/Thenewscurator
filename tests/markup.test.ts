@@ -756,6 +756,41 @@ test('htmlToReadableText drops a picture credit whose image was stripped', () =>
   assert.equal(body, 'Real article text starts here.');
 });
 
+test('a picture keeps its place when its credit travels on the same line', () => {
+  // The BBC prints where a picture came from beside the image, so the picture and its credit
+  // arrive in one block. The credit names no subject on its own and goes; the picture stays.
+  const body = htmlToReadableText([
+    '<p>Real article text starts here.</p>',
+    '<p>![Busy motorway in fog](https://ichef.bbci.co.uk/ace/standard/1024/a.jpg) Image source, Press Association</p>',
+    '<p>Real article text continues.</p>',
+  ].join(''));
+  assert.equal(body, [
+    'Real article text starts here.',
+    '![Busy motorway in fog](https://ichef.bbci.co.uk/ace/standard/1024/a.jpg)',
+    'Real article text continues.',
+  ].join('\n\n'));
+});
+
+test('a picture inside a sentence is still dropped, credit or no credit', () => {
+  // Only a picture standing in its own block is drawn; one running through a sentence has no
+  // place on the page, and its words are what the reader needs.
+  const body = htmlToReadableText(
+    '<p>The chart below ![Revenue chart](https://cdn.example.com/a.png) tells the story.</p>',
+  );
+  assert.equal(body, 'The chart below tells the story.');
+});
+
+test('a credit line that has the piece’s own sentence after it keeps the sentence', () => {
+  // The split only happens for a line that is nothing but the credit; prose sharing the block
+  // stays readable rather than leaving with the credit.
+  const sentence = 'The road stayed closed for two hours while engineers cleared the surface.';
+  const body = htmlToReadableText([
+    '<p>Real article text starts here.</p>',
+    `<p>![Busy motorway in fog](https://ichef.bbci.co.uk/ace/standard/1024/a.jpg) Image source, Press Association ${sentence}</p>`,
+  ].join(''));
+  assert.match(body, /The road stayed closed for two hours/);
+});
+
 test('htmlToReadableText keeps a sentence that merely opens with a caption word', () => {
   const body = htmlToReadableText('<p>Painting: my grandfather built sets for the opera.</p>');
   assert.equal(body, 'Painting: my grandfather built sets for the opera.');
