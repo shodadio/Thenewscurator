@@ -34,7 +34,12 @@ export function keepSpeechClip(voice: string, text: string, blob: Blob): void {
 
 export function clearSpeechClips(): void {
   clipCache.clear();
+  previewCache.clear();
 }
+
+// One preview clip per voice, kept for the session: the server keeps its own copy, so this only
+// saves the round trip when a reader presses "Hear this voice" twice.
+const previewCache = new Map<string, Blob>();
 
 // The route answered with its own sentence — the allowance is out, or the block was refused. It
 // is fit to show as it stands, so the reading says it rather than a generic hand-over line.
@@ -62,5 +67,34 @@ export async function requestSpeechClip(text: string, voice: string = GEMINI_VOI
 
   const clip = await response.blob();
   if (clip.size === 0) throw new Error('The Gemini voice returned no audio.');
+  return clip;
+}
+
+// The preview sentence rather than a block of a piece: the route answers with its one short clip,
+// so hearing the voice costs the day's allowance once rather than once per press.
+export async function requestSpeechPreview(voice: string = GEMINI_VOICE): Promise<Blob> {
+  const cached = previewCache.get(voice);
+  if (cached) return cached;
+
+  const response = await fetch('/api/speech', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ voice, preview: true }),
+  });
+
+  if (!response.ok) {
+    let reason = 'The Gemini voice could not make a preview.';
+    try {
+      const answer = await response.json();
+      if (answer && typeof answer.error === 'string' && answer.error.trim()) reason = answer.error.trim();
+    } catch {
+      // A proxy or an outage answers with nothing readable; the plain sentence stands
+    }
+    throw new SpeechClipRefused(reason);
+  }
+
+  const clip = await response.blob();
+  if (clip.size === 0) throw new Error('The Gemini voice returned no audio.');
+  previewCache.set(voice, clip);
   return clip;
 }

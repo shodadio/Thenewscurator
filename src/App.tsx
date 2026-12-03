@@ -115,7 +115,7 @@ import {
   type VoiceDownloadState,
 } from '../lib/readAloud';
 import { planSpeechBlocks, speechHandoverNote, speechRunFrom, type SpeechBlock } from '../lib/geminiBlocks';
-import { GEMINI_VOICE, GEMINI_VOICE_LABEL, SpeechClipRefused, cachedSpeechClip, keepSpeechClip, requestSpeechClip } from './lib/geminiSpeech';
+import { GEMINI_VOICE, GEMINI_VOICE_LABEL, SpeechClipRefused, cachedSpeechClip, keepSpeechClip, requestSpeechClip, requestSpeechPreview } from './lib/geminiSpeech';
 import { downloadPiperVoice, piperSupported, removePiperVoice, storedPiperVoices, synthesizePiper } from './lib/piper';
 import { prepareKokoro, removeKokoro, synthesizeKokoro } from './lib/kokoro';
 import {
@@ -3442,10 +3442,20 @@ export default function App() {
     if (speechEngine === 'kokoro' && kokoroState.status !== 'ready') {
       void handlePrepareKokoro();
     }
-    // The Gemini voice has no preview: hearing four words would spend one of the day's clips, which
-    // is the one number this panel cannot get back.
+    // The server's key can only be known to work by hearing it, so the Gemini preview asks the
+    // route for its one short sentence: a clip the first time, then the server's copy of it.
     if (speechEngine === 'gemini') {
-      showToast('The Gemini voice has no preview — listening to a piece is what spends a clip.');
+      stopSpeech();
+      primeSpeechAudio();
+      showToast(`Making the ${GEMINI_VOICE_LABEL} preview…`);
+      void requestSpeechPreview(GEMINI_VOICE)
+        .then(blob => playSpeechAudio(blob, speechRate, {
+          onEnded: () => {},
+          onError: () => showToast('That voice could not speak just now.'),
+        }))
+        .catch(error => showToast(
+          error instanceof SpeechClipRefused ? error.message : 'The Gemini voice could not make a preview.',
+        ));
       return;
     }
 

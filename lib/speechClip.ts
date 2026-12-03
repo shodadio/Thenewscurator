@@ -16,6 +16,10 @@ export const SPEECH_MAX_CHARS = 9_000;
 
 export const SPEECH_DEFAULT_DAILY_CLIPS = 8;
 
+// "Hear this voice" reads this and nothing else. One short sentence means a preview spends a clip
+// once rather than once per press: the route keeps the clip it made for each voice.
+export const SPEECH_PREVIEW_TEXT = 'The News Curator. Your reading, read aloud, in a voice made for listening.';
+
 export function asSpeechVoice(value: unknown): SpeechVoice {
   const wanted = String(value ?? '').trim().toLowerCase();
   return SPEECH_VOICES.find(voice => voice.toLowerCase() === wanted) ?? SPEECH_DEFAULT_VOICE;

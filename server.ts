@@ -15,7 +15,10 @@ import { DEFAULT_REPO, commitFromEnv, readBuildInfo } from './lib/buildInfo';
 import {
   SPEECH_DEFAULT_DAILY_CLIPS,
   SPEECH_MODEL,
+  SPEECH_PREVIEW_TEXT,
   SpeechRefusal,
+  asSpeechVoice,
+  pacificDay,
   SpeechUnreachable,
   makeSpeechClip,
   speechAudioTokens,
@@ -412,6 +415,9 @@ const SPEECH_DAILY_CLIPS = Number.isFinite(speechLimitSetting)
 // written before the socket's deadline closes the response.
 const SPEECH_ROUTE_BUDGET_MS = 90_000;
 const SPEECH_CLIP_BUDGET_MS = SPEECH_ROUTE_BUDGET_MS - 5_000;
+// The preview clip made for each voice: three short sentences at most, kept for the life of the
+// process, so "Hear this voice" is free after the first press.
+const speechPreviews = new Map<string, Buffer>();
 
 const speechKey = (): string => (process.env.GEMINI_TTS_KEY || process.env.GEMINI_API_KEY || '').trim();
 
@@ -1047,9 +1053,22 @@ async function startServer() {
     const body = req.body && typeof req.body === 'object' ? req.body as Record<string, unknown> : {};
     // The hosted log is the only place a phone can be diagnosed from, so every clip that is made or
     // refused says so here, with the reason the reader was given.
+    const previewVoice = body.preview === true ? asSpeechVoice(body.voice) : null;
+    const previewClip = previewVoice ? speechPreviews.get(previewVoice) : null;
+    if (previewVoice && previewClip) {
+      const left = Math.max(0, SPEECH_DAILY_CLIPS - speechTally.clips(pacificDay()));
+      console.log(`[Curator] Read-aloud preview: ${previewVoice}, from the clip made earlier today (${left} left).`);
+      res.setHeader('Cache-Control', 'no-store');
+      res.setHeader('X-Speech-Clips-Left', String(left));
+      res.setHeader('Content-Type', 'audio/wav');
+      res.setHeader('Content-Length', String(previewClip.byteLength));
+      res.end(previewClip);
+      return;
+    }
+
     const clipStartedAt = Date.now();
     const result = await makeSpeechClip({
-      text: typeof body.text === 'string' ? body.text : '',
+      text: previewVoice ? SPEECH_PREVIEW_TEXT : typeof body.text === 'string' ? body.text : '',
       voice: typeof body.voice === 'string' ? body.voice : '',
       cap: SPEECH_DAILY_CLIPS,
       tally: speechTally,
@@ -1060,6 +1079,7 @@ async function startServer() {
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('X-Speech-Clips-Left', String(result.clipsLeft));
     if (result.ok) {
+      if (previewVoice) speechPreviews.set(previewVoice, result.audio);
       // 24 kHz mono 16-bit is 48,000 bytes a second, so the clip's length is known from its size
       const seconds = Math.round(result.audio.byteLength / 48_000);
       console.log(
