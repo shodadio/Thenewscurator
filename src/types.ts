@@ -101,9 +101,6 @@ export interface UsageStats {
   week?: import('../lib/usageView').UsageBucketView;
   month?: import('../lib/usageView').UsageBucketView;
   days?: import('../lib/usageView').UsageBucketView[];
-  // The Gemini voice's own Pacific day: clips made and the audio tokens they used. Kept apart
-  // from the UTC buckets above so a new Pacific day does not disturb them.
-  speech?: import('../lib/usageView').SpeechUsageView;
   usdPerGbp?: number;
   peakNow?: boolean;
   rates?: { inputMiss: number; inputHit: number; output: number };

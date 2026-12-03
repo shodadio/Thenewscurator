@@ -12,20 +12,6 @@ import { DEFAULT_FEEDS } from './src/defaultFeeds';
 import { MAX_FEED_BYTES, MAX_PAGE_BYTES, MAX_REDIRECTS, BlockedUrlError, appendWithinByteLimit, assertPublicHttpUrl, guardedLookup } from './lib/ssrf';
 import { clientAddress, parseTrustedHops, type ProxyTrust } from './lib/clientAddress';
 import { DEFAULT_REPO, commitFromEnv, readBuildInfo } from './lib/buildInfo';
-import {
-  SPEECH_DEFAULT_DAILY_CLIPS,
-  SPEECH_MODEL,
-  SPEECH_PREVIEW_TEXT,
-  SpeechRefusal,
-  asSpeechVoice,
-  pacificDay,
-  SpeechUnreachable,
-  makeSpeechClip,
-  speechAudioTokens,
-  type SpeechClip,
-  type SpeechTally,
-  type SpeechVoice,
-} from './lib/speechClip';
 import type { UpstreamReport } from './lib/upstream';
 import {
   blendSemanticScores,
@@ -287,10 +273,6 @@ interface UsageBucket {
   cachedInputTokens: number;
   outputTokens: number;
   usd: number;
-  // Speech is counted on the Pacific day rather than the UTC one, in the same bucket shape: the
-  // two kinds of day share a file because Google's speech quota turns at midnight Pacific.
-  speechClips: number;
-  speechAudioTokens: number;
 }
 
 const emptyUsageBucket = (date: string): UsageBucket => ({
@@ -303,8 +285,6 @@ const emptyUsageBucket = (date: string): UsageBucket => ({
   cachedInputTokens: 0,
   outputTokens: 0,
   usd: 0,
-  speechClips: 0,
-  speechAudioTokens: 0,
 });
 
 const usageBuckets = new Map<string, UsageBucket>();
@@ -401,101 +381,6 @@ const recordGeminiUsage = (response: any) => {
 };
 
 loadUsage();
-
-// ---- Read-aloud speech -------------------------------------------------------
-// One block of text in, one clip of speech out, made by Google on the server's key. Speech has
-// its own key so a spent speech quota cannot take the digests down with it; when that key is
-// unset the digest key answers instead.
-const speechLimitSetting = Number(process.env.SPEECH_DAILY_CLIPS || SPEECH_DEFAULT_DAILY_CLIPS);
-const SPEECH_DAILY_CLIPS = Number.isFinite(speechLimitSetting)
-  ? Math.max(0, Math.trunc(speechLimitSetting))
-  : SPEECH_DEFAULT_DAILY_CLIPS;
-// The route's own deadline, and the work it allows. A block measured 23 seconds at its slowest, so
-// the budget is generous; the clip's own share sits five seconds inside it, so the answer is
-// written before the socket's deadline closes the response.
-const SPEECH_ROUTE_BUDGET_MS = 90_000;
-const SPEECH_CLIP_BUDGET_MS = SPEECH_ROUTE_BUDGET_MS - 5_000;
-// The preview clip made for each voice: three short sentences at most, kept for the life of the
-// process, so "Hear this voice" is free after the first press.
-const speechPreviews = new Map<string, Buffer>();
-
-const speechKey = (): string => (process.env.GEMINI_TTS_KEY || process.env.GEMINI_API_KEY || '').trim();
-
-let speechClient: GoogleGenAI | null = null;
-let speechClientKey = '';
-const speechAi = (apiKey: string): GoogleGenAI => {
-  if (!speechClient || speechClientKey !== apiKey) {
-    speechClient = new GoogleGenAI({
-      apiKey,
-      httpOptions: { apiVersion: 'v1beta', headers: { 'User-Agent': 'the-news-curator' } },
-    });
-    speechClientKey = apiKey;
-  }
-  return speechClient;
-};
-
-// The count lives in the tally's own Pacific-dated bucket, so the panel and Google agree on when
-// today starts. A clip that Google refused is put back by passing a negative count.
-const speechTally: SpeechTally = {
-  clips: (day) => usageBuckets.get(day)?.speechClips ?? 0,
-  add: (day, patch) => {
-    const bucket = currentUsageBucket(day);
-    bucket.speechClips = Math.max(0, bucket.speechClips + (patch.clips ?? 0));
-    bucket.speechAudioTokens += Math.max(0, patch.audioTokens ?? 0);
-    scheduleUsageSave();
-  },
-};
-
-// A request that never answers would hold the reader in silence with no way to tell why.
-function withSpeechTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new SpeechUnreachable('The speech request timed out.')), ms);
-    timer.unref?.();
-    work.then(resolve, reject).finally(() => clearTimeout(timer));
-  });
-}
-
-// One clip from Google, or the plain reason there is none. A dropped socket is the only failure
-// worth retrying, and that retry happens one level up, where the count can be put back — so this
-// takes the time the caller has left rather than holding a deadline of its own.
-async function synthesizeSpeech(
-  text: string,
-  voice: SpeechVoice,
-  timeoutMs: number = SPEECH_CLIP_BUDGET_MS,
-): Promise<SpeechClip> {
-  const apiKey = speechKey();
-  if (!apiKey) throw new SpeechRefusal('No speech key is set on this server.', 'no-key');
-
-  try {
-    // The Interactions API is the current speech path; its shapes are newer than the typed
-    // helpers, so the request is cast rather than guessed at field by field.
-    const interaction: any = await withSpeechTimeout(
-      speechAi(apiKey).interactions.create({
-        model: SPEECH_MODEL,
-        input: [{ type: 'user_input', content: [{ type: 'text', text }] }],
-        response_format: { type: 'audio' },
-        generation_config: { speech_config: [{ voice }] },
-      } as any),
-      Math.max(1, Math.round(timeoutMs)),
-    );
-
-    const encoded: string | undefined = interaction?.output_audio?.data;
-    if (!encoded) throw new SpeechUnreachable('The model answered without audio.');
-    return { audio: Buffer.from(encoded, 'base64'), audioTokens: speechAudioTokens(interaction?.usage) };
-  } catch (error: any) {
-    if (error instanceof SpeechRefusal || error instanceof SpeechUnreachable) throw error;
-    const status = Number(error?.status ?? error?.statusCode ?? 0);
-    // A 429 is Google asking for a slower caller, not a bad key or a bad block: it gets its own
-    // sentence because the reader can wait it out, and it is the likeliest 4xx on a free quota.
-    if (status === 429) {
-      throw new SpeechRefusal(error?.message || 'Google is rate-limiting the request.', 'limited');
-    }
-    // Any other 4xx is Google saying no, and saying it again would be the same answer.
-    throw status >= 400 && status < 500
-      ? new SpeechRefusal(error?.message || 'Google refused the request.')
-      : new SpeechUnreachable(error?.message || 'The speech request failed.');
-  }
-}
 
 // Validators answer for one address only, and "https://example.com" and "https://example.com/"
 // are the same address written two ways.
@@ -1035,21 +920,10 @@ async function startServer() {
     const withPounds = (bucket: UsageBucket) => ({ ...bucket, gbp: bucket.usd / USD_PER_GBP });
     const monthStart = utcDay(Date.now() - 29 * 86400000);
 
-    // Speech is counted on its own Pacific day, so only today's bucket is read: yesterday's clips
-    // fall away at midnight Pacific while the counters above keep their UTC days.
-    const speechDay = pacificDay();
-    const speechBucket = usageBuckets.get(speechDay);
-
     res.json({
       today: withPounds(sumOver(1)),
       week: withPounds(sumOver(7)),
       month: withPounds(sumOver(30)),
-      speech: {
-        date: speechDay,
-        clips: speechBucket?.speechClips ?? 0,
-        audioTokens: speechBucket?.speechAudioTokens ?? 0,
-        dailyCap: SPEECH_DAILY_CLIPS,
-      },
       days: [...usageBuckets.values()]
         .filter(bucket => bucket.date >= monthStart)
         .sort((a, b) => a.date.localeCompare(b.date))
@@ -1059,79 +933,6 @@ async function startServer() {
       rates: TOKEN_RATES,
       retentionDays: USAGE_RETENTION_DAYS,
     });
-  });
-
-  // What Settings shows as "x of eight clips left today". It reads the count without making a
-  // clip, so opening the panel never spends one.
-  // `hasKey` is here because a phone cannot read the server's log: a deployment without the
-  // secret refuses every block, and Settings should say so before the reader taps Listen. Asking
-  // spends no clip.
-  app.get('/api/speech', rateLimit('speech-state', 30), (_req, res) => {
-    res.setHeader('Cache-Control', 'no-store');
-    res.json({
-      clipsLeft: Math.max(0, SPEECH_DAILY_CLIPS - speechTally.clips(pacificDay())),
-      cap: SPEECH_DAILY_CLIPS,
-      hasKey: Boolean(speechKey()),
-    });
-  });
-
-  // Read-aloud: one block of text in, one WAV out. The key never leaves the server, the day's
-  // count is kept in the tally, and a tab cannot spend past the allowance by asking twice. A block
-  // is 600 words and Google answers in about 0.04 seconds a word, so the budget is set well beyond
-  // the minute a slow block needs rather than at the 55 seconds the other routes use.
-  app.post('/api/speech', rateLimit('speech', 30), requestBudget('Making the clip', SPEECH_ROUTE_BUDGET_MS), async (req, res) => {
-    const body = req.body && typeof req.body === 'object' ? req.body as Record<string, unknown> : {};
-    // The hosted log is the only place a phone can be diagnosed from, so every clip that is made or
-    // refused says so here, with the reason the reader was given.
-    const previewVoice = body.preview === true ? asSpeechVoice(body.voice) : null;
-    const previewClip = previewVoice ? speechPreviews.get(previewVoice) : null;
-    if (previewVoice && previewClip) {
-      const left = Math.max(0, SPEECH_DAILY_CLIPS - speechTally.clips(pacificDay()));
-      console.log(`[Curator] Read-aloud preview: ${previewVoice}, from the clip made earlier today (${left} left).`);
-      res.setHeader('Cache-Control', 'no-store');
-      res.setHeader('X-Speech-Clips-Left', String(left));
-      res.setHeader('Content-Type', 'audio/wav');
-      res.setHeader('Content-Length', String(previewClip.byteLength));
-      res.end(previewClip);
-      return;
-    }
-
-    const clipStartedAt = Date.now();
-    const result = await makeSpeechClip({
-      text: previewVoice ? SPEECH_PREVIEW_TEXT : typeof body.text === 'string' ? body.text : '',
-      voice: typeof body.voice === 'string' ? body.voice : '',
-      cap: SPEECH_DAILY_CLIPS,
-      tally: speechTally,
-      budgetMs: SPEECH_CLIP_BUDGET_MS,
-      synthesize: (request) => synthesizeSpeech(request.text, request.voice, request.timeoutMs),
-    });
-
-    res.setHeader('Cache-Control', 'no-store');
-    res.setHeader('X-Speech-Clips-Left', String(result.clipsLeft));
-    if (result.ok) {
-      if (previewVoice) speechPreviews.set(previewVoice, result.audio);
-      // 24 kHz mono 16-bit is 48,000 bytes a second, so the clip's length is known from its size
-      const seconds = Math.round(result.audio.byteLength / 48_000);
-      console.log(
-        `[Curator] Read-aloud clip: ${seconds}s of speech in ${((Date.now() - clipStartedAt) / 1000).toFixed(1)}s, ` +
-        `${result.clipsLeft} left today.`,
-      );
-      res.setHeader('Content-Type', 'audio/wav');
-      res.setHeader('Content-Length', String(result.audio.byteLength));
-      res.end(result.audio);
-      return;
-    }
-    console.warn(
-      `[Curator] Read-aloud clip not made (${result.reason}): ${result.message}` +
-      (result.detail ? ` — ${result.detail}` : ''),
-    );
-
-    const status = result.reason === 'over-allowance'
-      ? 429
-      : result.reason === 'empty' || result.reason === 'too-long'
-        ? 400
-        : 503;
-    res.status(status).json({ error: result.message, reason: result.reason, clipsLeft: result.clipsLeft });
   });
 
   app.get('/api/semantic-status', (_req, res) => {
@@ -3194,14 +2995,6 @@ Return a JSON array (wrapped in \`\`\`json ... \`\`\`) where each object has:
   app.listen(Number(PORT), '0.0.0.0', () => {
     console.log('[Curator] Serving Curator; build identity is available at /api/version.');
     console.log(`Server running on http://localhost:${PORT}`);
-    // Read-aloud is the one feature that needs a secret, so the log says whether it has one. The key
-    // itself is never printed.
-    const speechKeySource = process.env.GEMINI_TTS_KEY
-      ? 'GEMINI_TTS_KEY'
-      : process.env.GEMINI_API_KEY
-        ? 'GEMINI_TTS_KEY unset, falling back to GEMINI_API_KEY'
-        : 'none — set GEMINI_TTS_KEY, or the Gemini voice hands over to the device voice';
-    console.log(`[Curator] Read-aloud: ${speechKeySource}; ${SPEECH_DAILY_CLIPS} clips a Pacific day.`);
   });
 }
 

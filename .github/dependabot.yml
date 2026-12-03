@@ -3,9 +3,6 @@ version: 2
 # GitHub's dependency graph cannot read bun.lock, so alerts here only see the twenty direct
 # dependencies, not the resolved tree. These updates keep the direct set and the workflow actions
 # from rotting; they do not replace reading a changelog before a major bump.
-#
-# The speech and ONNX packages are pinned to exact versions on purpose — the browser bundle is
-# sensitive to their runtime — so a bun PR that moves one of them is a decision, not a merge.
 updates:
   - package-ecosystem: "github-actions"
     directory: "/"
@@ -22,11 +19,3 @@ updates:
     commit-message:
       prefix: "chore"
     open-pull-requests-limit: 2
-    ignore:
-      # Pinned to an exact build the client bundle was tested against.
-      - dependency-name: "onnxruntime-web"
-        update-types: ["version-update:semver-minor", "version-update:semver-major"]
-      - dependency-name: "kokoro-js"
-        update-types: ["version-update:semver-minor", "version-update:semver-major"]
-      - dependency-name: "@diffusionstudio/vits-web"
-        update-types: ["version-update:semver-minor", "version-update:semver-major"]

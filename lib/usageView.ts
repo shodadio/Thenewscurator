@@ -67,34 +67,6 @@ export function monthTokensLine(month: UsageBucketView | null | undefined): stri
   return `Tokens this month: ${formatTokens(input)} in${cached > 0 ? ` (${formatTokens(cached)} cached)` : ''} · ${formatTokens(output)} out`;
 }
 
-// The Gemini voice's day, as the server counts it: clips and the audio tokens they made, on the
-// Pacific day Google's free quota turns over on. The money counters keep their UTC days, so this
-// arrives on its own rather than folded into them; a new Pacific day reports nothing here while
-// the rows above keep counting from their UTC day.
-export interface SpeechUsageView {
-  date?: string;
-  clips?: number;
-  audioTokens?: number;
-  dailyCap?: number;
-}
-
-// What the speech row says. A day with no clips says so plainly rather than showing a bare zero.
-export function speechLine(speech: SpeechUsageView | null | undefined): string {
-  if (!speech) return 'No speech counted yet';
-  const clips = finite(speech.clips);
-  if (clips <= 0) return 'No clips made today';
-  const cap = finite(speech.dailyCap);
-  const made = cap > 0 ? `${clips} of ${cap} clip${cap === 1 ? '' : 's'}` : `${clips} clip${clips === 1 ? '' : 's'}`;
-  const tokens = finite(speech.audioTokens);
-  return tokens > 0 ? `${made} · ${formatTokens(tokens)} audio tokens` : made;
-}
-
-// The free tier makes the speech cost nothing, and a silent zero in the money line would read as
-// "nothing was spent anywhere". Say it instead.
-export function speechMoneyNote(): string {
-  return 'Free tier, so the Gemini voice adds nothing to the money above. Its count starts again at midnight Pacific.';
-}
-
 // The note under the tallies: the rates the estimate uses, and whether this hour bills double.
 export function rateNote(input: UsageNoteInput = {}): string {
   const rates = input.rates || {};

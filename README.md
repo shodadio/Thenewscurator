@@ -125,7 +125,7 @@ Any RSS or Atom feed works — a Substack, a blog, a podcast feed. The starter l
 Opening a story gives a single-column reader set in Literata, with the interface in Inter (both self-hosted, no Google Fonts request):
 
 - **Clean text**, extracted server-side and cached for 24 hours, with inline links preserved and feed debris (URLs, footnote marks, "Read more" furniture, bracket asides) stripped before it is spoken or displayed.
-- **Read aloud**, with three voices: the device's own voice (instant and free, a sentence at a time so long articles are never cut off), a downloaded Piper voice that works offline once fetched, or a Kokoro neural voice for a machine with a graphics card. Each has a *Hear this voice* preview, a shared queue, progress bar and paragraph highlight, and tap-any-paragraph to listen from there. A voice that cannot speak a passage hands the rest to the device voice rather than stopping.
+- **Read aloud**, in this device's own voice — instant and free, a sentence at a time so long articles are never cut off. It has a *Hear this voice* preview, a shared queue, progress bar and paragraph highlight, and tap-any-paragraph to listen from there.
 - **Video in place.** A piece that carries a video plays it above the prose. A YouTube or Vimeo piece is a still with a play button until you tap it, and the video host is contacted through its no-tracking address when you do.
 - **Reading progress.** Scrolling past 85% marks a piece finished, which feeds the ranking.
 - **The original is one tap away** — every card and every reader has a link out to the publication.
@@ -233,7 +233,6 @@ Every route lives on the same Express server, so there is no separate API host a
 | `GET /api/health` | Liveness probe: `{ "ok": true, "service": "the-news-curator" }` | — |
 | `GET /api/semantic-status` | Whether a server-side Gemini key is configured | — |
 | `GET /api/usage` | Token and cost tally, 120-day retention | — |
-| `GET /api/speech` | How much of the day's read-aloud allowance is left | 30/min |
 
 ### `POST /api/curate`
 
@@ -320,18 +319,6 @@ PORT=3000
 # or when Gemini is the configured curation/embedding provider.
 GEMINI_API_KEY=
 
-# Optional second Gemini key, used only by read-aloud. Make it in its own Google
-# project: Google counts the free speech quota per project, not per key, so a
-# spent voice cannot take the digests down with it. Unset, read-aloud falls back
-# to GEMINI_API_KEY.
-# GEMINI_TTS_KEY=
-
-# Read-aloud clips per Pacific day. Counted on the server and shared by every
-# visitor, because the key is the server's: anyone can spend the day's clips.
-# The day turns at midnight Pacific, where Google's free quota turns. 0 turns
-# the voice off. Unset, 8.
-# SPEECH_DAILY_CLIPS=8
-
 # Source discovery is public and every grounded search bills a key, so the
 # server's own key is not used there unless you opt in.
 # ALLOW_SERVER_KEY=1
@@ -392,7 +379,7 @@ docker build --build-arg SOURCE_COMMIT=$(git rev-parse HEAD) -t the-news-curator
 docker run --rm -p 8080:8080 the-news-curator
 ```
 
-The image builds the bundle, runs the identity check, then serves it from `node:22-slim` with `PORT=8080` already set. Read-aloud is the one feature that needs something in the container's environment: set `GEMINI_TTS_KEY` (and `SPEECH_DAILY_CLIPS` if eight a day is wrong) on the host. Without it that voice refuses every block, says why, and the device voice reads the piece instead. Merges to `main` that change code publish a stamped image to GitHub Container Registry (`ghcr.io/shodadio/thenewscurator`) tagged with the short SHA and `latest`, with the commit subject — or the `RELEASE_NOTE` repository variable — carried as the release note. A docs-only change publishes nothing, so `latest` names the last commit whose code shipped; rebuild for each release rather than redeploying an old image.
+The image builds the bundle, runs the identity check, then serves it from `node:22-slim` with `PORT=8080` already set. Read-aloud needs nothing in the container's environment: it speaks in the voice the reader's device already has. Merges to `main` that change code publish a stamped image to GitHub Container Registry (`ghcr.io/shodadio/thenewscurator`) tagged with the short SHA and `latest`, with the commit subject — or the `RELEASE_NOTE` repository variable — carried as the release note. A docs-only change publishes nothing, so `latest` names the last commit whose code shipped; rebuild for each release rather than redeploying an old image.
 
 ---
 

@@ -23,12 +23,9 @@ import {
 import { ProviderTestButton } from '../components/ProviderTestButton';
 import { ReadAloudSettings } from '../components/ReadAloudSettings';
 import { SettingsSection } from '../components/SettingsSection';
-import type { KokoroDevice } from '../../lib/kokoroVoices';
-import type { SpeechEngine, VoiceDownloadState } from '../../lib/readAloud';
 import { resolveSpeechVoice, speechVoiceChoices } from '../../lib/speech';
-import type { SpeechVoice } from '../../lib/speechClip';
 import type { StorageReport } from '../../lib/storageHealth';
-import { bucketLine, formatGbp, formatUsd, monthTokensLine, rateNote, speechLine, speechMoneyNote, type UsageBucketView } from '../../lib/usageView';
+import { bucketLine, formatGbp, formatUsd, monthTokensLine, rateNote, type UsageBucketView } from '../../lib/usageView';
 import { summarizeWeek } from '../../lib/weeklyReview';
 import type { InterestSet } from '../interests';
 import { useAutoBackup } from '../useAutoBackup';
@@ -82,8 +79,6 @@ interface SettingsScreenProps {
   semanticFeedback: SemanticFeedbackItem[];
   setSemanticFeedback: Dispatch<SetStateAction<SemanticFeedbackItem[]>>;
   hasReadingProfile: boolean;
-  speechEngine: SpeechEngine;
-  setSpeechEngine: Dispatch<SetStateAction<SpeechEngine>>;
   speechRate: number;
   setSpeechRate: Dispatch<SetStateAction<number>>;
   speechVoiceUri: string;
@@ -91,16 +86,6 @@ interface SettingsScreenProps {
   speechVoiceOptions: ReturnType<typeof speechVoiceChoices>;
   automaticSpeechVoice: ReturnType<typeof resolveSpeechVoice>;
   jamiePremiumSpeechVoice: ReturnType<typeof resolveSpeechVoice>;
-  kokoroDevice: KokoroDevice | null;
-  kokoroState: VoiceDownloadState;
-  kokoroVoiceId: string;
-  setKokoroVoiceId: Dispatch<SetStateAction<string>>;
-  piperVoiceId: string;
-  setPiperVoiceId: Dispatch<SetStateAction<string>>;
-  piperDownloadState: VoiceDownloadState;
-  geminiVoice: SpeechVoice;
-  setGeminiVoice: Dispatch<SetStateAction<SpeechVoice>>;
-  geminiAllowance: { left: number; cap: number; hasKey: boolean | null } | null;
   loadingDigest: boolean;
   setRebuildTick: Dispatch<SetStateAction<number>>;
   checkStartupServices: () => void;
@@ -119,10 +104,6 @@ interface SettingsScreenProps {
   handleExportBackup: () => Promise<void>;
   handleRestoreBackup: (file: File) => Promise<void>;
   handlePreviewSpeech: () => void;
-  handleDownloadPiperVoice: () => Promise<void>;
-  handleRemovePiperVoice: () => Promise<void>;
-  handlePrepareKokoro: () => Promise<void>;
-  handleRemoveKokoro: () => Promise<void>;
   openSetupWizard: () => void;
   handleExternalClick: (event: MouseEvent<HTMLAnchorElement>, url?: string | null) => boolean;
   formatBytes: (bytes: number) => string;
@@ -178,8 +159,6 @@ export function SettingsScreen({
   semanticFeedback,
   setSemanticFeedback,
   hasReadingProfile,
-  speechEngine,
-  setSpeechEngine,
   speechRate,
   setSpeechRate,
   speechVoiceUri,
@@ -187,16 +166,6 @@ export function SettingsScreen({
   speechVoiceOptions,
   automaticSpeechVoice,
   jamiePremiumSpeechVoice,
-  kokoroDevice,
-  kokoroState,
-  kokoroVoiceId,
-  setKokoroVoiceId,
-  piperVoiceId,
-  geminiVoice,
-  setGeminiVoice,
-  geminiAllowance,
-  setPiperVoiceId,
-  piperDownloadState,
   loadingDigest,
   setRebuildTick,
   checkStartupServices,
@@ -215,10 +184,6 @@ export function SettingsScreen({
   handleExportBackup,
   handleRestoreBackup,
   handlePreviewSpeech,
-  handleDownloadPiperVoice,
-  handleRemovePiperVoice,
-  handlePrepareKokoro,
-  handleRemoveKokoro,
   openSetupWizard,
   handleExternalClick,
   formatBytes,
@@ -336,17 +301,6 @@ export function SettingsScreen({
       ))}
     </div>
 
-    {/* Speech keeps its own Pacific day, so it is reported beside the UTC rows rather than in them */}
-    <div className="p-3 rounded-xl bg-[#e9e1cf] border border-[#ddd2bc]">
-      <div className="text-xs font-medium text-[#3f3a33]">Gemini speech today</div>
-      <div className="text-xs text-[#6f675c] mt-0.5 break-words">
-        {speechLine(usageStats?.speech)}
-      </div>
-      <div className="text-xs text-[#6f675c] mt-1 leading-relaxed">
-        {speechMoneyNote()}
-      </div>
-    </div>
-
     {monthTokensLine(usageStats?.month) && (
       <p className="text-xs text-[#6f675c]">{monthTokensLine(usageStats?.month)}</p>
     )}
@@ -372,8 +326,6 @@ export function SettingsScreen({
     </summary>
     <div className="space-y-4 px-5 pb-5">
   <ReadAloudSettings
-    engine={speechEngine}
-    onEngineChange={setSpeechEngine}
     rate={speechRate}
     onRateChange={setSpeechRate}
     deviceVoiceUri={speechVoiceUri}
@@ -381,20 +333,6 @@ export function SettingsScreen({
     deviceVoices={speechVoiceOptions}
     automaticVoice={automaticSpeechVoice}
     jamieVoice={jamiePremiumSpeechVoice}
-    piperVoiceId={piperVoiceId}
-    onPiperVoiceChange={setPiperVoiceId}
-    piperState={piperDownloadState}
-    onPiperDownload={handleDownloadPiperVoice}
-    onPiperRemove={handleRemovePiperVoice}
-    kokoroVoiceId={kokoroVoiceId}
-    onKokoroVoiceChange={setKokoroVoiceId}
-    kokoroState={kokoroState}
-    kokoroDevice={kokoroDevice}
-    onKokoroPrepare={handlePrepareKokoro}
-    onKokoroRemove={handleRemoveKokoro}
-    geminiVoice={geminiVoice}
-    onGeminiVoiceChange={setGeminiVoice}
-    geminiAllowance={geminiAllowance}
     onPreview={handlePreviewSpeech}
   />
 
