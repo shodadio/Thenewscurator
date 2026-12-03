@@ -68,6 +68,18 @@ matching Google's own daily reset, stated in the panel: the speech count keeps i
 Pacific-dated bucket in the tally, while the feed and AI counters keep their UTC days. The route
 takes the same per-minute call limit as the server's other routes.
 
+**What the probe found.** Measured on 3 December 2026 with the dedicated key: two short clips asked
+for back to back were both accepted — 5 seconds of audio in 3.2 seconds (16 input tokens, 114 audio
+tokens) and 4 seconds in 2.8 seconds (97 audio tokens), about 23 audio tokens a second, matching
+Google's 25-per-second pricing note. Google publishes no free-tier requests-per-minute,
+tokens-per-minute or requests-per-day figures, for speech or anything else; the table read against
+those limits puts the lite speech model at **three requests a minute and 10,000 input tokens a
+minute**, and the day's number is visible only in AI Studio. So the wall the app reaches first is
+the per-minute one, not the day: three voice previews inside a minute plus one Listen is four
+requests. Eight a day still stands, because the day's count is ours to enforce and eight is under
+any plausible free-tier day, and the reading's own rhythm — a block every twenty-five seconds —
+stays under three a minute when nobody is pressing previews.
+
 **The key.** Its own environment setting, falling back to the digest key when unset. Note for
 whoever sets it: Google applies limits **per project, not per key**, so a key from the same project
 shares the speech quota. A separate project is what makes the isolation real.
@@ -81,7 +93,9 @@ sentence. Listening never carries into the next article.
 
 **Settings copy.** One always-visible line: needs a connection; the text goes to Google; the free
 tier keeps what it is sent. Beside it, "x of eight clips left today", with the midnight-Pacific reset named, read from
-`GET /api/speech` so opening the panel spends nothing. The three voices are chosen here and remembered.
+`GET /api/speech` so opening the panel spends nothing. The same answer says whether this server
+has its speech key at all, because a phone cannot read the server's log and a deploy without the
+secret is the likeliest refusal. The three voices are chosen here and remembered.
 A preview does exist, against the rule below: it asks for one fixed sentence, the server keeps that clip per
 voice for the life of the process and the tab keeps its copy, so hearing a voice costs one clip per voice
 the first time and nothing after. That is what makes the key's health visible without sitting through a piece.
@@ -111,9 +125,12 @@ counts.
 
 ## Known risks: the quota we cannot read
 
-1. **Eight may exceed the real free allowance.** Then Google refuses before our counter does. The
-   reader sees the hand-over sentence rather than a broken reading, but the feature looks unreliable.
-   The probe ticket exists to replace the guess with a number before the cap ships.
+1. **The per-minute wall, not the day.** Google's free tier allows about three speech requests a
+   minute (third-party table; Google publishes no figures) and the probe confirmed at least two, so
+   a burst — three previews and then Listen — can be refused while the day's count is untouched.
+   The route says Google is rate-limiting, the tally is not charged, and the device voice finishes
+   the piece; the gap to close later is the pace of previews, not the size of the cap. Eight a day
+   leaves room on any plausible free day, so the cap stops being the guess this risk started as.
 2. **Per-project, not per-key.** Two keys in one Google project share the speech quota, so the
    "own key" isolation is only real across projects. If the key is made in the digest project, heavy
    listening can make digests refuse too.
@@ -136,5 +153,8 @@ change to the three existing engines.
 ## Further Notes
 
 - The free-tier numbers are per project and only visible in AI Studio; no public document states
-  them. That is why ticket 01 is first and why the cap is a setting, not a constant in the code.
+  them. That is why ticket 01 came first and why the cap is a setting, not a constant in the code.
+- Probed live on 3 December 2026 rather than in AI Studio: the key answers on the free tier, two
+  clips in a row succeed, and a 4–5 second clip costs 97–114 audio tokens. The one number left for
+  a human is the project's requests a day at `aistudio.google.com/rate-limit`.
 - Ceilings and voice names were read from Google's speech-generation docs on 3 December 2026.
