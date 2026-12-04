@@ -336,14 +336,24 @@ export const recencyPhrase = (item: { publishedAtMs?: number }, nowMs: number = 
 export const WHY_CLOSE_MATCH_SCORE = 0.4;
 export const WHY_SHARES_SHAPE_SCORE = 0.18;
 
+// What a note is made of. A large card shows its note only when the note says something the card
+// does not already print: `new` names the source and the shelf, which the card says above its own
+// headline, so that one stays in the reader rather than repeating itself on the front page.
+export type WhyKind = 'liked' | 'interest' | 'close' | 'shape' | 'new' | 'model';
+
+export interface WhyReason {
+  kind: WhyKind;
+  text: string;
+}
+
 // A distinct, specific "why" per card: reason first, then a rotating phrasing so a digest
 // drawn from one dominant feed does not repeat the same sentence on every card.
-export const buildWhyLine = (
+export const whyReason = (
   item: any,
   index: number,
   context: { liked: boolean; interest?: string; semanticScore: number },
   nowMs: number = Date.now(),
-): string => {
+): WhyReason => {
   const source = String(item.source || 'your feeds').trim();
   // The card names the source the way the reader's own list does: by the category they filed it
   // under, and by its folder only when it carries none. A feed with no folder at all keeps the
@@ -352,16 +362,16 @@ export const buildWhyLine = (
   const ageLabel = recencyPhrase(item, nowMs);
 
   if (context.liked) {
-    return `Selected for your reading interest in ${label || source}.`;
+    return { kind: 'liked', text: `Selected for your reading interest in ${label || source}.` };
   }
   if (context.interest) {
-    return `Selected because you asked for more of ${context.interest}.`;
+    return { kind: 'interest', text: `Selected because you asked for more of ${context.interest}.` };
   }
   if (context.semanticScore > WHY_CLOSE_MATCH_SCORE) {
-    return 'A close match to the pieces you have been upvoting.';
+    return { kind: 'close', text: 'A close match to the pieces you have been upvoting.' };
   }
   if (context.semanticScore > WHY_SHARES_SHAPE_SCORE) {
-    return 'Shares the shape of articles you liked lately.';
+    return { kind: 'shape', text: 'Shares the shape of articles you liked lately.' };
   }
 
   const variants = label
@@ -378,7 +388,7 @@ export const buildWhyLine = (
         `${source} — new to this digest.`,
       ];
 
-  return variants[index % variants.length];
+  return { kind: 'new', text: variants[index % variants.length] };
 };
 
 // Stable per-seed tie-breaker so a refresh reshuffles ties without shuffling mid-read.

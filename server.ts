@@ -20,7 +20,7 @@ import {
   denseFeedbackScores,
   buildDeterministicDigest,
   buildExposurePenalty,
-  buildWhyLine,
+  whyReason,
   finishedLikeVotes,
   localSemanticScores,
   maxPerSourceFor,
@@ -1697,13 +1697,17 @@ async function startServer() {
         exposurePenalty,
       });
 
-      // Assign a distinct editorial reason per card, in final ranked order.
+      // Assign a distinct editorial reason per card, in final ranked order. The reason travels with
+      // the kind it was built from, so the front page can show the notes that say something its
+      // own cards do not already print.
       scoredPool.forEach((entry: any, index: number) => {
-        entry.why = buildWhyLine(entry, index, {
+        const reason = whyReason(entry, index, {
           liked: moreIds.includes(entry.id),
           interest: String(entry._interest || ''),
           semanticScore: Number(entry._semantic) || 0,
         });
+        entry.why = reason.text;
+        entry.whyKind = reason.kind;
       });
 
       let rankedItems = scoredPool.map(({ _score, _semantic, _interest, _less, ...rest }: any) => rest);
@@ -1858,9 +1862,12 @@ CURATION RULES:
             if (!entry || usedIdx.has(idx)) continue;
             usedIdx.add(idx);
             const { _score, _semantic, ...rest } = entry;
+            const modelNote = typeof sel.why === 'string' && sel.why.trim() ? sel.why : '';
             chosenArticles.push({
               ...rest,
-              why: typeof sel.why === 'string' && sel.why.trim() ? sel.why : rest.why,
+              why: modelNote || rest.why,
+              // A note the model wrote is its own reason for the pick, not one of the engine's bands.
+              whyKind: modelNote ? 'model' : rest.whyKind,
               isOutOfBubble: Boolean(sel.isOutOfBubble)
             });
           }

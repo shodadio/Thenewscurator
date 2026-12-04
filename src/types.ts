@@ -1,3 +1,4 @@
+import type { WhyKind } from '../lib/ranking';
 import type { VideoEmbed } from '../lib/videoEmbed';
 
 // One story as the screens read it. It is shared by the shell and by the per-screen components,
@@ -13,6 +14,9 @@ export interface DigestItem {
   categories?: string[];
   readTime: string;
   why: string;
+  // What the note was built from. The front page shows only the kinds that say something the card
+  // does not already print; a note naming the source and its shelf stays in the reader.
+  whyKind?: WhyKind;
   summary: string;
   url: string;
   fullText: string;

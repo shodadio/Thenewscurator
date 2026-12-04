@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   digestCacheEntry,
+  editionDayLine,
   EDITION_REOPEN_REBUILD_MS,
   refreshedEditionToast,
   shouldRebuildOnOpen,
@@ -51,6 +52,13 @@ test('the cache entry carries the feed tally only when the run reported one', ()
     feedsWithNews: 9,
   });
   assert.deepEqual(digestCacheEntry(5, items, null), { curatedAt: 5, items });
+});
+
+test('the day line says how many feeds were read and how many of them had news', () => {
+  assert.equal(editionDayLine(null), '');
+  assert.equal(editionDayLine({ read: 1, withNews: 1 }), '1 feed read, 1 published anything new.');
+  assert.equal(editionDayLine({ read: 28, withNews: 8 }), '28 feeds read, 8 published anything new.');
+  assert.equal(editionDayLine({ read: 28, withNews: 0 }), '28 feeds read, none published anything new.');
 });
 
 test('the refresh notice counts stories one at a time', () => {
