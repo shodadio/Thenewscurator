@@ -3492,17 +3492,15 @@ export default function App() {
           </p>
         )}
 
-        {/* One bar, three ways in, then the vote. Twelve-pixel gaps on a phone leave the vote
-            inside the margin; the short lead word keeps the bar on one line at 320. */}
-        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-[#ddd2bc] pt-2 sm:flex-nowrap sm:gap-x-5">
+        {/* Twelve-pixel gaps and the short lead word keep the vote inside a phone's margin. */}
+        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-[#ddd2bc] pt-2 sm:gap-x-5">
           <button
             type="button"
             onClick={(e) => { e.stopPropagation(); openArticle(item); }}
             aria-label="Read in the News Curator"
             className="inline-flex min-h-11 shrink-0 items-center gap-1 text-xs font-semibold text-[#1c1a17] transition hover:underline hover:underline-offset-4 sm:gap-1.5 sm:text-sm"
           >
-            <span className="sm:hidden">Read</span>
-            <span className="hidden sm:inline">Read in the News Curator</span>
+            Read<span className="hidden sm:inline"> in the News Curator</span>
             <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
           </button>
           <a
@@ -5392,15 +5390,14 @@ export default function App() {
                       </p>
                     )}
 
-                    <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-[#ddd2bc] pt-2 sm:flex-nowrap sm:gap-x-5">
+                    <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-[#ddd2bc] pt-2 sm:gap-x-5">
                       <button
                         type="button"
                         onClick={() => openArticle(leadStory)}
                         aria-label="Read in the News Curator"
                         className="inline-flex min-h-11 shrink-0 items-center gap-1 text-xs font-semibold text-[#1c1a17] transition hover:underline hover:underline-offset-4 sm:gap-1.5 sm:text-sm"
                       >
-                        <span className="sm:hidden">Read</span>
-                        <span className="hidden sm:inline">Read in the News Curator</span>
+                        Read<span className="hidden sm:inline"> in the News Curator</span>
                         <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                       </button>
                       <a
@@ -5509,15 +5506,14 @@ export default function App() {
                             </p>
                           )}
 
-                          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 sm:flex-nowrap sm:gap-x-5">
+                          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 sm:gap-x-5">
                             <button
                               type="button"
                               onClick={() => openArticle(item)}
                               aria-label="Read in the News Curator"
                               className="inline-flex min-h-11 shrink-0 items-center gap-1 text-xs font-semibold text-[#1c1a17] transition hover:underline hover:underline-offset-4"
                             >
-                              <span className="sm:hidden">Read</span>
-                              <span className="hidden sm:inline">Read in the News Curator</span>
+                              Read<span className="hidden sm:inline"> in the News Curator</span>
                               <ArrowRight className="h-3.5 w-3.5" />
                             </button>
                             <a
