@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { relativeAge, whyDetailRows, type WhyDetail } from '../lib/whyDetail.ts';
+import { relativeAge, whyDetailRows, WHY_RESEMBLANCE_SCORE, type WhyDetail } from '../lib/whyDetail.ts';
+import { WHY_SHARES_SHAPE_SCORE } from '../lib/ranking.ts';
 
 const NOW = 1_760_000_000_000;
 const MINUTE = 60 * 1000;
@@ -83,6 +84,56 @@ test('a disliked piece is named only when it is close enough to have pulled', ()
   const row = near.find(entry => entry.label === 'Closest dislike');
   assert.equal(row?.value, '“Crypto tokens” — Coin Desk, voted down 5 days ago · similarity 0.12.');
   assert.equal(far.some(entry => entry.label === 'Closest dislike'), false, 'a token overlap is not evidence');
+});
+
+test('a pick nothing resembles says so instead of printing a rounding zero', () => {
+  // The case from the reader's own screenshot: the blend rounds to 0.00, yet the sheet was
+  // quoting a like at 0.21 and a dislike at 0.09 as though they explained the pick.
+  const detail: WhyDetail = {
+    similarity: 0.004,
+    score: 0,
+    substance: 1,
+    discount: 0,
+    matched: { title: 'Paul Smith on the stand', source: 'AP', similarity: 0.21, atMs: NOW - 2 * DAY },
+    avoided: { title: 'Crypto tokens', source: 'Coin Desk', similarity: 0.09, atMs: NOW - 4 * DAY },
+  };
+
+  assert.deepEqual(labels(detail), ['Semantic match']);
+  assert.equal(
+    valueFor(detail, 'Semantic match'),
+    'Nothing you have upvoted or downvoted reads like this yet.',
+  );
+});
+
+test('the number returns only above the line, and the two lines are one', () => {
+  assert.equal(WHY_RESEMBLANCE_SCORE, WHY_SHARES_SHAPE_SCORE, 'the sheet and the note share one line');
+
+  const base: WhyDetail = { similarity: WHY_RESEMBLANCE_SCORE, score: WHY_RESEMBLANCE_SCORE, substance: 1, discount: 0 };
+  const above: WhyDetail = { ...base, similarity: WHY_RESEMBLANCE_SCORE + 0.01, score: WHY_RESEMBLANCE_SCORE + 0.01 };
+
+  assert.equal(
+    valueFor(base, 'Semantic match'),
+    'Nothing you have upvoted or downvoted reads like this yet.',
+    'the line itself is still below the note\'s "shares a shape" phrase, so it is still nothing',
+  );
+  assert.equal(valueFor(above, 'Semantic match'), '0.19 of 1 — how closely this reads like the pieces you liked.');
+});
+
+test('a low pick keeps its topic and drops the cut and the quotes', () => {
+  const detail: WhyDetail = {
+    similarity: 0.09,
+    score: 0.06,
+    substance: 0.4,
+    discount: 0.34,
+    matched: { title: 'Jensen Huang on the stand', source: 'The Verge', similarity: 0.19, atMs: NOW - 3 * DAY },
+    avoided: { title: 'Crypto tokens', source: 'Coin Desk', similarity: 0.11, atMs: NOW - 5 * DAY },
+    interest: 'World',
+    publishedAtMs: NOW - 3 * HOUR,
+  };
+
+  assert.deepEqual(labels(detail), ['Semantic match', 'Topic', 'Published']);
+  assert.equal(valueFor(detail, 'Semantic match'), 'Nothing you have upvoted or downvoted reads like this yet.');
+  assert.equal(valueFor(detail, 'Topic'), 'You asked for more of World.');
 });
 
 test('nothing explained means no sheet to open', () => {
