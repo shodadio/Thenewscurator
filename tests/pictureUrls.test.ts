@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { LEAD_PICTURE_WIDTH, PICTURE_CLEANER_VERSION, decodePictureUrl, declaredPictureWidth, leadPictureUrl, pictureIdentity, withBiggestLeadPicture, withPictureDecoded } from '../lib/pictureUrls.ts';
+import { LEAD_PICTURE_WIDTH, PICTURE_CLEANER_VERSION, decodePictureUrl, declaredPictureWidth, leadPictureUrl, pictureIdentity, samePicture, withBiggestLeadPicture, withPictureDecoded } from '../lib/pictureUrls.ts';
 
 test('a stored picture address is decoded once and stamped', () => {
   const stored = { id: 'a', bannerImage: 'https://cdn.example/lead.jpg?width=700&amp;s=abc' };
@@ -136,6 +136,41 @@ test('an AP lead and its body copy are one photograph, at the larger copy', () =
   assert.equal(folded.bannerImage, bodyCopy, 'the lead takes the page\u2019s larger copy');
   assert.equal(folded.fullText.includes('1024x683'), false, 'the body no longer draws it a second time');
   assert.equal(folded.fullText, 'Published\n\n2 hours ago\n\nThe designer said the foundation would fund a building.');
+});
+
+// The shape the reader showed twice, taken from a live page: the story led from the publisher's
+// own host while its body drew the same file through a CDN that keeps the origin as its path.
+const LEAD_PICTURE = 'https://static.foxnews.com/foxnews.com/content/uploads/2026/12/zoo-award.jpg';
+const cdnCopy = (width: number, height: number, file = 'zoo-award'): string =>
+  `https://a57.foxnews.com/static.foxnews.com/foxnews.com/content/uploads/2026/12/${width}/${height}/${file}.jpg?ve=1&tl=1`;
+
+test('a CDN that serves another site\u2019s file under its own host is one photograph', () => {
+  assert.notEqual(pictureIdentity(LEAD_PICTURE), pictureIdentity(cdnCopy(320, 180)), 'the hosts really are different');
+  assert.equal(samePicture(LEAD_PICTURE, cdnCopy(320, 180)), true, 'and it is still one photograph');
+  assert.equal(samePicture(cdnCopy(320, 180), LEAD_PICTURE), true, 'whichever way round they are compared');
+
+  // The host has to reappear whole, at a segment boundary, or it proves nothing: a subdomain is a
+  // different site, and a different file on the same CDN is a different photograph.
+  assert.equal(samePicture('https://images.example.com/x.jpg', 'https://example.com/x.jpg'), false);
+  assert.equal(samePicture(LEAD_PICTURE, cdnCopy(320, 180, 'other-story')), false);
+  assert.equal(samePicture('https://cdn.example/media/1/a.jpg', 'https://cdn.example/media/2/b.jpg'), false);
+  assert.equal(samePicture('', LEAD_PICTURE), false, 'no identity is no claim');
+});
+
+test('the fold drops the CDN copy and gives the slot only to a copy that fills the column', () => {
+  const folded = withBiggestLeadPicture({
+    bannerImage: LEAD_PICTURE,
+    fullText: `Opening.\n\n![Curator](${cdnCopy(320, 180)})\n\nClosing.`,
+  });
+  assert.equal(folded.bannerImage, LEAD_PICTURE, 'a small inline copy is not an upgrade');
+  assert.equal(folded.fullText, 'Opening.\n\nClosing.');
+
+  const bigger = withBiggestLeadPicture({
+    bannerImage: LEAD_PICTURE,
+    fullText: `Opening.\n\n![Curator](${cdnCopy(1024, 576)})\n\nClosing.`,
+  });
+  assert.equal(bigger.bannerImage, cdnCopy(1024, 576), 'a copy at the column size leads');
+  assert.equal(bigger.fullText, 'Opening.\n\nClosing.');
 });
 
 test('the width an address names for itself is read from either shape', () => {

@@ -117,7 +117,7 @@ import { ARTICLE_BODY_BATCH, readArticleBodies } from './lib/articleBodies';
 import { registerListeningCommands, setListeningPiece, type ListeningCommands } from './lib/mediaSession';
 import { ReadAloudSettings } from './components/ReadAloudSettings';
 import { ARTICLE_BODY_CLEANER_VERSION, articleLooksIncomplete, articleNeedsBodyRefresh, blockMarker, decodeEntities, leadOpeningParagraph, stripMarkdownBlocks, stripMarkdownSyntax, trimSummaryFurniture } from '../lib/markup';
-import { pictureIdentity, withBiggestLeadPicture, withPictureDecoded } from '../lib/pictureUrls';
+import { samePicture, withBiggestLeadPicture, withPictureDecoded } from '../lib/pictureUrls';
 import { buildArticleParagraphs, linkifyParagraph, openingParagraph, parseImageBlock, parseTableBlock, webUrlHref } from '../lib/readerProse';
 import { bucketLine, formatGbp, formatUsd, monthTokensLine, rateNote, type UsageBucketView } from '../lib/usageView';
 
@@ -4749,8 +4749,7 @@ export default function App() {
                   // The lead picture already sits above the byline; a body that repeats it would
                   // show the same image twice. The two copies usually differ only by the size in
                   // their address, so the comparison is made on the picture, not the address.
-                  const leadIdentity = pictureIdentity(readingArticle?.bannerImage || '');
-                  if (leadIdentity && leadIdentity === pictureIdentity(picture.url)) return null;
+                  if (samePicture(readingArticle?.bannerImage || '', picture.url)) return null;
                   return (
                     <figure key={idx} className="reader-body-figure font-sans">
                       <img

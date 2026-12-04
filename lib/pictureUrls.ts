@@ -132,6 +132,23 @@ export function pictureIdentity(raw: string, depth = 0): string {
   return `${parsed.host.toLowerCase()}/${path}`;
 }
 
+/**
+ * True when two addresses are one photograph.
+ *
+ * Equal identities are one picture. Some resizing CDNs serve another site's files from their own
+ * host, keeping the origin's address as the path: Fox News draws a body picture from
+ * `a57.foxnews.com/static.foxnews.com/…/photo.jpg` while the story's lead is
+ * `static.foxnews.com/…/photo.jpg`. That is two hosts and one file, and the longer address ends
+ * with the shorter one, so that is the second comparison. Nothing else is loosened: two different
+ * files still differ, which is what keeps a page's second photograph on the page.
+ */
+export function samePicture(first: string, second: string): boolean {
+  const left = pictureIdentity(first);
+  const right = pictureIdentity(second);
+  if (!left || !right) return false;
+  return left === right || left.endsWith(`/${right}`) || right.endsWith(`/${left}`);
+}
+
 /** The width an address names for its own copy, or 0 when it names none. */
 export function declaredPictureWidth(raw: string): number {
   if (typeof raw !== 'string') return 0;
@@ -166,13 +183,16 @@ export function withBiggestLeadPicture<T extends { bannerImage?: string; fullTex
   const kept: string[] = [];
   for (const paragraph of body.split(/\n{2,}/)) {
     const picture = parseImageBlock(paragraph);
-    if (!picture || pictureIdentity(picture.url) !== identity) {
+    if (!picture || !samePicture(lead, picture.url)) {
       kept.push(paragraph);
       continue;
     }
     repeated = true;
+    // A copy takes the slot only when it can fill the reader's column: a small inline rendition
+    // is no upgrade on the publisher's own file, and a bigger one still has to beat what the lead
+    // states for itself.
     const width = declaredPictureWidth(picture.url);
-    if (width > bestWidth) {
+    if (width >= LEAD_PICTURE_WIDTH && width > bestWidth) {
       best = picture.url;
       bestWidth = width;
     }
