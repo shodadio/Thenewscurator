@@ -116,7 +116,7 @@ import { ARTICLE_BODY_BATCH, readArticleBodies } from './lib/articleBodies';
 import { registerListeningCommands, setListeningPiece, type ListeningCommands } from './lib/mediaSession';
 import { ReadAloudSettings } from './components/ReadAloudSettings';
 import { ARTICLE_BODY_CLEANER_VERSION, articleLooksIncomplete, articleNeedsBodyRefresh, blockMarker, decodeEntities, leadOpeningParagraph, stripMarkdownBlocks, stripMarkdownSyntax, trimSummaryFurniture } from '../lib/markup';
-import { withPictureDecoded } from '../lib/pictureUrls';
+import { pictureIdentity, withBiggestLeadPicture, withPictureDecoded } from '../lib/pictureUrls';
 import { buildArticleParagraphs, linkifyParagraph, openingParagraph, parseImageBlock, parseTableBlock, webUrlHref } from '../lib/readerProse';
 import { bucketLine, formatGbp, formatUsd, monthTokensLine, rateNote, type UsageBucketView } from '../lib/usageView';
 
@@ -1159,7 +1159,7 @@ export default function App() {
         if (answer.accepted.size === 0) continue;
         setDigest(prev => prev.map(item => {
           const text = answer.accepted.get(item.id);
-          return text ? { ...item, fullText: text, teaser: false, articleUnavailable: false } : item;
+          return text ? withBiggestLeadPicture({ ...item, fullText: text, teaser: false, articleUnavailable: false }) : item;
         }));
       }
     })();
@@ -3588,7 +3588,7 @@ export default function App() {
         return;
       }
       const upgrade = (entry: DigestItem): DigestItem => entry.id === item.id
-        ? { ...entry, fullText: text, bodyCleanerVersion: ARTICLE_BODY_CLEANER_VERSION, teaser: false, articleUnavailable: false, video: entry.video || video || undefined }
+        ? withBiggestLeadPicture({ ...entry, fullText: text, bodyCleanerVersion: ARTICLE_BODY_CLEANER_VERSION, teaser: false, articleUnavailable: false, video: entry.video || video || undefined })
         : entry;
       setSelectedArticle(prev => (prev && prev.id === item.id ? upgrade(prev) : prev));
       setSavedArticles(prev => prev.map(upgrade));
@@ -3645,7 +3645,7 @@ export default function App() {
             // A piece the server could not read (a dead page, a paywall) keeps its stored body;
             // the version records that this pass asked, so the count does not sit at one forever.
             return text
-              ? { ...entry, fullText: text, bodyCleanerVersion: ARTICLE_BODY_CLEANER_VERSION, teaser: false }
+              ? withBiggestLeadPicture({ ...entry, fullText: text, bodyCleanerVersion: ARTICLE_BODY_CLEANER_VERSION, teaser: false })
               : { ...entry, bodyCleanerAskedVersion: ARTICLE_BODY_CLEANER_VERSION };
           };
           setSelectedArticle(prev => (prev ? applyBatch(prev) : prev));
@@ -4265,14 +4265,21 @@ export default function App() {
       : `Restored ${restoredIds.length} hidden stories to your digest`);
   };
   const currentCalibrationItem = calibrationCandidates[calibrationIndex];
-  const articleParagraphs = selectedArticle ? buildArticleParagraphs(selectedArticle.fullText) : [];
+  // A story stored before the server learned to fold its pictures still holds the feed's small
+  // rendition above the byline and the page's copy in the text. Folding it as it is read means the
+  // best copy leads and the body does not repeat it, whichever build wrote the body.
+  const readingArticle = React.useMemo(
+    () => (selectedArticle ? withBiggestLeadPicture(selectedArticle) : null),
+    [selectedArticle],
+  );
+  const articleParagraphs = readingArticle ? buildArticleParagraphs(readingArticle.fullText) : [];
   // A video read back from storage is checked again before the reader plays it, so a damaged save
   // or a hand-edited backup cannot put an arbitrary page in a frame.
   const articleVideo = selectedArticle ? readVideoEmbed(selectedArticle.video) : null;
   // A piece with a video gives the video the lead slot: a picture above the player would show the
   // same frame twice, so the feed's own still becomes the player's still instead.
   const articleVideoWithPoster = articleVideo
-    ? { ...articleVideo, poster: articleVideo.poster || selectedArticle?.bannerImage }
+    ? { ...articleVideo, poster: articleVideo.poster || readingArticle?.bannerImage }
     : null;
   // A page that is the video rather than an article: the pictures its prose arrives with belong
   // to the film, so they are not drawn as article pictures beside the card that stands for it.
@@ -4698,10 +4705,10 @@ export default function App() {
               </p>
             </div>
 
-            {!articleVideoWithPoster && selectedArticle.bannerImage && (
+            {!articleVideoWithPoster && readingArticle?.bannerImage && (
               <figure className="reader-figure font-sans mt-7">
                 <img
-                  src={selectedArticle.bannerImage}
+                  src={readingArticle.bannerImage}
                   alt=""
                   loading="lazy"
                   decoding="async"
@@ -4733,8 +4740,10 @@ export default function App() {
                   // The video's own stills are not the piece's pictures
                   if (articleIsWatchPage) return null;
                   // The lead picture already sits above the byline; a body that repeats it would
-                  // show the same image twice.
-                  if (webUrlHref(selectedArticle.bannerImage) === picture.url) return null;
+                  // show the same image twice. The two copies usually differ only by the size in
+                  // their address, so the comparison is made on the picture, not the address.
+                  const leadIdentity = pictureIdentity(readingArticle?.bannerImage || '');
+                  if (leadIdentity && leadIdentity === pictureIdentity(picture.url)) return null;
                   return (
                     <figure key={idx} className="reader-body-figure font-sans">
                       <img

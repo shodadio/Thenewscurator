@@ -11,6 +11,7 @@
 // the wider renditions the publication makes, so the lead asks for one of those instead.
 
 import { decodeUrl } from './markup';
+import { parseImageBlock } from './readerProse';
 
 // Version 1 decoded the XML entity in an address. Version 2 also asks for the lead-size
 // rendition of a thumbnail whose address names its own size.
@@ -54,6 +55,105 @@ export function leadPictureUrl(raw: string, declaredWidth?: number): string {
     return parts.join('/');
   }
   return raw;
+}
+
+// ---- One picture, many addresses ---------------------------------------------
+// A publisher serves the same photograph at several renditions and names the rendition in the
+// address: a path segment ("…/standard/240/…"), a compound one ("…/resize/599x399!/…") or a query
+// ("?width=140"). Two addresses that differ only in that number are one picture, which is what the
+// reader needs to know twice: to draw a photo once, and to lead with its best copy.
+
+// The widths publishers actually serve: a segment holding one of these is the rendition, not an id.
+// A list rather than any three or four digit run, because an id that happens to be "1234" must stay
+// part of the picture's identity — treating it as a size would fold two different photographs into
+// one. A width missing from this list costs nothing but the fix; a wrong match would hide a picture.
+const RENDITION_WIDTHS = new Set([
+  100, 120, 140, 150, 160, 180, 200, 220, 240, 250, 260, 300, 320, 336, 350, 360, 375, 400, 420,
+  440, 460, 480, 500, 512, 540, 560, 576, 600, 620, 624, 640, 650, 660, 680, 700, 720, 750, 760,
+  768, 780, 800, 840, 880, 900, 920, 960, 976, 1000, 1024, 1080, 1100, 1120, 1200, 1240, 1280,
+  1320, 1400, 1440, 1500, 1536, 1600, 1700, 1800, 1920, 2000, 2048,
+]);
+
+// A compound segment ("599x399!") is a rendition written with its height; no id has that shape.
+const COMPOUND_SIZE_SEGMENT = /^(\d{2,5})x\d{2,5}!?$/i;
+
+/** The width a path segment names for a rendition, or 0 when the segment is not a rendition. */
+const segmentWidth = (segment: string): number => {
+  const compound = segment.match(COMPOUND_SIZE_SEGMENT);
+  if (compound) return Number(compound[1]);
+  if (!/^\d{1,5}$/.test(segment)) return 0;
+  const width = Number(segment);
+  return RENDITION_WIDTHS.has(width) ? width : 0;
+};
+
+/** A picture's identity: its host and path, with the rendition's size taken out. */
+export function pictureIdentity(raw: string): string {
+  if (typeof raw !== 'string' || !/^https?:\/\//i.test(raw.trim())) return '';
+  let parsed: URL;
+  try {
+    parsed = new URL(raw.trim());
+  } catch {
+    return '';
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return '';
+  const path = parsed.pathname
+    .split('/')
+    .filter(segment => segment.length > 0 && segmentWidth(segment) === 0)
+    .join('/');
+  return `${parsed.host.toLowerCase()}/${path}`;
+}
+
+/** The width an address names for its own copy, or 0 when it names none. */
+export function declaredPictureWidth(raw: string): number {
+  if (typeof raw !== 'string') return 0;
+  const query = raw.match(/[?&](?:width|w)=(\d+)/i);
+  if (query) return Number(query[1]);
+  for (const segment of raw.split(/[/?#]/)) {
+    const width = segmentWidth(segment);
+    if (width > 0) return width;
+  }
+  return 0;
+}
+
+/**
+ * The story led by the largest copy of its lead picture that it holds, with the body no longer
+ * repeating it.
+ *
+ * A feed hands over one rendition and the page the app reads for the full body hands over another,
+ * usually the bigger one, kept as a figure. Left alone the reader draws the same photograph twice —
+ * small above the byline, large in the text — so the lead takes the bigger copy and the body gives
+ * it up. A story whose body holds no copy of its lead is returned unchanged.
+ */
+export function withBiggestLeadPicture<T extends { bannerImage?: string; fullText?: string }>(item: T): T {
+  const lead = typeof item.bannerImage === 'string' ? item.bannerImage.trim() : '';
+  const body = typeof item.fullText === 'string' ? item.fullText : '';
+  if (!lead || !body) return item;
+  const identity = pictureIdentity(lead);
+  if (!identity) return item;
+
+  let best = lead;
+  let bestWidth = declaredPictureWidth(lead);
+  let repeated = false;
+  const kept: string[] = [];
+  for (const paragraph of body.split(/\n{2,}/)) {
+    const picture = parseImageBlock(paragraph);
+    if (!picture || pictureIdentity(picture.url) !== identity) {
+      kept.push(paragraph);
+      continue;
+    }
+    repeated = true;
+    const width = declaredPictureWidth(picture.url);
+    if (width > bestWidth) {
+      best = picture.url;
+      bestWidth = width;
+    }
+  }
+  if (!repeated) return item;
+  return {
+    ...item,
+    ...(best !== lead ? { bannerImage: best } : {}),
+    fullText: kept.join('\n\n'),
+  };
 }
 
 /** The story with its picture address decoded and stamped, or unchanged when it is current. */

@@ -39,6 +39,7 @@ import { parseArticleAuthor, parseFeedChannelDescription, parseFeedItemAuthor, p
 import { buildReadableDigest } from './lib/digestAvailability';
 import { legacyStoryIdFor, storyIdFor } from './lib/storyId';
 import { deduplicateFeedArticles } from './lib/feedDeduplication';
+import { withBiggestLeadPicture } from './lib/pictureUrls';
 import { findStructuredVideo, findVideoEmbed, findVideoPage, videoEmbedFromUrl, type VideoEmbed } from './lib/videoEmbed';
 import { keepsEditionPlace } from './lib/editionPlacement';
 import { apifyCandidatesFromDataset, apifySearchInput, apifySearchUrl } from './lib/apifySearch';
@@ -1340,6 +1341,16 @@ async function startServer() {
     return author;
   };
 
+  // A page's copy of a story's lead picture is usually the bigger one, and the extractor keeps it as
+  // a figure. The lead takes that copy and the body stops repeating it, so the photograph is drawn
+  // once, at its best — the fix for a small feed thumbnail leading a column while the same photo sat
+  // sharp and duplicated below the byline.
+  const foldLeadPicture = (item: any, text: string): string => {
+    const folded = withBiggestLeadPicture({ bannerImage: item.bannerImage, fullText: text });
+    if (folded.bannerImage) item.bannerImage = folded.bannerImage;
+    return folded.fullText ?? text;
+  };
+
   const enrichSelectedArticles = async (digest: any[]): Promise<any[]> => {
     const targets = digest
       .filter(item => item?._needsArticleFetch && typeof item.url === 'string')
@@ -1367,7 +1378,7 @@ async function startServer() {
           item.articleUnavailable = !item.video;
           continue;
         }
-        item.fullText = articleText;
+        item.fullText = foldLeadPicture(item, articleText);
         // The page gave up the rest, so the reader no longer has to ask for it.
         item.teaser = false;
         item.articleUnavailable = false;
@@ -1733,7 +1744,7 @@ async function startServer() {
               item.articleUnavailable = !item.video;
               continue;
             }
-            item.fullText = text;
+            item.fullText = foldLeadPicture(item, text);
             item.teaser = false;
             item.articleUnavailable = false;
             const words = text.split(/\s+/).filter(Boolean).length;
