@@ -43,6 +43,7 @@ import { readBackupFile, restorePlan } from '../lib/backup';
 import { migrateStoredMarkdown } from '../lib/markdownMigration';
 import { migrateStoryIds } from '../lib/storyIdMigration';
 import { editionDayLabel, editionMinutes as editionMinutesFor, readEditions, recordEdition, type Edition } from '../lib/editions';
+import { otherReports, type StoryReport } from '../lib/storyAngles';
 import { hasNewerThan, msUntilNextLocalMidnight, publishDateLabel } from '../lib/feedFreshness';
 import { digestCacheEntry, editionDayLine, refreshedEditionToast, shouldRebuildOnOpen } from '../lib/digestBuild';
 import { applyFeedReport as foldFeedReport, editionFeedCounts as countEditionFeeds, type EditionFeedCounts, type FeedReport } from '../lib/feedReport';
@@ -269,15 +270,13 @@ const TAB_LABELS = { today: 'Today', feeds: 'Feeds', saved: 'Saved', sources: 'S
 
 // The other outlets that carried this event, as one short line. A phone already truncates the
 // headline, so the line names the first other outlet and counts the rest rather than wrapping to
-// three rows of publication names.
-const otherAngleLine = (angles?: DigestItem['otherAngles']): string => {
-  const names = [...new Set((angles || [])
-    .map(angle => String(angle?.source || '').trim())
-    .filter(Boolean))];
-  if (names.length === 0) return '';
-  return names.length === 1
-    ? `Also reported by ${names[0]}`
-    : `Also reported by ${names[0]} +${names.length - 1}`;
+// three rows of publication names. It is a door rather than a label: the count is the number of
+// versions the sheet behind it lists, so it is built from the reports that can actually be opened.
+const otherAngleLine = (sources: string[]): string => {
+  if (sources.length === 0) return '';
+  return sources.length === 1
+    ? `Also reported by ${sources[0]}`
+    : `Also reported by ${sources[0]} +${sources.length - 1}`;
 };
 
 export default function App() {
@@ -995,6 +994,10 @@ export default function App() {
   const addSourceOverlayRef = React.useRef<HTMLDivElement | null>(null);
   const importOverlayRef = React.useRef<HTMLDivElement | null>(null);
   const wizardOverlayRef = React.useRef<HTMLDivElement | null>(null);
+  // The other versions of a story, opened from the card's "also reported by" line. It travels as
+  // the rows themselves rather than as the card, so closing a card cannot leave it stale.
+  const otherReportsOverlayRef = React.useRef<HTMLDivElement | null>(null);
+  const [otherReportsView, setOtherReportsView] = useState<{ headline: string; rows: StoryReport[] } | null>(null);
 
   // Google Search & RSS investigation state
   const [discoverQuery, setDiscoverQuery] = useState<string>('');
@@ -1505,7 +1508,7 @@ export default function App() {
   // cannot scroll out from under the reader's finger. Both elements are locked: which one
   // actually scrolls depends on the browser and on the page's overflow rules.
   useEffect(() => {
-    if (!showSetupWizard && !showImportModal && !showAddSourceModal) return;
+    if (!showSetupWizard && !showImportModal && !showAddSourceModal && !otherReportsView) return;
     const root = document.documentElement;
     const previousBody = document.body.style.overflow;
     const previousRoot = root.style.overflow;
@@ -1515,7 +1518,7 @@ export default function App() {
       document.body.style.overflow = previousBody;
       root.style.overflow = previousRoot;
     };
-  }, [showSetupWizard, showImportModal, showAddSourceModal]);
+  }, [showSetupWizard, showImportModal, showAddSourceModal, otherReportsView]);
 
   useEffect(() => {
     if (!showDigestSettings) return;
@@ -1525,6 +1528,29 @@ export default function App() {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [showDigestSettings]);
+
+  // The other-versions sheet is a dialog too: Escape closes it, Tab stays inside it, and focus
+  // moves to its first control instead of staying on the line that opened it.
+  useEffect(() => {
+    if (!otherReportsView) return;
+    const overlay = otherReportsOverlayRef.current;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.stopPropagation();
+        setOtherReportsView(null);
+        return;
+      }
+      trapTabKey(event, overlay);
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    const focusTimer = window.setTimeout(() => {
+      if (overlay && !overlay.contains(document.activeElement)) focusableWithin(overlay)[0]?.focus();
+    }, 30);
+    return () => {
+      window.clearTimeout(focusTimer);
+      window.removeEventListener('keydown', onKeyDown, true);
+    };
+  }, [otherReportsView]);
 
   // The three full-screen overlays are dialogs too: Escape closes the top one, Tab stays inside
   // it, and focus moves in when it opens instead of staying on the button behind.
@@ -4189,6 +4215,7 @@ export default function App() {
   const showsStretchAside = regularStories.length > 0 && stretchStories.length > 0;
   const frontPageStories = regularStories.length > 0 ? regularStories : readableDigest;
   const leadStory = frontPageStories[0];
+  const leadReports = leadStory ? otherReports(leadStory, leadStory.otherAngles) : [];
   const secondReads = frontPageStories.slice(1, 3);
   const indexStories = frontPageStories.slice(3);
   const mutedDigestStories = todayDigest.filter(item => Boolean(mutedCards[item.id]));
@@ -5314,10 +5341,17 @@ export default function App() {
                       {leadStatus ? `, ${leadStatus}` : ''}
                     </p>
 
-                    {otherAngleLine(leadStory.otherAngles) && (
-                      <p className="mt-1 truncate text-[11px] text-[#6f675c]">
-                        {otherAngleLine(leadStory.otherAngles)}
-                      </p>
+                    {leadReports.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setOtherReportsView({ headline: headline(leadStory), rows: leadReports })}
+                        aria-haspopup="dialog"
+                        aria-label={`${otherAngleLine(leadReports.map(report => report.source))}. Open the other versions.`}
+                        className="mt-1 -mb-2 flex min-h-9 w-full items-center gap-1 py-2 text-left text-[11px] text-[#6f675c] transition hover:text-[#1c1a17]"
+                      >
+                        <span className="min-w-0 truncate">{otherAngleLine(leadReports.map(report => report.source))}</span>
+                        <ArrowRight aria-hidden="true" className="h-3 w-3 shrink-0" />
+                      </button>
                     )}
 
                     {cardNote(leadStory) && (
@@ -5380,6 +5414,7 @@ export default function App() {
                       const isSaved = savedIds.includes(item.id);
                       const byline = bylineLineFor(item);
                       const status = actions.isReadThrough ? 'Read through' : actions.isClicked ? actions.openedLabel : '';
+                      const reports = otherReports(item, item.otherAngles);
                       return (
                         <article key={item.id} className="border-t border-[#ddd2bc] pt-5">
                           {storyVideoFor(item)}
@@ -5418,10 +5453,17 @@ export default function App() {
                             {status ? `, ${status}` : ''}
                           </p>
 
-                          {otherAngleLine(item.otherAngles) && (
-                            <p className="mt-1 truncate text-[11px] text-[#6f675c]">
-                              {otherAngleLine(item.otherAngles)}
-                            </p>
+                          {reports.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => setOtherReportsView({ headline: headline(item), rows: reports })}
+                              aria-haspopup="dialog"
+                              aria-label={`${otherAngleLine(reports.map(report => report.source))}. Open the other versions.`}
+                              className="mt-1 -mb-2 flex min-h-9 w-full items-center gap-1 py-2 text-left text-[11px] text-[#6f675c] transition hover:text-[#1c1a17]"
+                            >
+                              <span className="min-w-0 truncate">{otherAngleLine(reports.map(report => report.source))}</span>
+                              <ArrowRight aria-hidden="true" className="h-3 w-3 shrink-0" />
+                            </button>
                           )}
 
                           {cardNote(item) && (
@@ -6581,6 +6623,75 @@ export default function App() {
                 {isImportingOpml ? 'Importing...' : 'Process Import'}
               </button>
             </div>
+          </div>
+        </div>,
+        document.body
+      )}
+
+      {/* The other outlets that carried a story, as a list of doors. Curator keeps no text for these
+          reports — the event's card is the one copy it has — so each row opens the publisher's own
+          version rather than pretending to be a second reading view. */}
+      {otherReportsView && createPortal(
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="other-reports-title"
+          className="fixed inset-0 z-[95] flex items-end justify-center bg-[#1c1a17]/45 backdrop-blur-md sm:items-center"
+          onClick={() => setOtherReportsView(null)}
+        >
+          <div
+            ref={otherReportsOverlayRef}
+            className="no-sideways w-full space-y-4 rounded-t-3xl border border-[#ddd2bc] bg-[#ece4d1] p-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] shadow-2xl sm:max-w-md sm:rounded-3xl"
+            onClick={event => event.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <h3 id="other-reports-title" className="text-base font-semibold text-[#1c1a17]">
+                  Also reported by
+                </h3>
+                <p className="mt-0.5 line-clamp-2 text-xs text-[#6f675c]">{otherReportsView.headline}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setOtherReportsView(null)}
+                aria-label="Close the other versions"
+                className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg text-[#6f675c] transition hover:text-[#1c1a17]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <ul className="border-t border-[#ddd2bc]">
+              {otherReportsView.rows.map(report => (
+                <li key={report.id} className="border-b border-[#ddd2bc]">
+                  <a
+                    href={report.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={event => {
+                      handleExternalClick(event, report.url);
+                      showToast('Opening original');
+                    }}
+                    className="flex min-h-11 items-start gap-2 py-2.5 transition hover:text-[#1c1a17]"
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm leading-snug text-[#1c1a17]">
+                        {report.title || 'Read their report'}
+                      </span>
+                      <span className="mt-0.5 block text-[11px] text-[#6f675c]">
+                        {report.source}
+                        {report.publishedAtMs > 0 ? ` · ${decodeEntities(publishDateLabel(report))}` : ''}
+                      </span>
+                    </span>
+                    <ExternalLink aria-hidden="true" className="mt-1 h-3.5 w-3.5 shrink-0 text-[#6f675c]" />
+                  </a>
+                </li>
+              ))}
+            </ul>
+
+            <p className="text-[11px] leading-relaxed text-[#6f675c]">
+              These are the publisher’s own pages; the News Curator keeps no copy of them.
+            </p>
           </div>
         </div>,
         document.body
