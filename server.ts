@@ -2989,7 +2989,7 @@ Return a JSON array (wrapped in \`\`\`json ... \`\`\`) where each object has:
   if (production) {
     // Serve the client built by `npm run build` instead of mounting the dev middleware
     app.use(express.static(distDir, { index: false, maxAge: '1h' }));
-    app.get('*', (_req, res) => res.sendFile(path.join(distDir, 'index.html')));
+    app.get('/{*splat}', (_req, res) => res.sendFile(path.join(distDir, 'index.html')));
   } else {
     // Vite middleware for development (HMR disabled in cloud iframe to prevent WebSocket closed errors)
     const vite = await createViteServer({
