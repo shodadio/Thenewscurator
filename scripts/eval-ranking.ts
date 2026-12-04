@@ -1,15 +1,17 @@
-// The engine's benchmark: one fixed profile, one fixed pool, six numbers. Run with `npm run eval`.
+// The engine's benchmark: one fixed profile, one fixed pool, seven numbers. Run with `npm run eval`.
 //
 // Precision@5 asks whether the digest the reader actually sees is on-topic; MRR asks how quickly
 // the ranked list reaches the first on-topic story; full-over-thin asks whether an article beats
 // the bare headline of the same story; stub-heavy precision asks whether a feed where only the
 // wrong stories have been fetched collapses onto them; determinism asks whether the same inputs
-// give the same edition; runtime asks what a large fetch costs. Every engine change should be
-// judged against these, not against a feeling about one digest.
+// give the same edition; runtime asks what a large fetch costs; per-subject coverage asks whether
+// one of the reader's subjects loses its last place, which precision cannot see. Every engine
+// change should be judged against these, not against a feeling about one digest.
 import {
   buildDeterministicDigest,
   localSemanticScores,
   scoreCandidates,
+  type SemanticVoteExample,
 } from '../lib/ranking.ts';
 import { EVAL_NOW, EVAL_PAIRS, EVAL_POOL, EVAL_PROFILE, type EvalCandidate } from '../tests/fixtures/rankingEval.ts';
 
@@ -35,15 +37,17 @@ const MIN_PRECISION_AT_5 = 1;
 const MIN_MRR = 1;
 const MIN_PAIR_RATE = 1;
 const MIN_STUB_HEAVY_PRECISION = 1;
+const MIN_SUBJECTS_TODAY = 3;
+const MIN_SUBJECTS_AT_BUDGET = 2;
 
-const rank = (pool: EvalCandidate[], nowMs: number) => {
-  const semanticScores = localSemanticScores(EVAL_PROFILE, pool, nowMs);
+const rank = (pool: EvalCandidate[], nowMs: number, profile: SemanticVoteExample[] = EVAL_PROFILE) => {
+  const semanticScores = localSemanticScores(profile, pool, nowMs);
   const { scored } = scoreCandidates(pool, { seed: SEED, semanticScores, nowMs });
   const digest = buildDeterministicDigest(scored, {
     itemCount: ITEM_COUNT,
     serendipityDial: 0,
     maxPerSource: MAX_PER_SOURCE,
-    likedFeedback: EVAL_PROFILE,
+    likedFeedback: profile,
     nowMs,
   });
   return { scored, digest };
@@ -77,6 +81,48 @@ const stubHeavyDigest = rank(stubHeavyPool, EVAL_NOW).digest;
 const stubHeavyPrecision =
   stubHeavyDigest.filter(item => relevantById.get(item.id)).length / Math.max(1, stubHeavyDigest.length);
 
+// Per-subject coverage: the reader follows three subjects, and precision cannot see one of them
+// disappear — every story from any of the three is labelled relevant, so that number stays at 100%
+// while the edition quietly drops a subject. This counts how many of the three hold at least one
+// place, first in today's edition, then with the reader at the full 40-vote budget: the case
+// scripts/probe-vote-cap.ts measured, where 28 further votes on one broad subject evict nothing yet
+// cost the smallest subject its only card. Measured baseline today: 3 of 3 plainly, 2 of 3 at the
+// budget. The floors record that, so a change that costs a second subject fails the run; when a
+// ranking change wins the crowded-out subject its place back, raise the budget floor to 3 rather
+// than leaving it where the crowding left it.
+const FOLLOWED_FOLDERS = ['Policy', 'Systems', 'Baking'];
+const BUDGET_VOTES = 40;
+const BUDGET_HOUR_MS = 60 * 60 * 1000;
+
+// The broad subject's extra votes, worded differently each time the way real votes arrive: repeating
+// one text would inflate document frequency and dilute that subject's own terms, which is the very
+// effect this line exists to see. The lists and the spacing are the probe's, so the line measures
+// the case the probe reported rather than a milder cousin of it.
+const CROWD_SUBJECTS = ['Model providers', 'Frontier labs', 'Regulators', 'Brussels officials', 'National watchdogs', 'Providers', 'Agencies'];
+const CROWD_ACTIONS = ['face new documentation duties', 'must file risk assessments', 'brace for liability rules', 'publish evaluation results', 'name a compliance officer', 'book audit deadlines'];
+const CROWD_OBJECTS = ['under the AI Act', 'before deployment', 'for open-weight releases', 'across Europe', 'in Washington', 'for frontier models'];
+const crowdedProfile: SemanticVoteExample[] = [
+  ...EVAL_PROFILE,
+  ...Array.from({ length: BUDGET_VOTES - EVAL_PROFILE.length }, (_unused, index) => {
+    const action = CROWD_ACTIONS[Math.floor(index / CROWD_SUBJECTS.length) % CROWD_ACTIONS.length];
+    const object = CROWD_OBJECTS[(index * 5) % CROWD_OBJECTS.length];
+    return {
+      id: `crowd_${index}`,
+      vote: 'like' as const,
+      title: `${CROWD_SUBJECTS[index % CROWD_SUBJECTS.length]} ${action} ${object}`,
+      text: `${action} ${object} ai model safety compliance enforcement liability licensing audit red teaming`,
+      timestamp: EVAL_NOW - (2 + index * 1.6) * BUDGET_HOUR_MS,
+      folder: 'Policy',
+    };
+  }),
+];
+
+const subjectsCovered = (items: EvalCandidate[]) =>
+  FOLLOWED_FOLDERS.filter(folder => items.some(item => item.folder === folder)).length;
+
+const subjectsToday = subjectsCovered(digest);
+const subjectsAtBudget = subjectsCovered(rank(EVAL_POOL, EVAL_NOW, crowdedProfile).digest);
+
 // Determinism: the same profile, pool and clock must produce exactly the same edition.
 const again = rank(EVAL_POOL, EVAL_NOW);
 const order = (items: Array<{ id: string }>) => items.map(item => item.id).join(',');
@@ -108,11 +154,17 @@ line('precision@5', `${(precisionAt5 * 100).toFixed(0)}% of ${digest.length}`, p
 line('MRR', mrr.toFixed(3), mrr >= MIN_MRR);
 line('full over thin', `${pairWins}/${EVAL_PAIRS.length} pairs`, pairRate >= MIN_PAIR_RATE);
 line('stub-heavy', `${(stubHeavyPrecision * 100).toFixed(0)}% of ${stubHeavyDigest.length}`, stubHeavyPrecision >= MIN_STUB_HEAVY_PRECISION);
+line(
+  'per-subject',
+  `${subjectsToday}/${FOLLOWED_FOLDERS.length} today, ${subjectsAtBudget}/${FOLLOWED_FOLDERS.length} at ${BUDGET_VOTES} votes`,
+  subjectsToday >= MIN_SUBJECTS_TODAY && subjectsAtBudget >= MIN_SUBJECTS_AT_BUDGET,
+);
 line('deterministic', deterministic ? 'same edition twice' : 'edition changed between runs', deterministic);
 line(`runtime ${RUNTIME_CANDIDATES}`, `${runtimeMs} ms (budget ${RUNTIME_BUDGET_MS})`, runtimeMs <= RUNTIME_BUDGET_MS);
 
 if (!deterministic || precisionAt5 < MIN_PRECISION_AT_5 || mrr < MIN_MRR ||
   pairRate < MIN_PAIR_RATE || stubHeavyPrecision < MIN_STUB_HEAVY_PRECISION ||
+  subjectsToday < MIN_SUBJECTS_TODAY || subjectsAtBudget < MIN_SUBJECTS_AT_BUDGET ||
   runtimeMs > RUNTIME_BUDGET_MS) {
   process.exit(1);
 }
