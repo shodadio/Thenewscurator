@@ -45,6 +45,18 @@ export function digestCacheEntry<T>(
   };
 }
 
+// One sentence about the run, for the top of the edition: how many feeds were read and how many of
+// them published anything inside the day. A quiet morning then reads as a quiet morning rather than
+// as an app with little to show. A feed that did not answer is already named by the failure line
+// above the edition, so this counts what was read; a run that reported no tally says nothing.
+export function editionDayLine(counts: EditionFeedCounts | null): string {
+  if (!counts) return '';
+  const published = counts.withNews === 0
+    ? 'none published anything new'
+    : `${counts.withNews} published anything new`;
+  return `${counts.read} ${counts.read === 1 ? 'feed' : 'feeds'} read, ${published}.`;
+}
+
 export function refreshedEditionToast(storyCount: number): string {
   return `Edition refreshed · ${storyCount} ${storyCount === 1 ? 'story' : 'stories'}`;
 }

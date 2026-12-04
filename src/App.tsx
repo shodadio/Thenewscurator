@@ -44,8 +44,8 @@ import { migrateStoredMarkdown } from '../lib/markdownMigration';
 import { migrateStoryIds } from '../lib/storyIdMigration';
 import { editionDayLabel, editionMinutes as editionMinutesFor, readEditions, recordEdition, type Edition } from '../lib/editions';
 import { hasNewerThan, msUntilNextLocalMidnight, publishDateLabel } from '../lib/feedFreshness';
-import { digestCacheEntry, refreshedEditionToast, shouldRebuildOnOpen } from '../lib/digestBuild';
-import { applyFeedReport as foldFeedReport, editionFeedCounts as countEditionFeeds, type FeedReport } from '../lib/feedReport';
+import { digestCacheEntry, editionDayLine, refreshedEditionToast, shouldRebuildOnOpen } from '../lib/digestBuild';
+import { applyFeedReport as foldFeedReport, editionFeedCounts as countEditionFeeds, type EditionFeedCounts, type FeedReport } from '../lib/feedReport';
 import { applySourceMetadata as foldSourceMetadata } from '../lib/sourceSync';
 import { isDegenerateDescription } from '../lib/sourceMetadata';
 import { formatBytes, measureStorage, pruneArticleBodies, pruneReadingStats, type StorageReport } from '../lib/storageHealth';
@@ -127,6 +127,13 @@ const hasCuratorNote = (why?: string): boolean => {
   const note = (why || '').trim();
   return Boolean(note) && !SUBSCRIPTION_ONLY_NOTE.test(note);
 };
+
+// The note on a large card: the engine's own reason for the pick. A note that only names the
+// source and the shelf says nothing the card's own header does not, so it stays in the reader —
+// the front page prints notes where the engine has evidence, and silence where it does not.
+const CARD_NOTE_KINDS = new Set(['liked', 'interest', 'close', 'shape', 'model']);
+const cardNote = (item: DigestItem): string =>
+  hasCuratorNote(item.why) && CARD_NOTE_KINDS.has(String(item.whyKind || '')) ? item.why.trim() : '';
 
 // Show a feed URL short enough to scan: host plus a path cut on a slash, never
 // mid-word. The full URL stays on the title tooltip.
@@ -401,7 +408,7 @@ export default function App() {
   } | null>(null);
   // Kept with the cached edition as well as in the report, so a reloaded page can still say why
   // its edition is short.
-  const [editionFeedCounts, setEditionFeedCounts] = useState<{ read: number; withNews: number } | null>(() => {
+  const [editionFeedCounts, setEditionFeedCounts] = useState<EditionFeedCounts | null>(() => {
     try {
       const cached = JSON.parse(safeGetItem('curator_digest_cache') || 'null');
       const read = Number(cached?.feedsRead);
@@ -1165,11 +1172,9 @@ export default function App() {
     const stamp = `${digestCuratedAt}|${counts}|${digest.map(item => `${item.id}:${item.fullText ? item.fullText.length : 0}`).join('|')}`;
     if (digestCacheStampRef.current === stamp) return;
     digestCacheStampRef.current = stamp;
-    safeSetJson('curator_digest_cache', {
-      curatedAt: digestCuratedAt,
-      items: digest,
-      ...(editionFeedCounts ? { feedsRead: editionFeedCounts.read, feedsWithNews: editionFeedCounts.withNews } : {}),
-    });
+    // One shape for both writes, so the build and the body that arrives later cannot disagree
+    // about what the cached edition remembers.
+    safeSetJson('curator_digest_cache', digestCacheEntry(digestCuratedAt, digest, editionFeedCounts));
   }, [digest, digestCuratedAt, editionFeedCounts]);
 
   // The notice says the server could not be reached, so it lifts as soon as the server answers
@@ -4113,6 +4118,9 @@ export default function App() {
   // on. Once every story is in that state, the edition is finished.
   const allDigestItemsActioned = todayDigest.length > 0
     && todayDigest.every(item => Boolean(mutedCards[item.id]) || getCardActions(item.id).hasAnyAction);
+  // What the run did, in one sentence at the top of the edition. It comes from the run's own tally
+  // and travels with the cached edition, so a reloaded page still says it.
+  const dayLine = editionDayLine(editionFeedCounts);
   // A short edition should say why it is short rather than look like a failure. The run's own
   // counts decide it: an edition shorter than a normal one, from a day in which few feeds had
   // anything to publish. A reader who asked for three stories an edition never sees the note.
@@ -5132,6 +5140,13 @@ export default function App() {
         {/* TAB 1: TODAY */}
         {activeTab === 'today' && (
           <div className="space-y-6 animate-fade-in w-full max-w-full">
+            {/* The edition opens by saying what the run did: how much of the library it read and
+                how much of that had published anything. A quiet morning then reads as a quiet
+                morning rather than as an app with little to show. */}
+            {todayDigest.length > 0 && dayLine && (
+              <p className="text-[12px] leading-relaxed text-[#6f675c]">{dayLine}</p>
+            )}
+
             {feedReport && feedReport.failed.length > 0 && (
               <button
                 type="button"
@@ -5305,6 +5320,12 @@ export default function App() {
                       </p>
                     )}
 
+                    {cardNote(leadStory) && (
+                      <p className="mt-1 line-clamp-2 max-w-[42rem] text-[12px] italic leading-snug text-[#6f675c]">
+                        {cardNote(leadStory)}
+                      </p>
+                    )}
+
                     <div className="mt-3 flex flex-nowrap items-center gap-x-2 border-t border-[#ddd2bc] pt-2 sm:gap-x-4">
                       <button
                         type="button"
@@ -5400,6 +5421,12 @@ export default function App() {
                           {otherAngleLine(item.otherAngles) && (
                             <p className="mt-1 truncate text-[11px] text-[#6f675c]">
                               {otherAngleLine(item.otherAngles)}
+                            </p>
+                          )}
+
+                          {cardNote(item) && (
+                            <p className="mt-1 line-clamp-2 text-[11px] italic leading-snug text-[#6f675c]">
+                              {cardNote(item)}
                             </p>
                           )}
 

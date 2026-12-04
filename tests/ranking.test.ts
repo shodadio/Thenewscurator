@@ -7,7 +7,6 @@ import {
   buildDeterministicDigest,
   buildExposurePenalty,
   buildSemanticVectors,
-  buildWhyLine,
   clusterStories,
   composeSemanticText,
   composeVoteText,
@@ -29,6 +28,7 @@ import {
   stableJitter,
   stretchTargetFor,
   withinDigestWindow,
+  whyReason,
   DIGEST_MAX_AGE_MS,
   DENSE_FEEDBACK_HALF_LIFE_MS,
   SEMANTIC_SUBSTANCE_FLOOR,
@@ -469,23 +469,23 @@ test('matchesInterest honours whole words and exact categories', () => {
   assert.equal(matchesInterest({ title: 'anything' }, ''), false);
 });
 
-test('buildWhyLine leads with the reason that actually applied', () => {
+test('the note leads with the reason that actually applied', () => {
   const item = { source: 'Stratechery', folder: 'Strategy', publishedAtMs: NOW };
-  assert.match(buildWhyLine(item, 0, { liked: true, semanticScore: 0 }, NOW), /reading interest in Strategy/);
-  assert.match(buildWhyLine(item, 0, { liked: false, interest: 'Economics', semanticScore: 0 }, NOW), /asked for more of Economics/);
-  assert.match(buildWhyLine(item, 0, { liked: false, semanticScore: WHY_CLOSE_MATCH_SCORE + 0.1 }, NOW), /upvoting/);
-  assert.match(buildWhyLine(item, 0, { liked: false, semanticScore: WHY_SHARES_SHAPE_SCORE + 0.1 }, NOW), /shape of articles/);
-  assert.match(buildWhyLine(item, 0, { liked: false, semanticScore: 0 }, NOW), /today from Stratechery · Strategy/);
+  assert.match(whyReason(item, 0, { liked: true, semanticScore: 0 }, NOW).text, /reading interest in Strategy/);
+  assert.match(whyReason(item, 0, { liked: false, interest: 'Economics', semanticScore: 0 }, NOW).text, /asked for more of Economics/);
+  assert.match(whyReason(item, 0, { liked: false, semanticScore: WHY_CLOSE_MATCH_SCORE + 0.1 }, NOW).text, /upvoting/);
+  assert.match(whyReason(item, 0, { liked: false, semanticScore: WHY_SHARES_SHAPE_SCORE + 0.1 }, NOW).text, /shape of articles/);
+  assert.match(whyReason(item, 0, { liked: false, semanticScore: 0 }, NOW).text, /today from Stratechery · Strategy/);
 });
 
-test('buildWhyLine names a feed by its category, not the folder it is filed in', () => {
+test('the note names a feed by its category, not the folder it is filed in', () => {
   const item = {
     source: 'Claude’s Notebook',
     folder: 'General',
     categories: ['General', 'AI and Technology'],
     publishedAtMs: NOW,
   };
-  const line = buildWhyLine(item, 0, { liked: false, semanticScore: 0 }, NOW);
+  const line = whyReason(item, 0, { liked: false, semanticScore: 0 }, NOW).text;
   assert.match(line, /AI and Technology\.$/);
   assert.doesNotMatch(line, /General/);
 });
@@ -495,21 +495,21 @@ test('the close-match band is reserved for the strongest cards', () => {
 
   // A digest's top cards score around 0.3-0.45. Only the strongest may claim a close match;
   // labelling all of them that way said nothing, which is what the old 0.28 threshold did.
-  assert.match(buildWhyLine(item, 0, { liked: false, semanticScore: 0.3 }, NOW), /shape of articles/);
-  assert.match(buildWhyLine(item, 0, { liked: false, semanticScore: 0.45 }, NOW), /upvoting/);
-  assert.doesNotMatch(
-    buildWhyLine(item, 0, { liked: false, semanticScore: WHY_SHARES_SHAPE_SCORE }, NOW),
-    /close match|shape of articles/,
+  assert.equal(whyReason(item, 0, { liked: false, semanticScore: 0.3 }, NOW).kind, 'shape');
+  assert.equal(whyReason(item, 0, { liked: false, semanticScore: 0.45 }, NOW).kind, 'close');
+  assert.equal(
+    whyReason(item, 0, { liked: false, semanticScore: WHY_SHARES_SHAPE_SCORE }, NOW).kind,
+    'new',
     'a score at the lower band claims neither',
   );
   assert.ok(WHY_CLOSE_MATCH_SCORE > 0.3, 'the band sits above the typical top-card score');
 });
 
-test('buildWhyLine rotates its phrasing so cards do not repeat a sentence', () => {
+test('the note rotates its phrasing so cards do not repeat a sentence', () => {
   const item = { source: 'Stratechery', folder: 'Strategy' };
-  const lines = [0, 1, 2, 3].map(index => buildWhyLine(item, index, { liked: false, semanticScore: 0 }, NOW));
+  const lines = [0, 1, 2, 3].map(index => whyReason(item, index, { liked: false, semanticScore: 0 }, NOW).text);
   assert.equal(new Set(lines).size, 4);
-  assert.equal(buildWhyLine(item, 4, { liked: false, semanticScore: 0 }, NOW), lines[0], 'the rotation wraps');
+  assert.equal(whyReason(item, 4, { liked: false, semanticScore: 0 }, NOW).text, lines[0], 'the rotation wraps');
 });
 
 // ---------------------------------------------------------------------------
@@ -907,4 +907,17 @@ test('buildDeterministicDigest never returns more than the requested edition siz
   const digest = buildDeterministicDigest(ranked, { itemCount: 5, serendipityDial: 100, maxPerSource: 2, nowMs: NOW });
   assert.equal(digest.length, 5);
   assert.equal(new Set(digest.map(item => item.id)).size, 5, 'no duplicate cards');
+});
+
+test('a note carries the kind it was built from, so a card can show evidence and skip its masthead', () => {
+  const item = { id: 'a', title: 'Async runtimes on a budget', source: 'Systems Weekly', folder: 'Systems', publishedAtMs: NOW };
+
+  assert.equal(whyReason(item, 0, { liked: true, semanticScore: 0 }, NOW).kind, 'liked');
+  assert.equal(whyReason(item, 0, { liked: false, interest: 'Rust', semanticScore: 0 }, NOW).kind, 'interest');
+  assert.equal(whyReason(item, 0, { liked: false, semanticScore: WHY_CLOSE_MATCH_SCORE + 0.01 }, NOW).kind, 'close');
+  assert.equal(whyReason(item, 0, { liked: false, semanticScore: WHY_SHARES_SHAPE_SCORE + 0.01 }, NOW).kind, 'shape');
+
+  const unexplained = whyReason(item, 0, { liked: false, semanticScore: 0 }, NOW);
+  assert.equal(unexplained.kind, 'new', 'a story nothing yet explains is only new');
+  assert.ok(unexplained.text.length > 0);
 });
