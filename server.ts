@@ -22,6 +22,7 @@ import {
   buildExposurePenalty,
   whyReason,
   finishedLikeVotes,
+  localSemanticMatches,
   localSemanticScores,
   maxPerSourceFor,
   scoreCandidates,
@@ -29,9 +30,13 @@ import {
   freshCandidates,
   rebuildCandidates,
   stableJitter,
+  substanceFactor,
+  substanceShare,
   withinDigestWindow,
+  type SemanticMatch,
   type SemanticVoteExample,
 } from './lib/ranking';
+import type { WhyDetail, WhyMatch } from './lib/whyDetail';
 import { parseOpmlText } from './lib/opml';
 import { normalizeFeedUrl } from './lib/sourceDedupe';
 import { ARTICLE_BODY_CLEANER_VERSION, articleLooksIncomplete, cleanHtml, htmlToReadableText, trimSummaryFurniture } from './lib/markup';
@@ -1615,16 +1620,22 @@ async function startServer() {
       // likes: the engine learns their shape even when the reader never thumbed anything. They
       // share the example budget, never double up an explicit vote, and count from when they
       // were read.
+      // Finished reads are likes with a different origin: the evidence sheet says "read to the
+      // end" for these and "upvoted" for a thumb, so their ids are kept apart before they join
+      // the pool the engine learns from.
+      const finishedReadIds = new Set<string>();
       if (feedbackExamples.length < 40) {
         const readingPoolById = new Map<string, any>(candidatePool.map(item => [item.id, item]));
         const knownVoteIds = new Set(feedbackExamples.map(entry => entry.id));
-        feedbackExamples.push(...finishedLikeVotes(
+        const finishedVotes = finishedLikeVotes(
           body.readingStats,
           readingPoolById,
           knownVoteIds,
           40 - feedbackExamples.length,
           digestNowMs,
-        ));
+        );
+        finishedVotes.forEach(vote => finishedReadIds.add(vote.id));
+        feedbackExamples.push(...finishedVotes);
       }
 
       // Downvoted articles are dropped outright. Interest-level "less" chips only down-weight
@@ -1664,17 +1675,17 @@ async function startServer() {
         });
       }
 
-      // Provider-free semantic ranking: votes change the digest even with no API key.
-      const semanticScores = new Map<string, number>();
-      if (feedbackExamples.length > 0 && candidatePool.length > 0) {
-        localSemanticScores(feedbackExamples, candidatePool, digestNowMs).forEach((value, key) => {
-          semanticScores.set(key, value);
-        });
-      }
+      // Provider-free semantic ranking: votes change the digest even with no API key. The evidence
+      // behind each score — which liked or disliked piece it matched — comes from the same pass,
+      // so showing the reader why costs no extra comparison.
+      const semanticMatches = localSemanticMatches(feedbackExamples, candidatePool, digestNowMs);
+      const localScores = localSemanticScores(feedbackExamples, candidatePool, digestNowMs, semanticMatches);
+      const semanticScores = new Map<string, number>(localScores);
 
       // Optional provider embeddings sharpen those scores; they never silently replace them.
       let providerSemanticMatches = 0;
       const semanticItems = candidatePool.slice(0, 80);
+      const providerScoresById = new Map<string, number>();
       if (embeddingProvider !== 'none' && feedbackExamples.length > 0 && semanticItems.length > 0) {
         try {
           const feedbackTexts = feedbackExamples.map(entry => composeVoteText(entry));
@@ -1689,7 +1700,8 @@ async function startServer() {
             const providerScore = providerScores[index] || 0;
             const itemId = semanticItems[index]?.id;
             if (!itemId) return;
-            const localScore = semanticScores.get(itemId) || 0;
+            const localScore = localScores.get(itemId) || 0;
+            providerScoresById.set(itemId, providerScore);
             semanticScores.set(itemId, blendSemanticScores(providerScore, localScore));
             providerSemanticMatches += 1;
           });
@@ -1708,6 +1720,46 @@ async function startServer() {
         exposurePenalty,
       });
 
+      // The evidence behind one card: the numbers the engine scored with, the pieces they came
+      // from, and what the feed's own text did to the match. Built once per candidate and carried
+      // with the card, so the reader can open it when a pick is questioned.
+      const whyDetailFor = (entry: any): WhyDetail | undefined => {
+        const id = String(entry?.id || '');
+        if (!id) return undefined;
+        const match = semanticMatches.get(id);
+        const interest = String(entry._interest || '');
+        const liked = moreIds.includes(id);
+        // A card nothing explains yet — no vote compared with it, no topic matched — has no
+        // evidence to show. Its note already says it is new, and that is the whole story.
+        if (!match?.matched && !match?.avoided && !interest && !liked) return undefined;
+
+        const whyMatch = (candidate?: SemanticMatch): WhyMatch | undefined => candidate ? {
+          title: candidate.title,
+          source: candidate.source,
+          similarity: candidate.similarity,
+          atMs: digestNowMs - candidate.ageMs,
+          via: finishedReadIds.has(candidate.id) ? 'finished' : 'vote',
+        } : undefined;
+
+        const blended = semanticScores.get(id);
+        const local = localScores.get(id);
+        const provider = providerScoresById.get(id);
+        const share = substanceShare(entry);
+        return {
+          similarity: typeof blended === 'number' && Number.isFinite(blended) ? blended : 0,
+          score: Number(entry._semantic) || 0,
+          local: typeof local === 'number' ? local : undefined,
+          provider: typeof provider === 'number' ? provider : undefined,
+          matched: whyMatch(match?.matched),
+          avoided: whyMatch(match?.avoided),
+          substance: share,
+          discount: 1 - substanceFactor(share),
+          interest: interest || undefined,
+          liked,
+          publishedAtMs: Number(entry.publishedAtMs) > 0 ? Number(entry.publishedAtMs) : undefined,
+        };
+      };
+
       // Assign a distinct editorial reason per card, in final ranked order. The reason travels with
       // the kind it was built from, so the front page can show the notes that say something its
       // own cards do not already print.
@@ -1719,6 +1771,7 @@ async function startServer() {
         });
         entry.why = reason.text;
         entry.whyKind = reason.kind;
+        entry.whyDetail = whyDetailFor(entry);
       });
 
       let rankedItems = scoredPool.map(({ _score, _semantic, _interest, _less, ...rest }: any) => rest);

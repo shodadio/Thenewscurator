@@ -210,13 +210,40 @@ export const substanceShare = (item: { summary?: string; fullText?: string }): n
 export const substanceFactor = (share: number): number =>
   SEMANTIC_SUBSTANCE_FLOOR + (1 - SEMANTIC_SUBSTANCE_FLOOR) * Math.max(0, Math.min(1, share));
 
-export const localSemanticScores = (
+// The example behind one side of a score, kept so the reader can be shown the evidence and not
+// only the sentence it produced: which piece matched, how close the two documents actually are,
+// and how much the vote's age had already taken off that closeness.
+export interface SemanticMatch {
+  id: string;
+  title: string;
+  source?: string;
+  // Raw cosine between the two documents, before the vote's age is applied.
+  similarity: number;
+  // Similarity after decay: the number the score was built from.
+  weight: number;
+  ageMs: number;
+}
+
+export interface SemanticMatchDetail {
+  positive: number;
+  negative: number;
+  matched?: SemanticMatch;
+  avoided?: SemanticMatch;
+}
+
+// The same comparison localSemanticScores makes, keeping the example that won on each side. The
+// table is keyed by candidate id, so a caller that wants both the score and its evidence builds
+// this once and hands it to localSemanticScores instead of measuring the corpus twice.
+//
+// An example with no term in common says nothing about a candidate, so it is not kept as a
+// match: a named piece behind a zero-similarity pick would be a false confession.
+export const localSemanticMatches = (
   feedback: SemanticVoteExample[],
   candidates: SemanticCandidate[],
   nowMs: number = Date.now(),
-): Map<string, number> => {
-  const scores = new Map<string, number>();
-  if (feedback.length === 0 || candidates.length === 0) return scores;
+): Map<string, SemanticMatchDetail> => {
+  const details = new Map<string, SemanticMatchDetail>();
+  if (feedback.length === 0 || candidates.length === 0) return details;
 
   const candidateTexts = candidates.map(item =>
     composeSemanticText(item, { titleEmphasis: SEMANTIC_TITLE_WEIGHT })
@@ -232,32 +259,63 @@ export const localSemanticScores = (
     .filter((entry): entry is { example: SemanticVoteExample; vector: Map<string, number> } => Boolean(entry.vector?.size));
   const positiveExamples = usableFeedback.filter(entry => entry.example.vote === 'like');
   const negativeExamples = usableFeedback.filter(entry => entry.example.vote === 'dislike');
-  if (positiveExamples.length === 0 && negativeExamples.length === 0) return scores;
+  if (positiveExamples.length === 0 && negativeExamples.length === 0) return details;
 
-  const bestSimilarity = (
+  const bestMatch = (
     candidateVector: Map<string, number>,
     examples: typeof usableFeedback,
-    halfLifeMs: number,
-  ): number => {
-    if (examples.length === 0) return 0;
-    return examples.reduce((best, { example, vector }) => {
+  ): SemanticMatch | undefined => {
+    let best: SemanticMatch | undefined;
+    examples.forEach(({ example, vector }) => {
+      const similarity = sparseCosine(candidateVector, vector);
+      if (similarity <= 0) return;
       const timestamp = Number.isFinite(example.timestamp) ? example.timestamp : nowMs;
-      const recency = feedbackDecay(nowMs - timestamp, halfLifeMs);
-      return Math.max(best, sparseCosine(candidateVector, vector) * recency);
-    }, 0);
+      const ageMs = Math.max(0, nowMs - timestamp);
+      const weight = similarity * feedbackDecay(ageMs, SPARSE_FEEDBACK_HALF_LIFE_MS);
+      // Ties keep the earlier example, as the maximum the old reduce took did.
+      if (best && weight <= best.weight) return;
+      best = {
+        id: String(example.id || ''),
+        title: String(example.title || '').slice(0, 160),
+        source: example.source ? String(example.source).slice(0, 120) : undefined,
+        similarity,
+        weight,
+        ageMs,
+      };
+    });
+    return best;
   };
 
   vectors.slice(0, candidates.length).forEach((vector, index) => {
     const candidate = candidates[index];
     if (!candidate || !candidate.id) return;
-    const positiveSimilarity = bestSimilarity(vector, positiveExamples, SPARSE_FEEDBACK_HALF_LIFE_MS);
-    const negativeSimilarity = bestSimilarity(vector, negativeExamples, SPARSE_FEEDBACK_HALF_LIFE_MS);
-    // No conditional halving: an unrelated dislike must not rescale every liked topic. How much
-    // article stands behind the match is applied once, when the weights are added up.
-    const score = clampSemanticScore(positiveSimilarity - negativeSimilarity);
-    if (Number.isFinite(score)) scores.set(candidate.id, score);
+    const matched = bestMatch(vector, positiveExamples);
+    const avoided = bestMatch(vector, negativeExamples);
+    details.set(candidate.id, {
+      positive: matched?.weight || 0,
+      negative: avoided?.weight || 0,
+      matched,
+      avoided,
+    });
   });
 
+  return details;
+};
+
+export const localSemanticScores = (
+  feedback: SemanticVoteExample[],
+  candidates: SemanticCandidate[],
+  nowMs: number = Date.now(),
+  details?: Map<string, SemanticMatchDetail>,
+): Map<string, number> => {
+  const scores = new Map<string, number>();
+  const table = details ?? localSemanticMatches(feedback, candidates, nowMs);
+  // No conditional halving: an unrelated dislike must not rescale every liked topic. How much
+  // article stands behind the match is applied once, when the weights are added up.
+  table.forEach((detail, id) => {
+    const score = clampSemanticScore(detail.positive - detail.negative);
+    if (Number.isFinite(score)) scores.set(id, score);
+  });
   return scores;
 };
 

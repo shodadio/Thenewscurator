@@ -33,6 +33,7 @@ import { SettingsSection } from './components/SettingsSection';
 import { SourceDescription } from './components/SourceDescription';
 import { SourceFeedLink } from './components/SourceFeedLink';
 import { StoryVideo } from './components/StoryVideo';
+import { StoryWhyDetail } from './components/StoryWhyDetail';
 import { NewBuildPrompt } from './components/NewBuildPrompt';
 import { BuildIdentity } from './components/BuildIdentity';
 import { readVideoEmbed, type VideoEmbed } from '../lib/videoEmbed';
@@ -4725,10 +4726,16 @@ export default function App() {
               />
             )}
 
-            {hasCuratorNote(selectedArticle.why) && (
+            {(hasCuratorNote(selectedArticle.why) || selectedArticle.whyDetail) && (
               <div className="reader-note font-sans mt-8">
-                <div className="reader-accent text-[0.75rem] font-semibold">The News Curator’s note</div>
-                <p className="reader-ink mt-2 text-[0.94rem] italic leading-relaxed opacity-85">{selectedArticle.why}</p>
+                {hasCuratorNote(selectedArticle.why) && (
+                  <>
+                    <div className="reader-accent text-[0.75rem] font-semibold">The News Curator’s note</div>
+                    <p className="reader-ink mt-2 text-[0.94rem] italic leading-relaxed opacity-85">{selectedArticle.why}</p>
+                  </>
+                )}
+                {/* The evidence the note's sentence was built from, one tap away. */}
+                {selectedArticle.whyDetail && <StoryWhyDetail detail={selectedArticle.whyDetail} />}
               </div>
             )}
 

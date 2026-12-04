@@ -546,6 +546,70 @@ body {
   border-top: 1px solid var(--reader-line);
 }
 
+/* The evidence behind a pick sits under the note, folded: one quiet line until the reader asks,
+   then the numbers and the pieces they came from, in the same ink as the page. */
+.reader-why {
+  margin-top: 0.6rem;
+}
+
+.reader-why > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.5rem;
+  padding-right: 0.1rem;
+  cursor: pointer;
+  list-style: none;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--reader-accent);
+}
+
+.reader-why > summary::-webkit-details-marker {
+  display: none;
+}
+
+/* A drawn chevron, so opening the sheet is a turn rather than a jump. */
+.reader-why > summary::after {
+  content: '';
+  width: 0.42rem;
+  height: 0.42rem;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: translateY(-0.12rem) rotate(45deg);
+  transition: transform 160ms ease;
+}
+
+.reader-why[open] > summary::after {
+  transform: translateY(0.12rem) rotate(-135deg);
+}
+
+.reader-why-rows {
+  display: grid;
+  gap: 0.65rem;
+  margin: 0.15rem 0 0.3rem;
+}
+
+.reader-why-row {
+  display: grid;
+  gap: 0.1rem;
+}
+
+.reader-why-label {
+  font-size: 0.64rem;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--reader-muted);
+}
+
+.reader-why-value {
+  margin: 0;
+  font-size: 0.84rem;
+  line-height: 1.55;
+  color: var(--reader-ink);
+}
+
 /* A video the piece carries. It keeps the article's measure and its corners, so a player reads
    as part of the page rather than as a box pasted into it. The frame and the still share one
   16:9 box, because a player that changes the page's height when it loads moves the words under
