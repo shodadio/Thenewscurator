@@ -14,6 +14,7 @@ import {
   denseFeedbackScores,
   feedbackDecay,
   finishedLikeVotes,
+  localSemanticMatches,
   localSemanticScores,
   matchesInterest,
   maxPerFolderFor,
@@ -225,6 +226,71 @@ test('localSemanticScores ranks a liked topic above an unrelated one', () => {
     { id: 'cook', title: 'Sourdough starter', summary: 'flour hydration' },
   ], NOW);
   assert.ok((scores.get('rust') || 0) > (scores.get('cook') || 0));
+});
+
+test('the engine can name the piece behind a match, not only its score', () => {
+  const feedback = [
+    vote({ id: 'liked_rust', title: 'Rust memory safety', text: 'rust memory safety borrow checker' }),
+    vote({ id: 'liked_garden', title: 'Garden compost', text: 'gardening tomatoes compost soil' }),
+  ];
+  const candidates = [
+    { id: 'rust', title: 'Rust memory safety', summary: 'borrow checker' },
+    { id: 'bread', title: 'Sourdough starter', summary: 'flour hydration' },
+  ];
+  const details = localSemanticMatches(feedback, candidates, NOW);
+  const rust = details.get('rust');
+
+  assert.equal(rust?.matched?.id, 'liked_rust', 'the liked piece whose words matched is named');
+  assert.equal(rust?.matched?.title, 'Rust memory safety');
+  assert.ok((rust?.matched?.similarity || 0) > 0.3, `a shared headline is a close match, got ${rust?.matched?.similarity}`);
+  assert.equal(rust?.negative, 0, 'no dislike was compared');
+  approx(rust?.positive || 0, localSemanticScores(feedback, candidates, NOW).get('rust') || 0, 'the evidence and the score agree');
+  assert.equal(details.get('bread')?.matched, undefined, 'a piece nothing matched names nobody');
+});
+
+test('the age of a vote decides which liked piece is named', () => {
+  const text = 'nvidia chips datacenter gpu';
+  const feedback = [
+    vote({ id: 'fresh', title: 'Nvidia chips', text, timestamp: NOW - DAY }),
+    vote({ id: 'stale', title: 'Nvidia chips', text, timestamp: NOW - 3 * 365 * DAY }),
+  ];
+  const candidates = [{ id: 'c', title: 'Nvidia chips', summary: 'gpu datacenter' }];
+  const matched = localSemanticMatches(feedback, candidates, NOW).get('c')?.matched;
+
+  assert.equal(matched?.id, 'fresh', 'the recent vote is the one that counted');
+  assert.equal(matched?.ageMs, DAY);
+  assert.ok((matched?.weight || 0) < (matched?.similarity || 0), 'the weight is the similarity after decay');
+});
+
+test('a disliked piece is kept as the one a pick was pulled away from', () => {
+  const feedback = [
+    vote({ id: 'liked', vote: 'like', title: 'Rust memory safety', text: 'rust memory safety borrow checker' }),
+    vote({ id: 'hated', vote: 'dislike', title: 'Crypto tokens', text: 'crypto tokens speculation airdrop' }),
+  ];
+  const details = localSemanticMatches(feedback, [
+    { id: 'mixed', title: 'Token speculation', summary: 'crypto tokens and rust borrow checker' },
+  ], NOW);
+  const detail = details.get('mixed');
+
+  assert.equal(detail?.matched?.id, 'liked');
+  assert.equal(detail?.avoided?.id, 'hated');
+  assert.ok((detail?.negative || 0) > 0, 'the dislike still counted against it');
+});
+
+test('the evidence table is the same pass the score is read from', () => {
+  const feedback = [vote({ text: 'quantum error correction qubits' })];
+  const candidates = [{ id: 'q', title: 'Quantum error correction', summary: 'logical qubits' }];
+  const details = localSemanticMatches(feedback, candidates, NOW);
+  assert.deepEqual(
+    [...localSemanticScores(feedback, candidates, NOW, details)],
+    [...localSemanticScores(feedback, candidates, NOW)],
+    'handing the table in changes nothing about the score',
+  );
+});
+
+test('without feedback there is no evidence to name', () => {
+  assert.equal(localSemanticMatches([], [{ id: 'a', title: 'x' }], NOW).size, 0);
+  assert.equal(localSemanticMatches([vote({ text: 'x' })], [], NOW).size, 0);
 });
 
 test('localSemanticScores preserves separate liked topics instead of averaging them', () => {

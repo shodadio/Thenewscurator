@@ -1,5 +1,6 @@
 import type { WhyKind } from '../lib/ranking';
 import type { VideoEmbed } from '../lib/videoEmbed';
+import type { WhyDetail } from '../lib/whyDetail';
 
 // One story as the screens read it. It is shared by the shell and by the per-screen components,
 // so it lives beside them rather than inside the shell.
@@ -17,6 +18,10 @@ export interface DigestItem {
   // What the note was built from. The front page shows only the kinds that say something the card
   // does not already print; a note naming the source and its shelf stays in the reader.
   whyKind?: WhyKind;
+  // The evidence behind the pick: the similarity the engine measured, the pieces it came from,
+  // and what the feed's own excerpt did to the match. Absent on editions built before it existed
+  // and on cards the engine has nothing to say about.
+  whyDetail?: WhyDetail;
   summary: string;
   url: string;
   fullText: string;
