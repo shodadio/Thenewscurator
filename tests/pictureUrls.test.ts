@@ -205,6 +205,40 @@ test('the page\u2019s larger copy leads, and the body stops repeating it', () =>
   assert.ok(other.fullText.includes('chart.png'));
 });
 
+// Taken from a live BBC story the reader showed twice: the feed hands over the 240-pixel rendition
+// as its thumbnail, and the page's figure names the 3840-pixel one. Both are the same file.
+const FEED_THUMBNAIL = 'https://ichef.bbci.co.uk/ace/standard/240/cpsprodpb/0b66/live/d2376260-efff-11f1-9413-21c989950c18.jpg';
+const PAGE_COPY = 'https://ichef.bbci.co.uk/ace/standard/3840/cpsprodpb/0b66/live/d2376260-efff-11f1-9413-21c989950c18.jpg';
+
+test('a page\u2019s 4K copy of the feed\u2019s thumbnail is the same photograph', () => {
+  assert.notEqual(FEED_THUMBNAIL, PAGE_COPY, 'the addresses really do differ');
+  assert.equal(pictureIdentity(FEED_THUMBNAIL), pictureIdentity(PAGE_COPY), 'the width is not part of the picture');
+  assert.equal(samePicture(FEED_THUMBNAIL, PAGE_COPY), true);
+  assert.equal(samePicture(PAGE_COPY, FEED_THUMBNAIL), true, 'whichever way round they are compared');
+  // Another file on the same host and path stays a picture of its own, whatever its width.
+  assert.equal(samePicture(FEED_THUMBNAIL, PAGE_COPY.replace('d2376260', '0a1b2c3d')), false);
+
+  const folded = withBiggestLeadPicture({
+    bannerImage: FEED_THUMBNAIL,
+    fullText: `The first line of the piece.\n\n![A black dinghy overloaded with people](${PAGE_COPY})\n\nThe rest of the piece.`,
+  });
+  assert.equal(folded.bannerImage, PAGE_COPY, 'the page\u2019s copy leads');
+  assert.equal(folded.fullText.includes('3840'), false, 'the body no longer draws it');
+  assert.equal(folded.fullText, 'The first line of the piece.\n\nThe rest of the piece.');
+});
+
+test('the largest renditions a page serves name a size, not part of the picture', () => {
+  const at = (width: number) => `https://ichef.bbci.co.uk/ace/standard/${width}/cpsprodpb/0b66/live/lead.jpg`;
+  for (const width of [240, 976, 1600, 1920, 2160, 2560, 2880, 3840, 4096, 5120]) {
+    assert.equal(
+      pictureIdentity(at(width)),
+      'ichef.bbci.co.uk/ace/standard/cpsprodpb/0b66/live/lead.jpg',
+      `${width} is a rendition of the picture, not part of its identity`,
+    );
+    assert.equal(declaredPictureWidth(at(width)), width, `${width} is read back as the width it names`);
+  }
+});
+
 test('a version 1 address is widened but never decoded a second time', () => {
   const stored = {
     id: 'e',

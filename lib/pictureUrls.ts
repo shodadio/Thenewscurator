@@ -72,6 +72,13 @@ const RENDITION_WIDTHS = new Set([
   440, 460, 480, 500, 512, 540, 560, 576, 600, 620, 624, 640, 650, 660, 680, 700, 720, 750, 760,
   768, 780, 800, 840, 880, 900, 920, 960, 976, 1000, 1024, 1080, 1100, 1120, 1200, 1240, 1280,
   1320, 1400, 1440, 1500, 1536, 1600, 1700, 1800, 1920, 2000, 2048,
+  // The largest copy a page offers is not a column width but a 4K panel, a laptop's retina
+  // resolution or the publisher's own biggest asset — the BBC writes `standard/3840` in the src of
+  // a figure while its feed hands over `standard/240` of the same file. Both are renditions of one
+  // photograph; leaving these out made the page's copy look like a second picture, so the reader
+  // drew the same image above the byline and again at the top of the text.
+  2160, 2400, 2432, 2560, 2732, 2880, 3000, 3200, 3440, 3600, 3840, 4000, 4096, 4320, 4800,
+  5120, 5760, 7680,
 ]);
 
 // A compound segment ("599x399!") is a rendition written with its height; no id has that shape.
