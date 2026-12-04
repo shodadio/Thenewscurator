@@ -42,6 +42,15 @@ const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
+// The line where a pick stops resembling anything the reader voted on. It is the same line the
+// note uses to say a story "shares the shape" of what you liked, restated here so the sheet does
+// not drag the whole ranking engine into the browser bundle; a test pins the two together.
+// Below it the blended score rounds to 0.00 and the nearest vote merely shares a few words, so the
+// sheet says there is nothing to compare rather than quoting the coincidence as evidence.
+export const WHY_RESEMBLANCE_SCORE = 0.18;
+
+const NOTHING_RESEMBLES = 'Nothing you have upvoted or downvoted reads like this yet.';
+
 // Age as a reader would say it. A future stamp (timezone drift in a feed) reads as "just now"
 // rather than as a negative age.
 export function relativeAge(ageMs: number): string {
@@ -88,28 +97,34 @@ export function whyDetailRows(detail: WhyDetail | undefined, nowMs: number = Dat
   const similarity = Number(detail.similarity);
   const score = Number(detail.score);
   const hasSimilarity = Number.isFinite(similarity) && similarity > 0;
+  // Above this line the number is evidence and the named pieces are worth quoting. At or below it
+  // there is no resemblance to show, so the row carries a sentence instead of a score that reads
+  // as 0.00, and neither the cut nor the closest votes are offered as if they explained anything.
+  const resembles = hasSimilarity && similarity > WHY_RESEMBLANCE_SCORE;
   const provider = Number(detail.provider);
   const local = Number(detail.local);
 
   if (hasSimilarity) {
-    const value = Number.isFinite(provider) && Number.isFinite(local)
-      ? `${scoreLabel(similarity)} of 1 — ${scoreLabel(provider)} from the matching service and ${scoreLabel(local)} from the built-in engine, blended.`
-      : `${scoreLabel(similarity)} of 1 — how closely this reads like the pieces you liked.`;
+    const value = !resembles
+      ? NOTHING_RESEMBLES
+      : Number.isFinite(provider) && Number.isFinite(local)
+        ? `${scoreLabel(similarity)} of 1 — ${scoreLabel(provider)} from the matching service and ${scoreLabel(local)} from the built-in engine, blended.`
+        : `${scoreLabel(similarity)} of 1 — how closely this reads like the pieces you liked.`;
     rows.push({ label: 'Semantic match', value });
   }
 
   const discount = Number(detail.discount);
-  if (hasSimilarity && Number.isFinite(discount) && discount >= 0.02) {
+  if (resembles && Number.isFinite(discount) && discount >= 0.02) {
     rows.push({
       label: 'Match cut',
       value: `${Math.round(discount * 100)}% — the feed carried only part of the piece, so the match was cut to ${scoreLabel(score)}.`,
     });
   }
 
-  if (detail.matched && Number(detail.matched.similarity) > 0) {
+  if (resembles && detail.matched && Number(detail.matched.similarity) > 0) {
     rows.push({ label: 'Closest like', value: matchLine(detail.matched, nowMs, 'like') });
   }
-  if (detail.avoided && Number(detail.avoided.similarity) > 0.02) {
+  if (resembles && detail.avoided && Number(detail.avoided.similarity) > 0.02) {
     rows.push({ label: 'Closest dislike', value: matchLine(detail.avoided, nowMs, 'dislike') });
   }
 
