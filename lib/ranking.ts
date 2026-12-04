@@ -539,24 +539,40 @@ export const clusterStories = (
   return clusters.map(cluster => ({ lead: cluster.lead, angles: cluster.angles }));
 };
 
-// Greedy selection that avoids one prolific feed taking over the whole digest.
+// How many of an edition's places one shelf may take. The edition is divided between the shelves the
+// reader follows, so a reader who votes heavily on one subject does not lose another subject's last
+// card. A reader with one subject gets a cap as wide as the edition — the rule exists to stop one
+// subject crowding the others out, never to dilute a reader who reads one thing. Two is the floor,
+// the same one the per-feed cap uses, so a reader who follows more shelves than the edition has
+// places still has room for a second card from a favourite.
+export const maxPerFolderFor = (itemCount: number, followedFolders: number): number => {
+  const share = Math.ceil(Math.max(1, itemCount) / Math.max(1, followedFolders));
+  return Math.max(2, share);
+};
+
+// Greedy selection that avoids one prolific feed, or one shelf, taking over the whole digest.
 export const selectDiverse = (
   ranked: any[],
   count: number,
   maxPerSource: number,
   priority: any[] = [],
+  maxPerFolder?: number,
 ): any[] => {
   if (count <= 0) return [];
   const chosen: any[] = [];
   const usedIds = new Set<string>();
   const perSource = new Map<string, number>();
+  const perFolder = new Map<string, number>();
 
   const add = (item: any, enforceCap: boolean) => {
     if (chosen.length >= count || !item || !item.id || usedIds.has(item.id)) return;
     const key = item.source || 'Unknown';
     if (enforceCap && (perSource.get(key) || 0) >= maxPerSource) return;
+    const folder = String(item.folder || '');
+    if (enforceCap && maxPerFolder !== undefined && folder && (perFolder.get(folder) || 0) >= maxPerFolder) return;
     usedIds.add(item.id);
     perSource.set(key, (perSource.get(key) || 0) + 1);
+    if (folder) perFolder.set(folder, (perFolder.get(folder) || 0) + 1);
     chosen.push(item);
   };
 
@@ -864,10 +880,19 @@ export function buildDeterministicDigest(rankedItems: any[], options: DigestSele
   }
 
   const stretchIds = new Set(stretchItems.map(item => item.id));
+  const regularCount = Math.max(0, options.itemCount - stretchItems.length);
+  // The edition divides its places between the shelves the reader follows. This is the fix for the
+  // crowding the vote-cap probe measured, where 28 extra votes on one broad subject left the smallest
+  // subject with no card at all — the scores were right and the edition still lost a subject, because
+  // nothing was counting places per shelf. It changes what is selected, never what a card scores, so
+  // the ranking numbers stay where they were; a shelf that published nothing today simply gives its
+  // share back, through the fill that ignores both caps when the edition would otherwise be short.
   const regular = selectDiverse(
     storyItems.filter(item => !stretchIds.has(item.id)),
-    Math.max(0, options.itemCount - stretchItems.length),
-    options.maxPerSource
+    regularCount,
+    options.maxPerSource,
+    [],
+    maxPerFolderFor(regularCount, familiarFolders.size),
   );
   return [...regular, ...stretchItems].slice(0, options.itemCount);
 }

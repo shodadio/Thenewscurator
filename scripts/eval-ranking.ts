@@ -38,7 +38,7 @@ const MIN_MRR = 1;
 const MIN_PAIR_RATE = 1;
 const MIN_STUB_HEAVY_PRECISION = 1;
 const MIN_SUBJECTS_TODAY = 3;
-const MIN_SUBJECTS_AT_BUDGET = 2;
+const MIN_SUBJECTS_AT_BUDGET = 3;
 
 const rank = (pool: EvalCandidate[], nowMs: number, profile: SemanticVoteExample[] = EVAL_PROFILE) => {
   const semanticScores = localSemanticScores(profile, pool, nowMs);
@@ -86,10 +86,9 @@ const stubHeavyPrecision =
 // while the edition quietly drops a subject. This counts how many of the three hold at least one
 // place, first in today's edition, then with the reader at the full 40-vote budget: the case
 // scripts/probe-vote-cap.ts measured, where 28 further votes on one broad subject evict nothing yet
-// cost the smallest subject its only card. Measured baseline today: 3 of 3 plainly, 2 of 3 at the
-// budget. The floors record that, so a change that costs a second subject fails the run; when a
-// ranking change wins the crowded-out subject its place back, raise the budget floor to 3 rather
-// than leaving it where the crowding left it.
+// cost the smallest subject its only card. That measured 2 of 3 at the budget until the edition began
+// dividing its places between the shelves the reader follows; it now holds all three, so both floors
+// are three. A change that costs any subject its place fails the run.
 const FOLLOWED_FOLDERS = ['Policy', 'Systems', 'Baking'];
 const BUDGET_VOTES = 40;
 const BUDGET_HOUR_MS = 60 * 60 * 1000;

@@ -21,31 +21,36 @@ const vote = (
   title: string,
   text: string,
   ageDays: number,
+  folder: string,
 ): SemanticVoteExample => ({
   id,
   vote: kind,
   title,
   text,
   timestamp: EVAL_NOW - ageDays * DAY,
+  // A vote is recorded from a card, so it carries the shelf that card was filed on. The reader here
+  // is the same: without the shelf the engine can only see the subjects of whichever votes happen
+  // to be newest, which is not how the app records them.
+  folder,
 });
 
 export const EVAL_PROFILE: SemanticVoteExample[] = [
   // AI policy and safety.
-  vote('l1', 'like', 'Brussels drafts AI liability rules', 'ai liability rules model providers compliance enforcement brussels', 1),
-  vote('l2', 'like', 'Model safety testing becomes mandatory', 'model safety testing mandatory frontier labs evaluations red teaming', 3),
-  vote('l3', 'like', 'Open weights debate reaches Washington', 'open weights policy model release licensing washington', 5),
+  vote('l1', 'like', 'Brussels drafts AI liability rules', 'ai liability rules model providers compliance enforcement brussels', 1, 'Policy'),
+  vote('l2', 'like', 'Model safety testing becomes mandatory', 'model safety testing mandatory frontier labs evaluations red teaming', 3, 'Policy'),
+  vote('l3', 'like', 'Open weights debate reaches Washington', 'open weights policy model release licensing washington', 5, 'Policy'),
   // Rust and systems programming.
-  vote('l4', 'like', 'Borrow checker lessons from a rewrite', 'rust borrow checker ownership memory safety rewrite compiler', 7),
-  vote('l5', 'like', 'Async runtimes compared', 'rust async runtime tokio executor futures performance', 9),
-  vote('l6', 'like', 'Zero-copy parsing in practice', 'rust zero copy parser lifetimes memory performance', 12),
+  vote('l4', 'like', 'Borrow checker lessons from a rewrite', 'rust borrow checker ownership memory safety rewrite compiler', 7, 'Systems'),
+  vote('l5', 'like', 'Async runtimes compared', 'rust async runtime tokio executor futures performance', 9, 'Systems'),
+  vote('l6', 'like', 'Zero-copy parsing in practice', 'rust zero copy parser lifetimes memory performance', 12, 'Systems'),
   // Bread baking.
-  vote('l7', 'like', 'A drier starter for better loaves', 'sourdough starter hydration flour fermentation loaf oven', 14),
-  vote('l8', 'like', 'Shaping wet dough by hand', 'dough shaping hydration flour gluten loaf baking', 17),
-  vote('l9', 'like', 'Why your crumb is gummy', 'crumb gummy sourdough fermentation flour baking loaf', 20),
+  vote('l7', 'like', 'A drier starter for better loaves', 'sourdough starter hydration flour fermentation loaf oven', 14, 'Baking'),
+  vote('l8', 'like', 'Shaping wet dough by hand', 'dough shaping hydration flour gluten loaf baking', 17, 'Baking'),
+  vote('l9', 'like', 'Why your crumb is gummy', 'crumb gummy sourdough fermentation flour baking loaf', 20, 'Baking'),
   // Crypto speculation, disliked.
-  vote('d1', 'dislike', 'Token airdrop season returns', 'token airdrop crypto wallet yield farming speculation', 2),
-  vote('d2', 'dislike', 'Memecoin pumps and influencer wallets', 'memecoin influencer crypto prices speculation', 6),
-  vote('d3', 'dislike', 'Another crypto lender halts withdrawals', 'crypto lender withdrawals custody speculation', 11),
+  vote('d1', 'dislike', 'Token airdrop season returns', 'token airdrop crypto wallet yield farming speculation', 2, 'Markets'),
+  vote('d2', 'dislike', 'Memecoin pumps and influencer wallets', 'memecoin influencer crypto prices speculation', 6, 'Markets'),
+  vote('d3', 'dislike', 'Another crypto lender halts withdrawals', 'crypto lender withdrawals custody speculation', 11, 'Markets'),
 ];
 
 let index = 0;
