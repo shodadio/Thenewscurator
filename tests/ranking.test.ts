@@ -16,6 +16,7 @@ import {
   finishedLikeVotes,
   localSemanticScores,
   matchesInterest,
+  maxPerFolderFor,
   maxPerSourceFor,
   recencyWeight,
   scoreCandidates,
@@ -920,4 +921,41 @@ test('a note carries the kind it was built from, so a card can show evidence and
   const unexplained = whyReason(item, 0, { liked: false, semanticScore: 0 }, NOW);
   assert.equal(unexplained.kind, 'new', 'a story nothing yet explains is only new');
   assert.ok(unexplained.text.length > 0);
+});
+
+test('a shelf takes only its share of the edition, so one subject cannot crowd another out', () => {
+  const ranked = [
+    { id: 'p1', source: 'A', folder: 'Policy' },
+    { id: 'p2', source: 'B', folder: 'Policy' },
+    { id: 'p3', source: 'C', folder: 'Policy' },
+    { id: 's1', source: 'D', folder: 'Systems' },
+    { id: 'b1', source: 'E', folder: 'Baking' },
+  ];
+
+  const chosen = selectDiverse(ranked, 5, 5, [], maxPerFolderFor(5, 3));
+  assert.deepEqual(
+    chosen.map(item => item.id),
+    ['p1', 'p2', 's1', 'b1', 'p3'],
+    'the third Policy card waits until the other shelves hold a place',
+  );
+});
+
+test('a reader who follows one shelf keeps it, and a thin day still fills the edition', () => {
+  const policyOnly = [
+    { id: 'p1', source: 'A', folder: 'Policy' },
+    { id: 'p2', source: 'B', folder: 'Policy' },
+    { id: 'p3', source: 'C', folder: 'Policy' },
+  ];
+
+  assert.equal(maxPerFolderFor(5, 1), 5, 'one subject is never diluted by its own rule');
+  assert.equal(maxPerFolderFor(5, 9), 2, 'more shelves than places still leaves room for a second card');
+  assert.deepEqual(
+    selectDiverse(policyOnly, 3, 5, [], maxPerFolderFor(3, 1)).map(item => item.id),
+    ['p1', 'p2', 'p3'],
+  );
+  assert.equal(
+    selectDiverse(policyOnly, 3, 5, [], 1).length,
+    3,
+    'a day whose news sits in one shelf fills the edition rather than holding to a cap it cannot meet',
+  );
 });
