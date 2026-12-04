@@ -78,9 +78,11 @@ test('two renditions of one photo are one picture', () => {
       'https://ichef.bbci.co.uk/ace/standard/240/cpsprodpb/91a2/live/lead.jpg',
       'https://ichef.bbci.co.uk/ace/standard/1600/cpsprodpb/91a2/live/lead.jpg',
     ],
+    // AP's resizing proxy gives every rendition its own hash, crop and strip flag, and names the
+    // file it is serving in the query; these two are one photograph.
     [
-      'https://dims.apnews.com/dims4/default/hash/2147483647/strip/true/crop/6000x4000+0+0/resize/599x399!/quality/90/?url=asset',
-      'https://dims.apnews.com/dims4/default/hash/2147483647/strip/true/crop/6000x4000+0+0/resize/1024x683!/quality/90/?url=asset',
+      'https://dims.apnews.com/dims4/default/0d7764a/2147483647/strip/true/crop/2851x1534+0+0/resize/240x129!/quality/90/?url=https%3A%2F%2Fassets.apnews.com%2F22%2F25%2F9576fafb%2Fap-pri.jpg',
+      'https://dims.apnews.com/dims4/default/1d91f0b/2147483647/strip/false/crop/2851x1534+0+0/resize/1024x550!/quality/90/?url=https%3A%2F%2Fassets.apnews.com%2F22%2F25%2F9576fafb%2Fap-pri.jpg',
     ],
   ];
 
@@ -98,8 +100,42 @@ test('two renditions of one photo are one picture', () => {
     pictureIdentity('https://ichef.bbci.co.uk/ace/standard/240/cpsprodpb/91a2/live/a.jpg'),
     pictureIdentity('https://ichef.bbci.co.uk/ace/standard/240/cpsprodpb/91a2/live/b.jpg'),
   );
+  assert.notEqual(
+    pictureIdentity('https://dims.apnews.com/dims4/default/0d7764a/2147483647/strip/true/crop/2851x1534+0+0/resize/240x129!/quality/90/?url=https%3A%2F%2Fassets.apnews.com%2F22%2F25%2F9576fafb%2Fa.jpg'),
+    pictureIdentity('https://dims.apnews.com/dims4/default/0d7764a/2147483647/strip/true/crop/2851x1534+0+0/resize/240x129!/quality/90/?url=https%3A%2F%2Fassets.apnews.com%2F22%2F25%2F9576fafb%2Fb.jpg'),
+  );
   assert.equal(pictureIdentity('not an address'), '');
   assert.equal(pictureIdentity(''), '');
+});
+
+test('a resizing proxy is read as the file it names, not as its own path', () => {
+  const proxy = (rendition: string) =>
+    `https://dims.apnews.com/dims4/default/${rendition}/2147483647/strip/true/crop/2851x1534+0+0/resize/1024x550!/quality/90/?url=https%3A%2F%2Fassets.apnews.com%2F22%2F25%2F9576fafb%2Fap-pri.jpg`;
+
+  assert.equal(pictureIdentity(proxy('abc1234')), pictureIdentity(proxy('def5678')));
+  // …and is the same picture as the file itself, served without the proxy.
+  assert.equal(
+    pictureIdentity(proxy('abc1234')),
+    pictureIdentity('https://assets.apnews.com/22/25/9576fafb/ap-pri.jpg'),
+  );
+  // An address that names itself is not followed for ever.
+  const looped = 'https://proxy.example/p?url=https%3A%2F%2Fproxy.example%2Fp%3Furl%3Dhttps%253A%252F%252Fproxy.example%252Fp';
+  assert.ok(pictureIdentity(looped).startsWith('proxy.example/p'));
+});
+
+test('an AP lead and its body copy are one photograph, at the larger copy', () => {
+  const rendition = (hash: string, size: string) =>
+    `https://dims.apnews.com/dims4/default/${hash}/2147483647/strip/true/crop/2851x1534+0+0/resize/${size}!/quality/90/?url=https%3A%2F%2Fassets.apnews.com%2F22%2F25%2F9576fafb%2Fap-pri.jpg`;
+  const lead = rendition('0d7764a', '599x399');
+  const bodyCopy = rendition('1d91f0b', '1024x683');
+
+  const folded = withBiggestLeadPicture({
+    bannerImage: lead,
+    fullText: `Published\n\n2 hours ago\n\n![Sir Paul Smith](${bodyCopy})\n\nThe designer said the foundation would fund a building.`,
+  });
+  assert.equal(folded.bannerImage, bodyCopy, 'the lead takes the page\u2019s larger copy');
+  assert.equal(folded.fullText.includes('1024x683'), false, 'the body no longer draws it a second time');
+  assert.equal(folded.fullText, 'Published\n\n2 hours ago\n\nThe designer said the foundation would fund a building.');
 });
 
 test('the width an address names for itself is read from either shape', () => {

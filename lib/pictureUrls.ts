@@ -86,16 +86,45 @@ const segmentWidth = (segment: string): number => {
   return RENDITION_WIDTHS.has(width) ? width : 0;
 };
 
+// A resizing proxy does not serve the file at its own address: it names the real picture inside the
+// query ("…/resize/1024x683!/quality/90/?url=https%3A%2F%2Fassets.apnews.com%2F…"). Two renditions of
+// one photograph then disagree on the proxy's own path — a hash per rendition, its own crop — while
+// pointing at the same file, which is why an AP lead and the AP body repeated one another. The
+// identity of such an address is the identity of the file it names.
+const EMBEDDED_PICTURE_FIELD = /[?&](?:url|src|image)=([^&#]+)/i;
+
+/** The address a proxy names for the file it serves, or nothing when it names none. */
+const embeddedPicture = (raw: string): string => {
+  let value = raw.match(EMBEDDED_PICTURE_FIELD)?.[1] ?? '';
+  // The named address is percent-encoded, and occasionally encoded twice.
+  for (let pass = 0; pass < 3 && value && !/^https?:\/\//i.test(value); pass += 1) {
+    try {
+      value = decodeURIComponent(value);
+    } catch {
+      return '';
+    }
+  }
+  return /^https?:\/\//i.test(value) ? value : '';
+};
+
 /** A picture's identity: its host and path, with the rendition's size taken out. */
-export function pictureIdentity(raw: string): string {
+export function pictureIdentity(raw: string, depth = 0): string {
   if (typeof raw !== 'string' || !/^https?:\/\//i.test(raw.trim())) return '';
+  const address = raw.trim();
   let parsed: URL;
   try {
-    parsed = new URL(raw.trim());
+    parsed = new URL(address);
   } catch {
     return '';
   }
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return '';
+  // A proxy's own path says nothing about the photograph; the file it names does. A depth stops an
+  // address that names itself from being followed for ever.
+  const named = depth < 2 ? embeddedPicture(address) : '';
+  if (named && named !== address) {
+    const inner = pictureIdentity(named, depth + 1);
+    if (inner) return inner;
+  }
   const path = parsed.pathname
     .split('/')
     .filter(segment => segment.length > 0 && segmentWidth(segment) === 0)
