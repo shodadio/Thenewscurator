@@ -28,6 +28,7 @@ import { LIST_PAGE_SIZE } from './paging';
 import { snapToDose } from '../lib/digestDose';
 import { DoseRow } from './components/DoseRow';
 import { displayFolder, normalizeCategoryLabels, sourceLabel } from '../lib/sourceLabels';
+import { feedCountsByCategory, withoutCategoryEverywhere } from '../lib/categoryRemoval';
 import { sourceLabelFor, sourceLabelsFor } from '../lib/sourceLabels';
 import { SettingsSection } from './components/SettingsSection';
 import { SourceDescription } from './components/SourceDescription';
@@ -2320,6 +2321,15 @@ export default function App() {
     setCategoryDraft('');
   };
 
+  // One category off every feed that files it: the reader confirms this in the sources list first,
+  // because it reaches feeds the open editor does not show.
+  const removeCategoryEverywhere = (category: string) => {
+    const { sources: nextSources, removedFrom } = withoutCategoryEverywhere(sources, category);
+    if (removedFrom === 0) return;
+    setSources(nextSources);
+    showToast(`Removed “${category}” from ${removedFrom} ${removedFrom === 1 ? 'feed' : 'feeds'}`);
+  };
+
   const handleDeleteSource = (id: string) => {
     if (pendingDeleteId !== id) {
       setPendingDeleteId(id);
@@ -4047,6 +4057,7 @@ export default function App() {
     ...sourceFolders,
     ...sources.flatMap(src => normalizeCategoryLabels(src.categories, src.folder)),
   ])).sort((a, b) => a.localeCompare(b));
+  const categoryFeedCounts = feedCountsByCategory(sources);
   // Only the failures that will not fix themselves are offered for a bulk delete; a site that is
   // merely quiet today keeps its place until the reader decides.
   const deadFailedSources = sources.filter(src => src.status === 'failing' && explainFeedFailure(src.failingReason).likelyDead);
@@ -5886,6 +5897,8 @@ export default function App() {
             setCategoryEditorSourceId={setCategoryEditorSourceId}
             addSourceCategory={addSourceCategory}
             toggleSourceCategory={toggleSourceCategory}
+            categoryFeedCounts={categoryFeedCounts}
+            removeCategoryEverywhere={removeCategoryEverywhere}
             pendingDeleteId={pendingDeleteId}
             pendingDeadDelete={pendingDeadDelete}
             setPendingDeadDelete={setPendingDeadDelete}
