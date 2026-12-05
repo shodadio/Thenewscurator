@@ -2659,6 +2659,14 @@ export default function App() {
     readTime: decodeEntities(item.readTime || ''),
   });
 
+  // The line reads as one sentence at either width. A phone hides the read time to keep the card
+  // short, so its commas are worked out without it; sharing a string left the status opening the
+  // line with a comma of its own.
+  const bylineMetaFor = (byline: { author: string; readTime: string }, status: string) => ({
+    phone: [byline.author, status].filter(Boolean).join(', '),
+    wide: [byline.author, byline.readTime, status].filter(Boolean).join(', '),
+  });
+
   const getShortSourceTitle = (title: string): string => {
     if (!title) return '';
     let clean = title.trim();
@@ -3414,6 +3422,7 @@ export default function App() {
     // without looking the publication up in Sources.
     const label = sourceLabelFor(item, sourceLabels);
     const status = actions.isReadThrough ? 'Read through' : actions.isClicked ? actions.openedLabel : '';
+    const meta = bylineMetaFor(byline, status);
     const sourceIcon = getSourceAvatar(item.url);
 
     return (
@@ -3476,19 +3485,24 @@ export default function App() {
 
         <p className="mt-2 line-clamp-2 text-[0.95rem] leading-[1.55] text-[#6f675c]">{standfirst(item)}</p>
 
-        <p className="mt-3 text-[12px] text-[#6f675c]">
-          {byline.author}
-          {byline.readTime && <span className="hidden sm:inline">{byline.author ? ', ' : ''}{byline.readTime}</span>}
-          {status ? `, ${status}` : ''}
-        </p>
+        {/* A read time with no author leaves nothing a phone can show, so the line hides there. */}
+        {meta.wide && (
+          <p className={`mt-3 text-[12px] text-[#6f675c]${meta.phone ? '' : ' hidden sm:block'}`}>
+            <span className="sm:hidden">{meta.phone}</span>
+            <span className="hidden sm:inline">{meta.wide}</span>
+          </p>
+        )}
 
-        <div className="mt-2 flex flex-nowrap items-center gap-x-2 border-t border-[#ddd2bc] pt-2 sm:gap-x-4">
+        {/* Twelve-pixel gaps and the short lead word keep the vote inside a phone's margin. */}
+        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-[#ddd2bc] pt-2 sm:gap-x-5">
           <button
             type="button"
             onClick={(e) => { e.stopPropagation(); openArticle(item); }}
+            aria-label="Read in the News Curator"
             className="inline-flex min-h-11 shrink-0 items-center gap-1 text-xs font-semibold text-[#1c1a17] transition hover:underline hover:underline-offset-4 sm:gap-1.5 sm:text-sm"
           >
-            Read in the News Curator <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+            Read<span className="hidden sm:inline"> in the News Curator</span>
+            <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
           </button>
           <a
             href={webUrlHref(item.url) || '#'}
@@ -3518,7 +3532,7 @@ export default function App() {
             <Bookmark className={`h-3.5 w-3.5 ${isSaved ? 'fill-[#1c1a17]' : ''}`} />
             {isSaved ? 'Saved' : 'Save'}
           </button>
-          <div className="ml-auto flex shrink-0 items-center border-l border-[#ddd2bc] pl-1">
+          <div className="ml-auto flex shrink-0 items-center border-l border-[#ddd2bc] pl-3">
             <FeedbackActions
               isMore={actions.isVotedMore}
               isLess={actions.isVotedLess}
@@ -4232,6 +4246,7 @@ export default function App() {
   const leadActions = getCardActions(leadStory?.id || '');
   const leadStatus = leadActions.isReadThrough ? 'Read through' : leadActions.isClicked ? leadActions.openedLabel : '';
   const leadByline = leadStory ? bylineLineFor(leadStory) : { author: '', readTime: '' };
+  const leadMeta = bylineMetaFor(leadByline, leadStatus || '');
   const leadSaved = Boolean(leadStory && savedIds.includes(leadStory.id));
   const leadOpening = leadStory
     ? leadOpeningParagraph(leadStory.summary || '', openingParagraph(leadStory.fullText || ''))
@@ -5350,11 +5365,12 @@ export default function App() {
                       </p>
                     )}
 
-                    <p className="mt-4 text-[12px] text-[#6f675c]">
-                      {leadByline.author}
-                      {leadByline.readTime && <span className="hidden sm:inline">{leadByline.author ? ', ' : ''}{leadByline.readTime}</span>}
-                      {leadStatus ? `, ${leadStatus}` : ''}
-                    </p>
+                    {leadMeta.wide && (
+                      <p className={`mt-4 text-[12px] text-[#6f675c]${leadMeta.phone ? '' : ' hidden sm:block'}`}>
+                        <span className="sm:hidden">{leadMeta.phone}</span>
+                        <span className="hidden sm:inline">{leadMeta.wide}</span>
+                      </p>
+                    )}
 
                     {leadReports.length > 0 && (
                       <button
@@ -5375,13 +5391,15 @@ export default function App() {
                       </p>
                     )}
 
-                    <div className="mt-3 flex flex-nowrap items-center gap-x-2 border-t border-[#ddd2bc] pt-2 sm:gap-x-4">
+                    <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-[#ddd2bc] pt-2 sm:gap-x-5">
                       <button
                         type="button"
                         onClick={() => openArticle(leadStory)}
+                        aria-label="Read in the News Curator"
                         className="inline-flex min-h-11 shrink-0 items-center gap-1 text-xs font-semibold text-[#1c1a17] transition hover:underline hover:underline-offset-4 sm:gap-1.5 sm:text-sm"
                       >
-                        Read in the News Curator <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                        Read<span className="hidden sm:inline"> in the News Curator</span>
+                        <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                       </button>
                       <a
                         href={webUrlHref(leadStory.url) || '#'}
@@ -5408,7 +5426,7 @@ export default function App() {
                         <Bookmark className={`h-3.5 w-3.5 ${leadSaved ? 'fill-[#1c1a17]' : ''}`} />
                         {leadSaved ? 'Saved' : 'Save'}
                       </button>
-                      <div className="ml-auto flex shrink-0 items-center border-l border-[#ddd2bc] pl-1">
+                      <div className="ml-auto flex shrink-0 items-center border-l border-[#ddd2bc] pl-3">
                         <FeedbackActions
                           isMore={leadActions.isVotedMore}
                           isLess={leadActions.isVotedLess}
@@ -5429,6 +5447,7 @@ export default function App() {
                       const isSaved = savedIds.includes(item.id);
                       const byline = bylineLineFor(item);
                       const status = actions.isReadThrough ? 'Read through' : actions.isClicked ? actions.openedLabel : '';
+                      const meta = bylineMetaFor(byline, status);
                       const reports = otherReports(item, item.otherAngles);
                       return (
                         <article key={item.id} className="border-t border-[#ddd2bc] pt-5">
@@ -5462,11 +5481,12 @@ export default function App() {
                             {standfirst(item)}
                           </p>
 
-                          <p className="mt-2 text-[12px] text-[#6f675c]">
-                            {byline.author}
-                            {byline.readTime && <span className="hidden sm:inline">{byline.author ? ', ' : ''}{byline.readTime}</span>}
-                            {status ? `, ${status}` : ''}
-                          </p>
+                          {meta.wide && (
+                            <p className={`mt-2 text-[12px] text-[#6f675c]${meta.phone ? '' : ' hidden sm:block'}`}>
+                              <span className="sm:hidden">{meta.phone}</span>
+                              <span className="hidden sm:inline">{meta.wide}</span>
+                            </p>
+                          )}
 
                           {reports.length > 0 && (
                             <button
@@ -5487,13 +5507,15 @@ export default function App() {
                             </p>
                           )}
 
-                          <div className="mt-1 flex flex-nowrap items-center gap-x-2 sm:gap-x-4">
+                          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 sm:gap-x-5">
                             <button
                               type="button"
                               onClick={() => openArticle(item)}
+                              aria-label="Read in the News Curator"
                               className="inline-flex min-h-11 shrink-0 items-center gap-1 text-xs font-semibold text-[#1c1a17] transition hover:underline hover:underline-offset-4"
                             >
-                              Read in the News Curator <ArrowRight className="h-3.5 w-3.5" />
+                              Read<span className="hidden sm:inline"> in the News Curator</span>
+                              <ArrowRight className="h-3.5 w-3.5" />
                             </button>
                             <a
                               href={webUrlHref(item.url) || '#'}
@@ -5520,7 +5542,7 @@ export default function App() {
                               <Bookmark className={`h-3 w-3 ${isSaved ? 'fill-[#1c1a17]' : ''}`} />
                               {isSaved ? 'Saved' : 'Save'}
                             </button>
-                            <div className="ml-auto flex shrink-0 items-center border-l border-[#ddd2bc] pl-1">
+                            <div className="ml-auto flex shrink-0 items-center border-l border-[#ddd2bc] pl-3">
                               <FeedbackActions
                                 isMore={actions.isVotedMore}
                                 isLess={actions.isVotedLess}
