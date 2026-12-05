@@ -2071,6 +2071,8 @@ CURATION RULES:
   // as source discovery: a known publication host wins, otherwise the title and host tokens
   // are scored against directory topics, titles and folders. The client prefers an exact
   // library host match first (OPML imports included), so this stays directory-only.
+  // A title with one meaningful word is left alone: it names no subject, so only the
+  // directory's own publication may answer for it.
   app.post('/api/suggest-folder', rateLimit('suggest-folder', 60), async (req, res) => {
     const { title, feedUrl } = parseSuggestFolderBody(req.body);
     if (!feedUrl && !title) {
@@ -2093,10 +2095,14 @@ CURATION RULES:
       }
     }
     const hostWords = host ? host.split(/[^a-z0-9]+/).filter(token => token.length >= 2 && token !== 'com' && token !== 'org' && token !== 'net') : [];
-    const tokens = discoveryQueryTokens(`${title} ${hostWords.join(' ')}`);
-    if (tokens.length > 0) {
+    // Two words, at least, before a folder is named from the title: one word sits too close to
+    // every subject to mean any of them ("test" landed in Food, "world" in Global Tech), and
+    // matching them whole stops "test" counting through "tested" in a summary.
+    const titleTokens = discoveryQueryTokens(title);
+    if (titleTokens.length >= 2) {
+      const tokens = Array.from(new Set([...titleTokens, ...discoveryQueryTokens(hostWords.join(' '))]));
       const ranked = discoveryDirectory
-        .map(entry => ({ entry, score: scoreDiscoveryEntry(entry, tokens) }))
+        .map(entry => ({ entry, score: scoreDiscoveryEntry(entry, tokens, true) }))
         .filter(row => row.score > 0)
         .sort((a, b) => b.score - a.score || a.entry.folder.localeCompare(b.entry.folder));
       if (ranked.length > 0) {
@@ -2734,9 +2740,11 @@ CURATION RULES:
     return match ? match.summary : '';
   };
 
-  // Words too common to say what a search is about; they would match half the directory.
+  // Words too common to say what a search is about; they would match half the directory,
+  // and a bare preposition names no subject either — "of" landed in Global Tech.
   const discoveryStopWords = new Set([
     'the', 'and', 'for', 'with', 'about', 'from', 'into', 'that', 'this', 'any', 'all', 'new',
+    'of', 'in', 'on', 'to', 'at', 'by', 'or',
     'best', 'good', 'great', 'top', 'some', 'more', 'most', 'publications', 'publication', 'blog',
     'blogs', 'newsletter', 'newsletters', 'site', 'sites', 'writer', 'writers', 'writing', 'find',
     'independent', 'quality',
@@ -2745,21 +2753,25 @@ CURATION RULES:
     query.toLowerCase().split(/[^a-z0-9]+/).filter(token => token.length >= 2 && !discoveryStopWords.has(token)),
   ));
   // Two words match when they are equal or when one begins the other, so "econ" finds "economics"
-  // and "psychology" finds "psychology" without a stemming library.
+  // and "psychology" finds "psychology" without a stemming library. A folder suggestion asks
+  // for whole words instead: there a prefix match let "test" land in Food through a summary's
+  // "tested", which the reader never wrote.
   const discoveryTokenMatches = (token: string, word: string): boolean =>
     word === token ||
     (token.length >= 4 && word.startsWith(token)) ||
     (word.length >= 4 && token.startsWith(word));
-  const scoreDiscoveryEntry = (entry: DirectoryEntry, tokens: string[]): number => {
+  const discoveryWholeWordMatches = (token: string, word: string): boolean => token === word;
+  const scoreDiscoveryEntry = (entry: DirectoryEntry, tokens: string[], wholeWords = false): number => {
+    const matches = wholeWords ? discoveryWholeWordMatches : discoveryTokenMatches;
     const titleWords = entry.title.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
     const folderWords = entry.folder.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
     const summaryWords = entry.summary.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
     let score = 0;
     for (const token of tokens) {
-      if (entry.topics.some(topic => discoveryTokenMatches(token, topic))) score += 3;
-      if (titleWords.some(word => discoveryTokenMatches(token, word))) score += 4;
-      if (folderWords.some(word => discoveryTokenMatches(token, word))) score += 2;
-      if (summaryWords.some(word => discoveryTokenMatches(token, word))) score += 1;
+      if (entry.topics.some(topic => matches(token, topic))) score += 3;
+      if (titleWords.some(word => matches(token, word))) score += 4;
+      if (folderWords.some(word => matches(token, word))) score += 2;
+      if (summaryWords.some(word => matches(token, word))) score += 1;
     }
     return score;
   };
