@@ -692,8 +692,8 @@ Search for writers, publications, or topics. The News Curator checks whether eac
                                         : 'border-[#ddd2bc] bg-[#ece4d1] text-[#3f3a33] hover:border-[#d3c7ae]'
                                     }`}
                                   >
-                                    {isSelected && <Check className="w-3 h-3 shrink-0" />}
                                     <span className="min-w-0 break-words">{category}</span>
+                                    {isSelected && <X className="w-3 h-3 shrink-0 opacity-70" aria-hidden="true" />}
                                   </button>
                                 );
                               })}
