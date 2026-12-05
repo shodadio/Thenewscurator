@@ -39,6 +39,7 @@ import {
 import type { WhyDetail, WhyMatch } from './lib/whyDetail';
 import { parseOpmlText } from './lib/opml';
 import { normalizeFeedUrl } from './lib/sourceDedupe';
+import { mapWithConcurrency } from './lib/mapWithConcurrency';
 import { ARTICLE_BODY_CLEANER_VERSION, articleLooksIncomplete, cleanHtml, htmlToReadableText, trimSummaryFurniture } from './lib/markup';
 import { parseArticleAuthor, parseFeedChannelDescription, parseFeedItemAuthor, parseFeedSiteUrl, parseSitePageDescription } from './lib/sourceMetadata';
 import { buildReadableDigest } from './lib/digestAvailability';
@@ -1094,13 +1095,19 @@ async function startServer() {
   // What counts as a readable feed: it answered, and it carried stories. The add form and an
   // imported file both judge an address here, so the two cannot drift apart on the meaning.
   const IMPORT_READ_CONCURRENCY = 6;
+  // One address that cannot be read is a result, not an exception: the other feeds in the file
+  // still land, and the reason travels back with the one that did not.
   const readFeedForImport = async (feedUrl: string) => {
-    const result = await fetchFeedWithStatus(feedUrl, 'New source', 'General');
-    if (result.error) return { ok: false as const, error: result.error };
-    if (result.items.length === 0) {
-      return { ok: false as const, error: 'That address answered, but it contained no readable stories' };
+    try {
+      const result = await fetchFeedWithStatus(feedUrl, 'New source', 'General');
+      if (result.error) return { ok: false as const, error: result.error };
+      if (result.items.length === 0) {
+        return { ok: false as const, error: 'That address answered, but it contained no readable stories' };
+      }
+      return { ok: true as const, itemCount: result.items.length, title: result.items[0]?.source || null };
+    } catch (error: any) {
+      return { ok: false as const, error: error?.message || 'That address could not be read' };
     }
-    return { ok: true as const, itemCount: result.items.length, title: result.items[0]?.source || null };
   };
 
   // OPML import. The file is parsed, then every new feed in it is read, so an import is held to
@@ -1131,31 +1138,24 @@ async function startServer() {
       // read are fetched here.
       const candidates = sources.filter(source =>
         source.status !== 'failing' && !known.has(normalizeFeedUrl(source.feedUrl)));
-      const checks: Array<{ ok: boolean; error?: string } | null> = candidates.map(() => null);
-      let nextFeed = 0;
-      await Promise.all(Array.from({ length: Math.min(IMPORT_READ_CONCURRENCY, candidates.length) }, async () => {
-        while (nextFeed < candidates.length) {
-          const index = nextFeed++;
-          try {
-            checks[index] = await readFeedForImport(candidates[index].feedUrl);
-          } catch (error: any) {
-            checks[index] = { ok: false, error: error?.message || 'That address could not be read' };
-          }
-        }
-      }));
+      const checks = await mapWithConcurrency(
+        candidates,
+        IMPORT_READ_CONCURRENCY,
+        source => readFeedForImport(source.feedUrl),
+      );
 
       const readable: typeof sources = [];
       const unread: Array<{ title: string; feedUrl: string; reason: string }> = [];
       candidates.forEach((source, index) => {
         const check = checks[index];
-        if (check?.ok) {
+        if (check.ok) {
           readable.push(source);
           return;
         }
         unread.push({
           title: source.title,
           feedUrl: source.feedUrl,
-          reason: (check?.error || 'The News Curator could not read that address').trim(),
+          reason: (check.error || 'The News Curator could not read that address').trim(),
         });
       });
 
