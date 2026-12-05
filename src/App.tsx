@@ -3485,8 +3485,9 @@ export default function App() {
 
         <p className="mt-2 line-clamp-2 text-[0.95rem] leading-[1.55] text-[#6f675c]">{standfirst(item)}</p>
 
+        {/* A read time with no author leaves nothing a phone can show, so the line hides there. */}
         {meta.wide && (
-          <p className="mt-3 text-[12px] text-[#6f675c]">
+          <p className={`mt-3 text-[12px] text-[#6f675c]${meta.phone ? '' : ' hidden sm:block'}`}>
             <span className="sm:hidden">{meta.phone}</span>
             <span className="hidden sm:inline">{meta.wide}</span>
           </p>
@@ -5365,7 +5366,7 @@ export default function App() {
                     )}
 
                     {leadMeta.wide && (
-                      <p className="mt-4 text-[12px] text-[#6f675c]">
+                      <p className={`mt-4 text-[12px] text-[#6f675c]${leadMeta.phone ? '' : ' hidden sm:block'}`}>
                         <span className="sm:hidden">{leadMeta.phone}</span>
                         <span className="hidden sm:inline">{leadMeta.wide}</span>
                       </p>
@@ -5481,7 +5482,7 @@ export default function App() {
                           </p>
 
                           {meta.wide && (
-                            <p className="mt-2 text-[12px] text-[#6f675c]">
+                            <p className={`mt-2 text-[12px] text-[#6f675c]${meta.phone ? '' : ' hidden sm:block'}`}>
                               <span className="sm:hidden">{meta.phone}</span>
                               <span className="hidden sm:inline">{meta.wide}</span>
                             </p>
