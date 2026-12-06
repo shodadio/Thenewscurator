@@ -9,9 +9,33 @@ export interface SourceIcon {
 
 // Cards draw a source icon at about 36 pixels, which is 72 device pixels on a retina screen.
 // A 16×16 favicon has to be upscaled to get there, which is what left some cards looking
-// blurry, so an icon is only taken as-is when it clears this edge. SVG has no fixed size and
-// counts as sharp; a format we cannot measure (WebP, say) is kept rather than guessed at.
+// blurry, so an icon is only taken as-is when it clears this edge. A format we cannot measure
+// (WebP, say) is kept rather than guessed at.
 export const ICON_SHARP_EDGE = 64;
+
+// The proxy answers on the app's own address, so what it hands back is decided here and not by
+// whoever the link pointed at: pictures only, named by their own bytes, and served with headers
+// that leave the browser no room to interpret them as anything else.
+export const ICON_RESPONSE_HEADERS: Record<string, string> = {
+  'X-Content-Type-Options': 'nosniff',
+  'Content-Security-Policy': "default-src 'none'; sandbox",
+};
+
+const ascii = (body: Buffer, start: number, end: number): string => body.subarray(start, end).toString('ascii');
+
+/**
+ * The type an icon is served as, read from its first bytes. Anything else — an HTML page, an SVG,
+ * a script, a format nobody listed — is not an icon, and null says so.
+ */
+export const sniffIconType = (body: Buffer): string | null => {
+  if (body.length >= 24 && body[0] === 0x89 && ascii(body, 1, 4) === 'PNG') return 'image/png';
+  // An .ico starts with a zero reserved word and a type of one, image or cursor.
+  if (body.length >= 22 && body.readUInt16LE(0) === 0 && body.readUInt16LE(2) === 1) return 'image/x-icon';
+  if (body.length >= 10 && /^GIF8[79]a$/.test(ascii(body, 0, 6))) return 'image/gif';
+  if (body.length >= 4 && body[0] === 0xff && body[1] === 0xd8 && body[2] === 0xff) return 'image/jpeg';
+  if (body.length >= 12 && ascii(body, 0, 4) === 'RIFF' && ascii(body, 8, 12) === 'WEBP') return 'image/webp';
+  return null;
+};
 
 export const faviconHostCandidates = (domain: string): string[] => {
   const labels = domain.split('.');
@@ -23,8 +47,7 @@ export const faviconHostCandidates = (domain: string): string[] => {
 export const isFaviconDomain = (domain: string): boolean =>
   /^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/.test(domain);
 
-export const iconEdge = (body: Buffer, type: string): number => {
-  if (/svg/i.test(type)) return Number.POSITIVE_INFINITY;
+export const iconEdge = (body: Buffer): number => {
   if (body.length >= 24 && body.subarray(1, 4).toString('ascii') === 'PNG') {
     return Math.min(body.readUInt32BE(16), body.readUInt32BE(20));
   }
@@ -119,7 +142,7 @@ export const pickIcon = async (attempts: Array<() => Promise<SourceIcon | null>>
   for (const attempt of attempts) {
     const next = await attempt();
     if (!next) continue;
-    const edge = iconEdge(next.body, next.type);
+    const edge = iconEdge(next.body);
     if (edge > fallbackEdge) {
       fallback = next;
       fallbackEdge = edge;

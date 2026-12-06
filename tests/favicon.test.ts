@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
+  ICON_RESPONSE_HEADERS,
   ICON_SHARP_EDGE,
   faviconHostCandidates,
   iconEdge,
@@ -9,6 +10,7 @@ import {
   parseIconLinks,
   parseManifestIconLinks,
   pickIcon,
+  sniffIconType,
   type SourceIcon,
 } from '../lib/favicon.ts';
 
@@ -76,15 +78,14 @@ test('a feed host is also tried as its publication domain', () => {
 });
 
 test('the size is read from the bytes, for PNG, GIF, ICO and JPEG', () => {
-  assert.equal(iconEdge(png(192), 'image/png'), 192);
-  assert.equal(iconEdge(gif(500, 300), 'image/gif'), 300);
-  assert.equal(iconEdge(ico([16, 48]), 'image/x-icon'), 48);
-  assert.equal(iconEdge(jpeg(1200, 800), 'image/jpeg'), 800);
+  assert.equal(iconEdge(png(192)), 192);
+  assert.equal(iconEdge(gif(500, 300)), 300);
+  assert.equal(iconEdge(ico([16, 48])), 48);
+  assert.equal(iconEdge(jpeg(1200, 800)), 800);
 });
 
 test('an icon whose size cannot be measured counts as sharp rather than being thrown away', () => {
-  assert.ok(iconEdge(Buffer.from('RIFF....WEBP'), 'image/webp') >= ICON_SHARP_EDGE);
-  assert.ok(iconEdge(Buffer.from('<svg/>'), 'image/svg+xml') >= ICON_SHARP_EDGE);
+  assert.ok(iconEdge(Buffer.from('RIFF....WEBP')) >= ICON_SHARP_EDGE);
 });
 
 test('declared icons are ordered by the size they claim, sharp ones first', () => {
@@ -127,7 +128,7 @@ test('the search stops at the first icon sharp enough for a card', async () => {
     async () => { asked.push('never'); return icon(png(512)); },
   ]);
   assert.deepEqual(asked, ['small', 'large']);
-  assert.equal(iconEdge(chosen!.body, chosen!.type), ICON_SHARP_EDGE);
+  assert.equal(iconEdge(chosen!.body), ICON_SHARP_EDGE);
 });
 
 test('when nothing is sharp, the largest small icon still beats bare initials', async () => {
@@ -136,9 +137,33 @@ test('when nothing is sharp, the largest small icon still beats bare initials', 
     async () => null,
     async () => icon(png(32)),
   ]);
-  assert.equal(iconEdge(chosen!.body, chosen!.type), 32);
+  assert.equal(iconEdge(chosen!.body), 32);
 });
 
 test('no icon at all is answered with nothing', async () => {
   assert.equal(await pickIcon([async () => null, async () => null]), null);
+});
+
+test('only pictures are served, whatever the reply claimed to be', () => {
+  assert.equal(sniffIconType(Buffer.from('<!doctype html><title>Not an icon</title>')), null);
+  assert.equal(sniffIconType(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"></svg>')), null);
+  assert.equal(sniffIconType(Buffer.alloc(0)), null);
+  assert.equal(sniffIconType(Buffer.from('GIF89a')), null);
+});
+
+test('the served type is the one the bytes are, not the one upstream sent', () => {
+  assert.equal(sniffIconType(png(64)), 'image/png');
+  assert.equal(sniffIconType(gif(64, 64)), 'image/gif');
+  assert.equal(sniffIconType(ico([16, 64])), 'image/x-icon');
+  assert.equal(sniffIconType(jpeg(64, 64)), 'image/jpeg');
+  assert.equal(
+    sniffIconType(Buffer.concat([Buffer.from('RIFF'), Buffer.alloc(4), Buffer.from('WEBP')])),
+    'image/webp',
+  );
+});
+
+test('every icon reply tells the browser not to decide for itself', () => {
+  assert.equal(ICON_RESPONSE_HEADERS['X-Content-Type-Options'], 'nosniff');
+  assert.match(ICON_RESPONSE_HEADERS['Content-Security-Policy'], /default-src 'none'/);
+  assert.match(ICON_RESPONSE_HEADERS['Content-Security-Policy'], /sandbox/);
 });
