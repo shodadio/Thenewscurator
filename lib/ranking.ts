@@ -728,6 +728,13 @@ export const EXPOSURE_TIERS: Array<{ underHours: number; penalty: number }> = [
   { underHours: 336, penalty: 8 },
 ];
 
+// The ladder is read from the table above, so moving a step is one edit rather than two that can
+// drift apart: the function used to carry its own copy of these hours and weights.
+const exposurePenaltyFor = (ageHours: number): number => {
+  const tier = EXPOSURE_TIERS.find(step => ageHours < step.underHours);
+  return tier ? tier.penalty : 0;
+};
+
 export const buildExposurePenalty = (
   recentlyShown: Array<{ id: string; shownAt: number }>,
   nowMs: number = Date.now(),
@@ -735,7 +742,7 @@ export const buildExposurePenalty = (
   const exposurePenalty = new Map<string, number>();
   recentlyShown.forEach(entry => {
     const ageHours = Math.max(0, (nowMs - entry.shownAt) / (60 * 60 * 1000));
-    const penalty = ageHours < 18 ? 65 : ageHours < 72 ? 28 : ageHours < 336 ? 8 : 0;
+    const penalty = exposurePenaltyFor(ageHours);
     if (penalty > 0) {
       exposurePenalty.set(entry.id, Math.max(exposurePenalty.get(entry.id) || 0, penalty));
     }
