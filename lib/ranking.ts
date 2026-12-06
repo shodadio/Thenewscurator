@@ -915,6 +915,12 @@ export interface DigestSelectionOptions {
   nowMs?: number;
 }
 
+// How deep into the ranking the sameness pass looks. An edition takes a handful of cards from the
+// top, so a report past this point could not take a slot however it was grouped; comparing the
+// whole pool turned a wide fetch into seconds of work for nothing. Three hundred covers any
+// edition this app builds, with room for the stretch pick to roam.
+const CLUSTER_POOL_LIMIT = 300;
+
 // The deterministic edition: familiar sources are learned from your likes, a serendipity-sized
 // slice is drawn from outside them, and the rest is filled with the diverse selector.
 export function buildDeterministicDigest(rankedItems: any[], options: DigestSelectionOptions): any[] {
@@ -923,8 +929,9 @@ export function buildDeterministicDigest(rankedItems: any[], options: DigestSele
   // One event takes one slot. The outlets that also carried it become angles on the card that
   // survives, so the edition spends its handful of slots on distinct things rather than on the
   // same event reported four times. Grouping happens before the stretch pick, so a second
-  // report can never be chosen as a "story the edition would otherwise leave out".
-  const storyItems = clusterStories(rankedItems, { nowMs }).map(cluster =>
+  // report can never be chosen as a "story the edition would otherwise leave out". Only the top
+  // of the ranking is compared: see CLUSTER_POOL_LIMIT.
+  const storyItems = clusterStories(rankedItems.slice(0, CLUSTER_POOL_LIMIT), { nowMs }).map(cluster =>
     cluster.angles.length === 0
       ? cluster.lead
       : {
