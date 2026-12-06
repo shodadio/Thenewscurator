@@ -53,6 +53,7 @@ import { apifyCandidatesFromDataset, apifySearchInput, apifySearchUrl } from './
 import { normalizeModelCatalog } from './lib/modelCatalog';
 import { noProviderKeyMessage, providerKeySource, serverKeyUsable } from './lib/providerKey';
 import { aiCurationReport } from './lib/aiCuration';
+import { readModelNote } from './lib/modelNote';
 import { applePodcastFeedUrl, commonFeedPathCandidates, ensureHttpProtocol, extractAlternateFeedsFromHtml, podcastSeriesName, samePodcastName } from './lib/feedDiscovery';
 import { createFeedFetcher, type FeedValidators } from './lib/feedFetching';
 import {
@@ -1983,7 +1984,8 @@ CURATION RULES:
             if (!entry || usedIdx.has(idx)) continue;
             usedIdx.add(idx);
             const { _score, _semantic, ...rest } = entry;
-            const modelNote = typeof sel.why === 'string' && sel.why.trim() ? sel.why : '';
+            // A card holds one short sentence, whatever the model sent.
+            const modelNote = readModelNote(sel.why);
             chosenArticles.push({
               ...rest,
               why: modelNote || rest.why,
