@@ -56,3 +56,39 @@ test('restoring replaces the stored library rather than merging into it', () => 
   assert.deepEqual(plan.write, [{ key: 'curator_saved_ids', value: '["new"]' }]);
   assert.deepEqual(plan.remove.sort(), ['curator_reader_theme', 'curator_sources']);
 });
+
+test('restoring leaves the reader\'s own key alone', () => {
+  const plan = restorePlan(
+    { curator_saved_ids: '["old"]', curator_custom_api_key: 'my-own-key', curator_embedding_api_key: 'my-embedding-key' },
+    { curator_saved_ids: '["new"]' },
+  );
+  assert.deepEqual(plan.write, [{ key: 'curator_saved_ids', value: '["new"]' }]);
+  assert.deepEqual(plan.remove, []);
+});
+
+test('a backup never carries the reader\'s keys', () => {
+  const file = backupFile({
+    curator_saved_ids: '["a"]',
+    curator_custom_api_key: 'paid-key-abc',
+    curator_embedding_api_key: 'embedding-key-xyz',
+  });
+  assert.deepEqual(Object.keys(file.data), ['curator_saved_ids']);
+  const text = JSON.stringify(file);
+  assert.doesNotMatch(text, /api_key/);
+  assert.doesNotMatch(text, /paid-key-abc|embedding-key-xyz/);
+});
+
+test('a file written before this change restores without installing its key', () => {
+  const read = readBackupFile(backupText({
+    curator_saved_ids: '["a"]',
+    curator_custom_api_key: 'someone-elses-key',
+  }));
+  assert.equal(read.ok, true);
+  assert.deepEqual(read.ok && read.data, { curator_saved_ids: '["a"]' });
+});
+
+test('a file that holds nothing but keys is refused as empty', () => {
+  const read = readBackupFile(backupText({ curator_custom_api_key: 'paid-key-abc' }));
+  assert.equal(read.ok, false);
+  assert.match(read.ok === false ? read.error : '', /no saved library/);
+});
