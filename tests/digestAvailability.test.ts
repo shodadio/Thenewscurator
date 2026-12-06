@@ -7,6 +7,7 @@ interface Item {
   id: string;
   source: string;
   articleUnavailable?: boolean;
+  otherAngles?: Array<{ id?: string }>;
 }
 
 const enrich = async (items: Item[]): Promise<Item[]> => items.map(item =>

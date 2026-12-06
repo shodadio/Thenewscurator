@@ -2,11 +2,25 @@ export interface ReadableDigestCandidate {
   id: string;
   source?: string;
   articleUnavailable?: boolean;
+  // The other reports of this story's event. An edition shows one card per event, so a report
+  // named here must not be drawn in later as a second card for the same story.
+  otherAngles?: Array<{ id?: string }>;
+}
+
+// How long the backfill may keep fetching pages before it answers with what it has. Without a
+// limit, a ranked pool of unreadable stories means a request that walks every candidate first.
+export const BACKFILL_DEADLINE_MS = 8000;
+
+export interface ReadableDigestOptions {
+  deadlineMs?: number;
+  // Injected so a test can advance time without waiting for it.
+  now?: () => number;
 }
 
 // An edition is selected before page fetches confirm which articles can actually be read. Remove
 // those failures and keep drawing from the ranked pool until the requested number of readable
-// stories is reached, while retaining the selector's per-source cap and fallback behavior.
+// stories is reached, while retaining the selector's per-source cap and fallback behavior. The
+// backfill is bounded by a deadline and never re-uses a report the edition already folded away.
 export async function buildReadableDigest<T extends ReadableDigestCandidate>(
   selected: T[],
   ranked: T[],
@@ -14,15 +28,22 @@ export async function buildReadableDigest<T extends ReadableDigestCandidate>(
   maxPerSource: number,
   enrich: (items: T[]) => Promise<T[]>,
   batchSize = 6,
+  options: ReadableDigestOptions = {},
 ): Promise<T[]> {
   const targetCount = Math.max(0, Math.trunc(itemCount) || 0);
   if (targetCount === 0) return [];
+
+  const clock = options.now ?? Date.now;
+  const deadline = clock() + (options.deadlineMs ?? BACKFILL_DEADLINE_MS);
+  const outOfTime = (): boolean => clock() >= deadline;
 
   const cap = Math.max(1, Math.trunc(maxPerSource) || 1);
   const batchLimit = Math.max(1, Math.trunc(batchSize) || 1);
   const result: T[] = [];
   const includedIds = new Set<string>();
   const attemptedIds = new Set<string>();
+  // Ids of the other reports of a story already in the edition, whichever card named them.
+  const avoidedIds = new Set<string>();
   const sourceCounts = new Map<string, number>();
 
   const include = (item: T, enforceCap: boolean): void => {
@@ -32,7 +53,17 @@ export async function buildReadableDigest<T extends ReadableDigestCandidate>(
     includedIds.add(item.id);
     sourceCounts.set(source, (sourceCounts.get(source) || 0) + 1);
     result.push(item);
+    const angles = Array.isArray(item.otherAngles) ? item.otherAngles : [];
+    angles.forEach(angle => {
+      const angleId = typeof angle?.id === 'string' ? angle.id : '';
+      if (angleId) avoidedIds.add(angleId);
+    });
   };
+
+  const isFoldedAway = (candidate: T): boolean =>
+    avoidedIds.has(candidate.id) ||
+    (Array.isArray(candidate.otherAngles) &&
+      candidate.otherAngles.some(angle => typeof angle?.id === 'string' && includedIds.has(angle.id)));
 
   const enrichBatch = async (batch: T[], enforceCap: boolean): Promise<void> => {
     batch.forEach(item => attemptedIds.add(item.id));
@@ -41,7 +72,7 @@ export async function buildReadableDigest<T extends ReadableDigestCandidate>(
     batch.forEach(candidate => include(byId.get(candidate.id) || candidate, enforceCap));
   };
 
-  for (let start = 0; start < selected.length && result.length < targetCount; start += batchLimit) {
+  for (let start = 0; start < selected.length && result.length < targetCount && !outOfTime(); start += batchLimit) {
     const batch = selected
       .slice(start, start + batchLimit)
       .filter(item => item?.id && !attemptedIds.has(item.id));
@@ -53,7 +84,9 @@ export async function buildReadableDigest<T extends ReadableDigestCandidate>(
     const batch: T[] = [];
     for (const candidate of ranked) {
       if (!candidate?.id || attemptedIds.has(candidate.id) || includedIds.has(candidate.id)) continue;
-      if (candidate.articleUnavailable) {
+      // A report of a story the edition already shows a card for is skipped for good: its slot
+      // belongs to another event, not to a second telling of this one.
+      if (candidate.articleUnavailable || isFoldedAway(candidate)) {
         attemptedIds.add(candidate.id);
         continue;
       }
@@ -66,7 +99,7 @@ export async function buildReadableDigest<T extends ReadableDigestCandidate>(
     return batch;
   };
 
-  while (result.length < targetCount) {
+  while (result.length < targetCount && !outOfTime()) {
     const cappedBatch = nextBatch(true);
     const batch = cappedBatch.length > 0 ? cappedBatch : nextBatch(false);
     if (batch.length === 0) break;

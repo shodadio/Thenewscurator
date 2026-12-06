@@ -90,7 +90,7 @@ function InterestRow({
           placeholder={hint}
           disabled={atCap}
           maxLength={40}
-          className="flex-1 min-w-0 rounded-xl bg-[#fffdf7] border border-[#c9bc9f] px-3 py-2.5 text-xs text-[#1c1a17] placeholder:text-[#a39a8c] focus:outline-none focus:border-[#8a5a24] disabled:opacity-50"
+          className="flex-1 min-w-0 rounded-xl bg-[#fffdf7] border border-[#c9bc9f] px-3 py-2.5 text-xs text-[#1c1a17] placeholder:text-[#6f675c] focus:outline-none focus:border-[#8a5a24] disabled:opacity-50"
         />
         <button
           type="button"
