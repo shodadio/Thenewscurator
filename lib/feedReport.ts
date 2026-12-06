@@ -13,11 +13,17 @@ export interface FeedReport {
   failed?: FeedReportFailure[];
   feedsRead?: unknown;
   feedsWithNews?: unknown;
+  // The library the run drew on, and how much of it the run left for another day. Without these
+  // the screen could say "14 feeds read" about a library of forty and imply all of them ran.
+  sourcesInLibrary?: unknown;
+  skippedCount?: unknown;
 }
 
 export interface EditionFeedCounts {
   read: number;
   withNews: number;
+  library: number;
+  skipped: number;
 }
 
 // A feed that answered with nothing is failing even when the run gives no reason for it.
@@ -57,5 +63,22 @@ export function editionFeedCounts(report: FeedReport | null): EditionFeedCounts 
   const read = Number(report?.feedsRead);
   if (!Number.isFinite(read) || read <= 0) return null;
   const withNews = Number(report?.feedsWithNews);
-  return { read, withNews: Number.isFinite(withNews) && withNews >= 0 ? withNews : 0 };
+  const skippedRaw = Number(report?.skippedCount);
+  const skipped = Number.isFinite(skippedRaw) && skippedRaw > 0 ? Math.trunc(skippedRaw) : 0;
+  // An older run reported no library size: the feeds it read and the feeds it skipped still add
+  // up to the library it drew on, so the count survives a response from before this field.
+  const libraryRaw = Number(report?.sourcesInLibrary);
+  const library = Number.isFinite(libraryRaw) && libraryRaw >= read
+    ? Math.trunc(libraryRaw)
+    : read + skipped;
+  return { read, withNews: Number.isFinite(withNews) && withNews >= 0 ? withNews : 0, library, skipped };
+}
+
+// The line the library screen shows when a run cannot read every feed. A reader with more feeds
+// than one run carries should know that the edition is drawn from part of their library, not all
+// of it, rather than discover it as a story that never arrives.
+export function sourceRunNote(counts: EditionFeedCounts | null): string {
+  if (!counts || counts.skipped <= 0) return '';
+  const feeds = counts.library === 1 ? 'feed' : 'feeds';
+  return `Each edition reads ${counts.read} of your ${counts.library} ${feeds}. The rest take their turn on another day.`;
 }

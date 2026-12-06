@@ -37,11 +37,23 @@ export function digestCacheEntry<T>(
   builtAt: number,
   items: T[],
   counts: EditionFeedCounts | null,
-): { curatedAt: number; items: T[]; feedsRead?: number; feedsWithNews?: number } {
+): {
+  curatedAt: number;
+  items: T[];
+  feedsRead?: number;
+  feedsWithNews?: number;
+  feedsInLibrary?: number;
+  feedsSkipped?: number;
+} {
   return {
     curatedAt: builtAt,
     items,
-    ...(counts ? { feedsRead: counts.read, feedsWithNews: counts.withNews } : {}),
+    ...(counts ? {
+      feedsRead: counts.read,
+      feedsWithNews: counts.withNews,
+      feedsInLibrary: counts.library,
+      feedsSkipped: counts.skipped,
+    } : {}),
   };
 }
 

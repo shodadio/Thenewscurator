@@ -44,11 +44,13 @@ test('nothing to read from, an open setup, or a build already running holds the 
 
 test('the cache entry carries the feed tally only when the run reported one', () => {
   const items = [{ id: 'a' }];
-  assert.deepEqual(digestCacheEntry(5, items, { read: 12, withNews: 9 }), {
+  assert.deepEqual(digestCacheEntry(5, items, { read: 12, withNews: 9, library: 40, skipped: 28 }), {
     curatedAt: 5,
     items,
     feedsRead: 12,
     feedsWithNews: 9,
+    feedsInLibrary: 40,
+    feedsSkipped: 28,
   });
   assert.deepEqual(digestCacheEntry(5, items, null), { curatedAt: 5, items });
 });

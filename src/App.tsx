@@ -396,19 +396,35 @@ export default function App() {
     // that answered with something published inside the day.
     feedsRead?: number;
     feedsWithNews?: number;
+    // The library the run drew on and the feeds it left for another day.
+    sourcesInLibrary?: number;
+    skippedCount?: number;
     failed: Array<{ title: string; feedUrl?: string; reason: string }>;
     failedCount?: number;
   } | null>(null);
   // Kept with the cached edition as well as in the report, so a reloaded page can still say why
   // its edition is short.
-  const [editionFeedCounts, setEditionFeedCounts] = useState<{ read: number; withNews: number } | null>(() => {
+  const [editionFeedCounts, setEditionFeedCounts] = useState<{
+    read: number;
+    withNews: number;
+    library: number;
+    skipped: number;
+  } | null>(() => {
     try {
       const cached = JSON.parse(safeGetItem('curator_digest_cache') || 'null');
       const read = Number(cached?.feedsRead);
       const withNews = Number(cached?.feedsWithNews);
-      return Number.isFinite(read) && read > 0 && Number.isFinite(withNews) && withNews >= 0
-        ? { read, withNews }
-        : null;
+      if (!(Number.isFinite(read) && read > 0 && Number.isFinite(withNews) && withNews >= 0)) return null;
+      // An edition cached before the library size was kept still reads: it drew on the feeds it
+      // read and left nothing over.
+      const library = Number(cached?.feedsInLibrary);
+      const skipped = Number(cached?.feedsSkipped);
+      return {
+        read,
+        withNews,
+        library: Number.isFinite(library) && library >= read ? library : read,
+        skipped: Number.isFinite(skipped) && skipped > 0 ? skipped : 0,
+      };
     } catch {
       return null;
     }
@@ -1161,14 +1177,21 @@ export default function App() {
   const digestCacheStampRef = React.useRef('');
   useEffect(() => {
     if (digest.length === 0 || digestCuratedAt <= 0) return;
-    const counts = editionFeedCounts ? `${editionFeedCounts.read}/${editionFeedCounts.withNews}` : '';
+    const counts = editionFeedCounts
+      ? `${editionFeedCounts.read}/${editionFeedCounts.withNews}/${editionFeedCounts.skipped}`
+      : '';
     const stamp = `${digestCuratedAt}|${counts}|${digest.map(item => `${item.id}:${item.fullText ? item.fullText.length : 0}`).join('|')}`;
     if (digestCacheStampRef.current === stamp) return;
     digestCacheStampRef.current = stamp;
     safeSetJson('curator_digest_cache', {
       curatedAt: digestCuratedAt,
       items: digest,
-      ...(editionFeedCounts ? { feedsRead: editionFeedCounts.read, feedsWithNews: editionFeedCounts.withNews } : {}),
+      ...(editionFeedCounts ? {
+        feedsRead: editionFeedCounts.read,
+        feedsWithNews: editionFeedCounts.withNews,
+        feedsInLibrary: editionFeedCounts.library,
+        feedsSkipped: editionFeedCounts.skipped,
+      } : {}),
     });
   }, [digest, digestCuratedAt, editionFeedCounts]);
 
@@ -5759,6 +5782,7 @@ export default function App() {
         {activeTab === 'sources' && (
           <SourcesScreen
             sources={sources}
+            editionFeedCounts={editionFeedCounts}
             sourceCategories={sourceCategories}
             deadFailedSources={deadFailedSources}
             discoverQuery={discoverQuery}
