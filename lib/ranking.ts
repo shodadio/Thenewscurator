@@ -3,6 +3,7 @@
 // directly testable.
 
 import { sourceLabel } from './sourceLabels';
+import { WHY_RESEMBLANCE_SCORE } from './whyDetail';
 
 export interface SemanticVoteExample {
   id: string;
@@ -401,11 +402,26 @@ export const recencyPhrase = (item: { publishedAtMs?: number }, nowMs: number = 
   return '';
 };
 
-// Bands on the engine's -1..1 semantic score. A digest's top cards sit around 0.3-0.45, so the
-// old 0.28 threshold labelled every card a "close match" and said nothing; these reserve that
-// phrase for the strongest matches and keep the middle band for stories that share a shape.
-export const WHY_CLOSE_MATCH_SCORE = 0.4;
-export const WHY_SHARES_SHAPE_SCORE = 0.18;
+// The bands are cut in thirds from the edition's own best match, not from fixed numbers on the
+// engine's -1..1 scale. A weak digest still deserves to hear that its best card is its closest
+// match, and a strong one should stop calling its middle third one; a single fixed line got both
+// wrong, because what counts as close depends on what that edition found. Nothing under the
+// resemblance floor is called a match at all, which is the same floor the reader's sheet uses.
+const TOP_THIRD_SHARE = 2 / 3;
+const MIDDLE_THIRD_SHARE = 1 / 3;
+
+export type WhyBand = 'close' | 'shape' | '';
+
+export const whyBand = (semanticScore: number, editionBestScore: number): WhyBand => {
+  const score = Number(semanticScore);
+  const best = Number(editionBestScore);
+  if (!Number.isFinite(score) || score <= WHY_RESEMBLANCE_SCORE) return '';
+  if (!Number.isFinite(best) || best <= 0) return '';
+  const share = score / best;
+  if (share >= TOP_THIRD_SHARE) return 'close';
+  if (share >= MIDDLE_THIRD_SHARE) return 'shape';
+  return '';
+};
 
 // What a note is made of. A large card shows its note only when the note says something the card
 // does not already print: `new` names the source and the shelf, which the card says above its own
@@ -422,7 +438,14 @@ export interface WhyReason {
 export const whyReason = (
   item: any,
   index: number,
-  context: { liked: boolean; interest?: string; semanticScore: number },
+  context: {
+    liked: boolean;
+    interest?: string;
+    semanticScore: number;
+    // The strongest similarity in the edition this card belongs to. Without it a card is measured
+    // against itself, which is what a lone card or a direct test call wants.
+    editionBestScore?: number;
+  },
   nowMs: number = Date.now(),
 ): WhyReason => {
   const source = String(item.source || 'your feeds').trim();
@@ -438,10 +461,11 @@ export const whyReason = (
   if (context.interest) {
     return { kind: 'interest', text: `Selected because you asked for more of ${context.interest}.` };
   }
-  if (context.semanticScore > WHY_CLOSE_MATCH_SCORE) {
+  const band = whyBand(context.semanticScore, context.editionBestScore ?? context.semanticScore);
+  if (band === 'close') {
     return { kind: 'close', text: 'A close match to the pieces you have been upvoting.' };
   }
-  if (context.semanticScore > WHY_SHARES_SHAPE_SCORE) {
+  if (band === 'shape') {
     return { kind: 'shape', text: 'Shares the shape of articles you liked lately.' };
   }
 
