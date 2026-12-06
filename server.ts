@@ -53,6 +53,7 @@ import { apifyCandidatesFromDataset, apifySearchInput, apifySearchUrl } from './
 import { normalizeModelCatalog } from './lib/modelCatalog';
 import { noProviderKeyMessage, providerKeySource, serverKeyUsable } from './lib/providerKey';
 import { aiCurationReport } from './lib/aiCuration';
+import { buildCurationPrompt } from './lib/curationPrompt';
 import { modelCandidateFor, modelCandidates } from './lib/modelCandidates';
 import { createFetchBudget, withDeadline } from './lib/fetchBudget';
 import { countsOf, usageAccess } from './lib/usageAccess';
@@ -1922,27 +1923,15 @@ async function startServer() {
         const candidatesForAi = modelCandidates(scoredPool)
           .map(({ item, idx }) => modelCandidateFor(item, idx, moreIds));
 
-        const prompt = `You are a sophisticated personal reading editor. Your task is to curate a daily reading digest of exactly ${itemCount} items by selecting the best articles from the live candidate pool below based on the user's signals and serendipity setting (${serendipityDial}%).
-
-Live Candidate Articles:
-${JSON.stringify(candidatesForAi)}
-
-User Reading Preferences:
-- Prioritized Topics (MORE): ${JSON.stringify(moreTopics)}
-- De-emphasized Topics (LESS): ${JSON.stringify(lessTopics)}
-- Candidate isLiked and matchesPreferredTopic flags reflect exact article/topic feedback; matchesLessTopic marks a topic the reader asked for less of.
-- semanticScore is a relevance score built from your recent positive minus negative article votes (Curator's built-in semantic engine, plus your embeddings provider when configured); higher values are a better match.
-- Articles thumbs-up: ${JSON.stringify(moreIds)}
-- Articles thumbs-down: ${JSON.stringify(lessIds)} (exact downvoted articles and any legacy less topics are already excluded)
-Serendipity Dial: ${serendipityDial}% (0% = stay close to established interests; 100% = stretch into unfamiliar intellectual territories).
-
-CURATION RULES:
-1. Select exactly ${itemCount} unique items from the candidate pool using their "idx".
-2. Strongly prioritize candidates marked isLiked, matchesPreferredTopic, or with higher semanticScore; avoid candidates marked matchesLessTopic and negative semanticScore candidates when similar alternatives exist.
-3. At least 1 (or 2 if serendipity >= 40) should be an "isOutOfBubble": true stretch item from a folder different from the user's top interests.
-4. For each selected item, write a 1-sentence editorial "why" rationale explaining why this piece was selected (e.g. "Selected for your reading interest in Economics", "A thoughtful design retrospective", "Deliberate stretch: outside your usual tech routine").
-5. Candidates are already ordered by publication recency, topic fit and semantic match, and pieces shown in recent digests are down-ranked. Prefer items nearer the top of the list.
-6. Return ONLY a JSON array of objects with keys: "idx" (number), "why" (string), "isOutOfBubble" (boolean).`;
+        const prompt = buildCurationPrompt({
+          itemCount,
+          serendipityDial,
+          moreTopics,
+          lessTopics,
+          moreIds,
+          lessIds,
+          candidates: candidatesForAi,
+        });
 
         let aiSelections: Array<{ idx: number; why: string; isOutOfBubble: boolean }> | null = null;
 
