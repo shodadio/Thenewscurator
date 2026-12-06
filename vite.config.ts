@@ -72,7 +72,17 @@ export default defineConfig(({ command }) => {
       writeBuildInfo(buildInfo),
       VitePWA({
         registerType: 'autoUpdate',
-        includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'fonts/*.woff2'],
+        // The manifest's icons are added to the precache list unless told otherwise; the install
+        // prompt and the home screen fetch them, so the worker does not keep them.
+        includeManifestIcons: false,
+        // The worker keeps the shell only: the markup, the bundle, the styles and the two text
+        // faces. The home-screen icons are added to the precache list by the manifest itself, so
+        // they are named here to keep them out; an install prompt and a home screen fetch them
+        // when they are needed. The favicon and the share card were never worth an install.
+        workbox: {
+          globPatterns: ['**/*.{js,css,html,woff2}'],
+          cleanupOutdatedCaches: true,
+        },
         manifest: {
           id: '/',
           name: 'The News Curator — Daily Curated Reading Digest',
