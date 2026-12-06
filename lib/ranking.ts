@@ -210,13 +210,40 @@ export const substanceShare = (item: { summary?: string; fullText?: string }): n
 export const substanceFactor = (share: number): number =>
   SEMANTIC_SUBSTANCE_FLOOR + (1 - SEMANTIC_SUBSTANCE_FLOOR) * Math.max(0, Math.min(1, share));
 
-export const localSemanticScores = (
+// The example behind one side of a score, kept so the reader can be shown the evidence and not
+// only the sentence it produced: which piece matched, how close the two documents actually are,
+// and how much the vote's age had already taken off that closeness.
+export interface SemanticMatch {
+  id: string;
+  title: string;
+  source?: string;
+  // Raw cosine between the two documents, before the vote's age is applied.
+  similarity: number;
+  // Similarity after decay: the number the score was built from.
+  weight: number;
+  ageMs: number;
+}
+
+export interface SemanticMatchDetail {
+  positive: number;
+  negative: number;
+  matched?: SemanticMatch;
+  avoided?: SemanticMatch;
+}
+
+// The same comparison localSemanticScores makes, keeping the example that won on each side. The
+// table is keyed by candidate id, so a caller that wants both the score and its evidence builds
+// this once and hands it to localSemanticScores instead of measuring the corpus twice.
+//
+// An example with no term in common says nothing about a candidate, so it is not kept as a
+// match: a named piece behind a zero-similarity pick would be a false confession.
+export const localSemanticMatches = (
   feedback: SemanticVoteExample[],
   candidates: SemanticCandidate[],
   nowMs: number = Date.now(),
-): Map<string, number> => {
-  const scores = new Map<string, number>();
-  if (feedback.length === 0 || candidates.length === 0) return scores;
+): Map<string, SemanticMatchDetail> => {
+  const details = new Map<string, SemanticMatchDetail>();
+  if (feedback.length === 0 || candidates.length === 0) return details;
 
   const candidateTexts = candidates.map(item =>
     composeSemanticText(item, { titleEmphasis: SEMANTIC_TITLE_WEIGHT })
@@ -232,32 +259,63 @@ export const localSemanticScores = (
     .filter((entry): entry is { example: SemanticVoteExample; vector: Map<string, number> } => Boolean(entry.vector?.size));
   const positiveExamples = usableFeedback.filter(entry => entry.example.vote === 'like');
   const negativeExamples = usableFeedback.filter(entry => entry.example.vote === 'dislike');
-  if (positiveExamples.length === 0 && negativeExamples.length === 0) return scores;
+  if (positiveExamples.length === 0 && negativeExamples.length === 0) return details;
 
-  const bestSimilarity = (
+  const bestMatch = (
     candidateVector: Map<string, number>,
     examples: typeof usableFeedback,
-    halfLifeMs: number,
-  ): number => {
-    if (examples.length === 0) return 0;
-    return examples.reduce((best, { example, vector }) => {
+  ): SemanticMatch | undefined => {
+    let best: SemanticMatch | undefined;
+    examples.forEach(({ example, vector }) => {
+      const similarity = sparseCosine(candidateVector, vector);
+      if (similarity <= 0) return;
       const timestamp = Number.isFinite(example.timestamp) ? example.timestamp : nowMs;
-      const recency = feedbackDecay(nowMs - timestamp, halfLifeMs);
-      return Math.max(best, sparseCosine(candidateVector, vector) * recency);
-    }, 0);
+      const ageMs = Math.max(0, nowMs - timestamp);
+      const weight = similarity * feedbackDecay(ageMs, SPARSE_FEEDBACK_HALF_LIFE_MS);
+      // Ties keep the earlier example, as the maximum the old reduce took did.
+      if (best && weight <= best.weight) return;
+      best = {
+        id: String(example.id || ''),
+        title: String(example.title || '').slice(0, 160),
+        source: example.source ? String(example.source).slice(0, 120) : undefined,
+        similarity,
+        weight,
+        ageMs,
+      };
+    });
+    return best;
   };
 
   vectors.slice(0, candidates.length).forEach((vector, index) => {
     const candidate = candidates[index];
     if (!candidate || !candidate.id) return;
-    const positiveSimilarity = bestSimilarity(vector, positiveExamples, SPARSE_FEEDBACK_HALF_LIFE_MS);
-    const negativeSimilarity = bestSimilarity(vector, negativeExamples, SPARSE_FEEDBACK_HALF_LIFE_MS);
-    // No conditional halving: an unrelated dislike must not rescale every liked topic. How much
-    // article stands behind the match is applied once, when the weights are added up.
-    const score = clampSemanticScore(positiveSimilarity - negativeSimilarity);
-    if (Number.isFinite(score)) scores.set(candidate.id, score);
+    const matched = bestMatch(vector, positiveExamples);
+    const avoided = bestMatch(vector, negativeExamples);
+    details.set(candidate.id, {
+      positive: matched?.weight || 0,
+      negative: avoided?.weight || 0,
+      matched,
+      avoided,
+    });
   });
 
+  return details;
+};
+
+export const localSemanticScores = (
+  feedback: SemanticVoteExample[],
+  candidates: SemanticCandidate[],
+  nowMs: number = Date.now(),
+  details?: Map<string, SemanticMatchDetail>,
+): Map<string, number> => {
+  const scores = new Map<string, number>();
+  const table = details ?? localSemanticMatches(feedback, candidates, nowMs);
+  // No conditional halving: an unrelated dislike must not rescale every liked topic. How much
+  // article stands behind the match is applied once, when the weights are added up.
+  table.forEach((detail, id) => {
+    const score = clampSemanticScore(detail.positive - detail.negative);
+    if (Number.isFinite(score)) scores.set(id, score);
+  });
   return scores;
 };
 
@@ -336,14 +394,24 @@ export const recencyPhrase = (item: { publishedAtMs?: number }, nowMs: number = 
 export const WHY_CLOSE_MATCH_SCORE = 0.4;
 export const WHY_SHARES_SHAPE_SCORE = 0.18;
 
+// What a note is made of. A large card shows its note only when the note says something the card
+// does not already print: `new` names the source and the shelf, which the card says above its own
+// headline, so that one stays in the reader rather than repeating itself on the front page.
+export type WhyKind = 'liked' | 'interest' | 'close' | 'shape' | 'new' | 'model';
+
+export interface WhyReason {
+  kind: WhyKind;
+  text: string;
+}
+
 // A distinct, specific "why" per card: reason first, then a rotating phrasing so a digest
 // drawn from one dominant feed does not repeat the same sentence on every card.
-export const buildWhyLine = (
+export const whyReason = (
   item: any,
   index: number,
   context: { liked: boolean; interest?: string; semanticScore: number },
   nowMs: number = Date.now(),
-): string => {
+): WhyReason => {
   const source = String(item.source || 'your feeds').trim();
   // The card names the source the way the reader's own list does: by the category they filed it
   // under, and by its folder only when it carries none. A feed with no folder at all keeps the
@@ -352,16 +420,16 @@ export const buildWhyLine = (
   const ageLabel = recencyPhrase(item, nowMs);
 
   if (context.liked) {
-    return `Selected for your reading interest in ${label || source}.`;
+    return { kind: 'liked', text: `Selected for your reading interest in ${label || source}.` };
   }
   if (context.interest) {
-    return `Selected because you asked for more of ${context.interest}.`;
+    return { kind: 'interest', text: `Selected because you asked for more of ${context.interest}.` };
   }
   if (context.semanticScore > WHY_CLOSE_MATCH_SCORE) {
-    return 'A close match to the pieces you have been upvoting.';
+    return { kind: 'close', text: 'A close match to the pieces you have been upvoting.' };
   }
   if (context.semanticScore > WHY_SHARES_SHAPE_SCORE) {
-    return 'Shares the shape of articles you liked lately.';
+    return { kind: 'shape', text: 'Shares the shape of articles you liked lately.' };
   }
 
   const variants = label
@@ -378,7 +446,7 @@ export const buildWhyLine = (
         `${source} — new to this digest.`,
       ];
 
-  return variants[index % variants.length];
+  return { kind: 'new', text: variants[index % variants.length] };
 };
 
 // Stable per-seed tie-breaker so a refresh reshuffles ties without shuffling mid-read.
@@ -529,24 +597,40 @@ export const clusterStories = (
   return clusters.map(cluster => ({ lead: cluster.lead, angles: cluster.angles }));
 };
 
-// Greedy selection that avoids one prolific feed taking over the whole digest.
+// How many of an edition's places one shelf may take. The edition is divided between the shelves the
+// reader follows, so a reader who votes heavily on one subject does not lose another subject's last
+// card. A reader with one subject gets a cap as wide as the edition — the rule exists to stop one
+// subject crowding the others out, never to dilute a reader who reads one thing. Two is the floor,
+// the same one the per-feed cap uses, so a reader who follows more shelves than the edition has
+// places still has room for a second card from a favourite.
+export const maxPerFolderFor = (itemCount: number, followedFolders: number): number => {
+  const share = Math.ceil(Math.max(1, itemCount) / Math.max(1, followedFolders));
+  return Math.max(2, share);
+};
+
+// Greedy selection that avoids one prolific feed, or one shelf, taking over the whole digest.
 export const selectDiverse = (
   ranked: any[],
   count: number,
   maxPerSource: number,
   priority: any[] = [],
+  maxPerFolder?: number,
 ): any[] => {
   if (count <= 0) return [];
   const chosen: any[] = [];
   const usedIds = new Set<string>();
   const perSource = new Map<string, number>();
+  const perFolder = new Map<string, number>();
 
   const add = (item: any, enforceCap: boolean) => {
     if (chosen.length >= count || !item || !item.id || usedIds.has(item.id)) return;
     const key = item.source || 'Unknown';
     if (enforceCap && (perSource.get(key) || 0) >= maxPerSource) return;
+    const folder = String(item.folder || '');
+    if (enforceCap && maxPerFolder !== undefined && folder && (perFolder.get(folder) || 0) >= maxPerFolder) return;
     usedIds.add(item.id);
     perSource.set(key, (perSource.get(key) || 0) + 1);
+    if (folder) perFolder.set(folder, (perFolder.get(folder) || 0) + 1);
     chosen.push(item);
   };
 
@@ -854,10 +938,19 @@ export function buildDeterministicDigest(rankedItems: any[], options: DigestSele
   }
 
   const stretchIds = new Set(stretchItems.map(item => item.id));
+  const regularCount = Math.max(0, options.itemCount - stretchItems.length);
+  // The edition divides its places between the shelves the reader follows. This is the fix for the
+  // crowding the vote-cap probe measured, where 28 extra votes on one broad subject left the smallest
+  // subject with no card at all — the scores were right and the edition still lost a subject, because
+  // nothing was counting places per shelf. It changes what is selected, never what a card scores, so
+  // the ranking numbers stay where they were; a shelf that published nothing today simply gives its
+  // share back, through the fill that ignores both caps when the edition would otherwise be short.
   const regular = selectDiverse(
     storyItems.filter(item => !stretchIds.has(item.id)),
-    Math.max(0, options.itemCount - stretchItems.length),
-    options.maxPerSource
+    regularCount,
+    options.maxPerSource,
+    [],
+    maxPerFolderFor(regularCount, familiarFolders.size),
   );
   return [...regular, ...stretchItems].slice(0, options.itemCount);
 }

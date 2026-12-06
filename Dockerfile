@@ -2,7 +2,12 @@
 # months from now has to produce the React 19 / Vite 8 tree that was actually tested. The bun
 # version is pinned to the one CI verifies with, because `oven/bun:1` would drift ahead of it
 # and resolve the lockfile with a compiler CI never ran.
-FROM oven/bun:1.4.4 AS build
+#
+# Both base images come from Google's Docker Hub mirror rather than from Docker Hub itself. The
+# hosts that build this image share their addresses with other builds, so an anonymous pull from
+# Docker Hub comes back 429 Too Many Requests and the build dies before its first step runs. The
+# mirror serves the same digests under the same tags, cached where that limit does not apply.
+FROM mirror.gcr.io/oven/bun:1.4.4 AS build
 
 WORKDIR /app
 
@@ -42,7 +47,7 @@ RUN set -eu; \
     if [ -n "$commit" ]; then echo "Stamping the bundle with commit $commit"; else echo "Stamping source snapshot ${build_id:-$commit}"; fi; \
     SOURCE_COMMIT="$commit" SOURCE_BUILD_ID="$build_id" bun run build && bun run check:stamp && rm -rf .git
 
-FROM node:22-slim
+FROM mirror.gcr.io/library/node:22-slim
 
 WORKDIR /app
 COPY --from=build /app ./

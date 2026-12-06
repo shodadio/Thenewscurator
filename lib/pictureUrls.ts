@@ -11,6 +11,7 @@
 // the wider renditions the publication makes, so the lead asks for one of those instead.
 
 import { decodeUrl } from './markup';
+import { parseImageBlock } from './readerProse';
 
 // Version 1 decoded the XML entity in an address. Version 2 also asks for the lead-size
 // rendition of a thumbnail whose address names its own size.
@@ -54,6 +55,161 @@ export function leadPictureUrl(raw: string, declaredWidth?: number): string {
     return parts.join('/');
   }
   return raw;
+}
+
+// ---- One picture, many addresses ---------------------------------------------
+// A publisher serves the same photograph at several renditions and names the rendition in the
+// address: a path segment ("…/standard/240/…"), a compound one ("…/resize/599x399!/…") or a query
+// ("?width=140"). Two addresses that differ only in that number are one picture, which is what the
+// reader needs to know twice: to draw a photo once, and to lead with its best copy.
+
+// The widths publishers actually serve: a segment holding one of these is the rendition, not an id.
+// A list rather than any three or four digit run, because an id that happens to be "1234" must stay
+// part of the picture's identity — treating it as a size would fold two different photographs into
+// one. A width missing from this list costs nothing but the fix; a wrong match would hide a picture.
+const RENDITION_WIDTHS = new Set([
+  100, 120, 140, 150, 160, 180, 200, 220, 240, 250, 260, 300, 320, 336, 350, 360, 375, 400, 420,
+  440, 460, 480, 500, 512, 540, 560, 576, 600, 620, 624, 640, 650, 660, 680, 700, 720, 750, 760,
+  768, 780, 800, 840, 880, 900, 920, 960, 976, 1000, 1024, 1080, 1100, 1120, 1200, 1240, 1280,
+  1320, 1400, 1440, 1500, 1536, 1600, 1700, 1800, 1920, 2000, 2048,
+  // The largest copy a page offers is not a column width but a 4K panel, a laptop's retina
+  // resolution or the publisher's own biggest asset — the BBC writes `standard/3840` in the src of
+  // a figure while its feed hands over `standard/240` of the same file. Both are renditions of one
+  // photograph; leaving these out made the page's copy look like a second picture, so the reader
+  // drew the same image above the byline and again at the top of the text.
+  2160, 2400, 2432, 2560, 2732, 2880, 3000, 3200, 3440, 3600, 3840, 4000, 4096, 4320, 4800,
+  5120, 5760, 7680,
+]);
+
+// A compound segment ("599x399!") is a rendition written with its height; no id has that shape.
+const COMPOUND_SIZE_SEGMENT = /^(\d{2,5})x\d{2,5}!?$/i;
+
+/** The width a path segment names for a rendition, or 0 when the segment is not a rendition. */
+const segmentWidth = (segment: string): number => {
+  const compound = segment.match(COMPOUND_SIZE_SEGMENT);
+  if (compound) return Number(compound[1]);
+  if (!/^\d{1,5}$/.test(segment)) return 0;
+  const width = Number(segment);
+  return RENDITION_WIDTHS.has(width) ? width : 0;
+};
+
+// A resizing proxy does not serve the file at its own address: it names the real picture inside the
+// query ("…/resize/1024x683!/quality/90/?url=https%3A%2F%2Fassets.apnews.com%2F…"). Two renditions of
+// one photograph then disagree on the proxy's own path — a hash per rendition, its own crop — while
+// pointing at the same file, which is why an AP lead and the AP body repeated one another. The
+// identity of such an address is the identity of the file it names.
+const EMBEDDED_PICTURE_FIELD = /[?&](?:url|src|image)=([^&#]+)/i;
+
+/** The address a proxy names for the file it serves, or nothing when it names none. */
+const embeddedPicture = (raw: string): string => {
+  let value = raw.match(EMBEDDED_PICTURE_FIELD)?.[1] ?? '';
+  // The named address is percent-encoded, and occasionally encoded twice.
+  for (let pass = 0; pass < 3 && value && !/^https?:\/\//i.test(value); pass += 1) {
+    try {
+      value = decodeURIComponent(value);
+    } catch {
+      return '';
+    }
+  }
+  return /^https?:\/\//i.test(value) ? value : '';
+};
+
+/** A picture's identity: its host and path, with the rendition's size taken out. */
+export function pictureIdentity(raw: string, depth = 0): string {
+  if (typeof raw !== 'string' || !/^https?:\/\//i.test(raw.trim())) return '';
+  const address = raw.trim();
+  let parsed: URL;
+  try {
+    parsed = new URL(address);
+  } catch {
+    return '';
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return '';
+  // A proxy's own path says nothing about the photograph; the file it names does. A depth stops an
+  // address that names itself from being followed for ever.
+  const named = depth < 2 ? embeddedPicture(address) : '';
+  if (named && named !== address) {
+    const inner = pictureIdentity(named, depth + 1);
+    if (inner) return inner;
+  }
+  const path = parsed.pathname
+    .split('/')
+    .filter(segment => segment.length > 0 && segmentWidth(segment) === 0)
+    .join('/');
+  return `${parsed.host.toLowerCase()}/${path}`;
+}
+
+/**
+ * True when two addresses are one photograph.
+ *
+ * Equal identities are one picture. Some resizing CDNs serve another site's files from their own
+ * host, keeping the origin's address as the path: Fox News draws a body picture from
+ * `a57.foxnews.com/static.foxnews.com/…/photo.jpg` while the story's lead is
+ * `static.foxnews.com/…/photo.jpg`. That is two hosts and one file, and the longer address ends
+ * with the shorter one, so that is the second comparison. Nothing else is loosened: two different
+ * files still differ, which is what keeps a page's second photograph on the page.
+ */
+export function samePicture(first: string, second: string): boolean {
+  const left = pictureIdentity(first);
+  const right = pictureIdentity(second);
+  if (!left || !right) return false;
+  return left === right || left.endsWith(`/${right}`) || right.endsWith(`/${left}`);
+}
+
+/** The width an address names for its own copy, or 0 when it names none. */
+export function declaredPictureWidth(raw: string): number {
+  if (typeof raw !== 'string') return 0;
+  const query = raw.match(/[?&](?:width|w)=(\d+)/i);
+  if (query) return Number(query[1]);
+  for (const segment of raw.split(/[/?#]/)) {
+    const width = segmentWidth(segment);
+    if (width > 0) return width;
+  }
+  return 0;
+}
+
+/**
+ * The story led by the largest copy of its lead picture that it holds, with the body no longer
+ * repeating it.
+ *
+ * A feed hands over one rendition and the page the app reads for the full body hands over another,
+ * usually the bigger one, kept as a figure. Left alone the reader draws the same photograph twice —
+ * small above the byline, large in the text — so the lead takes the bigger copy and the body gives
+ * it up. A story whose body holds no copy of its lead is returned unchanged.
+ */
+export function withBiggestLeadPicture<T extends { bannerImage?: string; fullText?: string }>(item: T): T {
+  const lead = typeof item.bannerImage === 'string' ? item.bannerImage.trim() : '';
+  const body = typeof item.fullText === 'string' ? item.fullText : '';
+  if (!lead || !body) return item;
+  const identity = pictureIdentity(lead);
+  if (!identity) return item;
+
+  let best = lead;
+  let bestWidth = declaredPictureWidth(lead);
+  let repeated = false;
+  const kept: string[] = [];
+  for (const paragraph of body.split(/\n{2,}/)) {
+    const picture = parseImageBlock(paragraph);
+    if (!picture || !samePicture(lead, picture.url)) {
+      kept.push(paragraph);
+      continue;
+    }
+    repeated = true;
+    // A copy takes the slot only when it can fill the reader's column: a small inline rendition
+    // is no upgrade on the publisher's own file, and a bigger one still has to beat what the lead
+    // states for itself.
+    const width = declaredPictureWidth(picture.url);
+    if (width >= LEAD_PICTURE_WIDTH && width > bestWidth) {
+      best = picture.url;
+      bestWidth = width;
+    }
+  }
+  if (!repeated) return item;
+  return {
+    ...item,
+    ...(best !== lead ? { bannerImage: best } : {}),
+    fullText: kept.join('\n\n'),
+  };
 }
 
 /** The story with its picture address decoded and stamped, or unchanged when it is current. */

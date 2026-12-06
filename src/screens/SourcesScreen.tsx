@@ -4,6 +4,7 @@ import {
   type MouseEvent,
   type SetStateAction,
   type SyntheticEvent,
+  useState,
 } from 'react';
 import {
   AlertCircle, Check, Download, ExternalLink, Globe, Plus, RefreshCw, Search, Sliders,
@@ -46,6 +47,9 @@ interface SourcesScreenProps {
   setCategoryEditorSourceId: Dispatch<SetStateAction<string | null>>;
   addSourceCategory: (source: SourceItem) => void;
   toggleSourceCategory: (sourceId: string, category: string) => void;
+  // How many feeds carry each category, keyed lowercase, so the editor can offer the wider removal.
+  categoryFeedCounts: Record<string, number>;
+  removeCategoryEverywhere: (category: string) => void;
   pendingDeleteId: string | null;
   pendingDeadDelete: boolean;
   setPendingDeadDelete: Dispatch<SetStateAction<boolean>>;
@@ -98,6 +102,8 @@ export function SourcesScreen({
   setCategoryEditorSourceId,
   addSourceCategory,
   toggleSourceCategory,
+  categoryFeedCounts,
+  removeCategoryEverywhere,
   pendingDeleteId,
   pendingDeadDelete,
   setPendingDeadDelete,
@@ -127,6 +133,10 @@ export function SourcesScreen({
     sections, filteredSections, failedSources,
   } = useSourcesScreen(sources);
   const runNote = sourceRunNote(editionFeedCounts);
+  // The one removal that reaches other feeds waits here until the reader confirms it.
+  const [pendingCategoryRemoval, setPendingCategoryRemoval] = useState<
+    { sourceId: string; category: string; feeds: number } | null
+  >(null);
   return (
         <div className="-mt-6 sm:-mt-8 space-y-8 animate-fade-in">
           <div className="flex flex-wrap items-center justify-between gap-4 pb-4">
@@ -558,6 +568,10 @@ Search for writers, publications, or topics. The News Curator checks whether eac
                   const isRefreshing = refreshingSourceId === src.id;
                   const descriptionOpen = expandedIds.includes(src.id);
                   const categoryLabels = normalizeCategoryLabels(src.categories, src.folder);
+                  // The wider removal belongs to the editor that is open, whichever feed it belongs to.
+                  const askingToRemoveEverywhere = pendingCategoryRemoval && pendingCategoryRemoval.sourceId === src.id
+                    ? pendingCategoryRemoval
+                    : null;
                   return (
                     <div key={src.id} className="border-b border-[#ddd2bc] py-3">
                       <div className="flex items-start justify-between gap-2 sm:gap-3">
@@ -652,6 +666,7 @@ Search for writers, publications, or topics. The News Curator checks whether eac
                               type="button"
                               onClick={() => {
                                 setCategoryDraft('');
+                                setPendingCategoryRemoval(null);
                                 setCategoryEditorSourceId(src.id);
                               }}
                               title={`Edit categories for ${src.title}`}
@@ -665,6 +680,7 @@ Search for writers, publications, or topics. The News Curator checks whether eac
                           type="button"
                           onClick={() => {
                             setCategoryDraft('');
+                            setPendingCategoryRemoval(null);
                             setCategoryEditorSourceId(categoryEditorSourceId === src.id ? null : src.id);
                           }}
                           aria-expanded={categoryEditorSourceId === src.id}
@@ -688,24 +704,75 @@ Search for writers, publications, or topics. The News Curator checks whether eac
                               {sourceCategories.map(category => {
                                 const isSelected = normalizeCategoryLabels(src.categories, src.folder)
                                   .some(value => value.toLowerCase() === category.toLowerCase());
+                                const feeds = categoryFeedCounts[category.toLowerCase()] ?? 0;
+                                const asking = askingToRemoveEverywhere?.category.toLowerCase() === category.toLowerCase();
                                 return (
-                                  <button
+                                  <span
                                     key={category}
-                                    type="button"
-                                    onClick={() => toggleSourceCategory(src.id, category)}
-                                    aria-pressed={isSelected}
-                                    className={`inline-flex max-w-full items-center gap-1.5 rounded-full border px-3 py-2 text-xs leading-tight text-left transition ${
+                                    className={`inline-flex max-w-full items-stretch overflow-hidden rounded-full border transition ${
                                       isSelected
                                         ? 'border-[#1c1a17] bg-[#1c1a17]/10 text-[#1c1a17] font-semibold'
                                         : 'border-[#ddd2bc] bg-[#ece4d1] text-[#3f3a33] hover:border-[#d3c7ae]'
                                     }`}
                                   >
-                                    {isSelected && <Check className="w-3 h-3 shrink-0" />}
-                                    <span className="min-w-0 break-words">{category}</span>
-                                  </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => toggleSourceCategory(src.id, category)}
+                                      aria-pressed={isSelected}
+                                      className={`inline-flex min-h-11 min-w-0 items-center gap-1.5 py-2 pl-3 text-xs leading-tight text-left ${feeds > 1 ? 'pr-2' : 'pr-3'}`}
+                                    >
+                                      <span className="min-w-0 break-words">{category}</span>
+                                    </button>
+                                    {feeds > 1 && (
+                                      <button
+                                        type="button"
+                                        onClick={() => setPendingCategoryRemoval(asking ? null : { sourceId: src.id, category, feeds })}
+                                        aria-expanded={asking}
+                                        aria-controls={`confirm-remove-${src.id}`}
+                                        aria-label={`Remove ${category} from all ${feeds} feeds`}
+                                        title={`Remove from all ${feeds} feeds`}
+                                        className={`flex min-h-11 min-w-11 shrink-0 items-center justify-center border-l transition ${
+                                          isSelected ? 'border-[#1c1a17]/25' : 'border-[#d3c7ae]'
+                                        } ${asking ? 'bg-[#1c1a17] text-[#f6f1e7]' : 'text-[#6f675c] hover:text-[#1c1a17]'}`}
+                                      >
+                                        <X className="w-3.5 h-3.5" aria-hidden="true" />
+                                      </button>
+                                    )}
+                                  </span>
                                 );
                               })}
                             </div>
+                            {askingToRemoveEverywhere && (
+                              <div
+                                id={`confirm-remove-${src.id}`}
+                                role="group"
+                                aria-label={`Confirm removing ${askingToRemoveEverywhere.category} from every feed`}
+                                className="space-y-2 rounded-xl border border-[#ddd2bc] bg-[#f6f1e7] px-3 py-2.5"
+                              >
+                                <p className="text-xs text-[#3f3a33] leading-relaxed">
+                                  Remove “{askingToRemoveEverywhere.category}” from all {askingToRemoveEverywhere.feeds} feeds?
+                                </p>
+                                <div className="flex flex-wrap gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      removeCategoryEverywhere(askingToRemoveEverywhere.category);
+                                      setPendingCategoryRemoval(null);
+                                    }}
+                                    className="inline-flex min-h-11 items-center rounded-xl bg-[#1c1a17] px-3 text-xs font-semibold text-[#f6f1e7] transition hover:bg-[#3a352d]"
+                                  >
+                                    Remove from all {askingToRemoveEverywhere.feeds} feeds
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setPendingCategoryRemoval(null)}
+                                    className="inline-flex min-h-11 items-center rounded-xl border border-[#d3c7ae] px-3 text-xs font-medium text-[#3f3a33] transition hover:border-[#1c1a17] hover:text-[#1c1a17]"
+                                  >
+                                    Cancel
+                                  </button>
+                                </div>
+                              </div>
+                            )}
                             <form
                               className="flex gap-2"
                               onSubmit={e => {

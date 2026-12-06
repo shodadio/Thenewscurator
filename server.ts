@@ -20,8 +20,9 @@ import {
   denseFeedbackScores,
   buildDeterministicDigest,
   buildExposurePenalty,
-  buildWhyLine,
+  whyReason,
   finishedLikeVotes,
+  localSemanticMatches,
   localSemanticScores,
   maxPerSourceFor,
   scoreCandidates,
@@ -29,17 +30,23 @@ import {
   freshCandidates,
   rebuildCandidates,
   stableJitter,
+  substanceFactor,
+  substanceShare,
   withinDigestWindow,
+  type SemanticMatch,
   type SemanticVoteExample,
 } from './lib/ranking';
+import type { WhyDetail, WhyMatch } from './lib/whyDetail';
 import { parseOpmlText } from './lib/opml';
 import { normalizeFeedUrl } from './lib/sourceDedupe';
+import { mapWithConcurrency } from './lib/mapWithConcurrency';
 import { ARTICLE_BODY_CLEANER_VERSION, articleLooksIncomplete, cleanHtml, htmlToReadableText, trimSummaryFurniture } from './lib/markup';
 import { parseArticleAuthor, parseFeedChannelDescription, parseFeedItemAuthor, parseFeedSiteUrl, parseSitePageDescription } from './lib/sourceMetadata';
 import { buildReadableDigest } from './lib/digestAvailability';
 import { MAX_SOURCES_PER_RUN, planSourceRun, type RunSource } from './lib/sourceRun';
 import { legacyStoryIdFor, storyIdFor } from './lib/storyId';
 import { deduplicateFeedArticles } from './lib/feedDeduplication';
+import { withBiggestLeadPicture } from './lib/pictureUrls';
 import { findStructuredVideo, findVideoEmbed, findVideoPage, videoEmbedFromUrl, type VideoEmbed } from './lib/videoEmbed';
 import { keepsEditionPlace } from './lib/editionPlacement';
 import { apifyCandidatesFromDataset, apifySearchInput, apifySearchUrl } from './lib/apifySearch';
@@ -1089,13 +1096,19 @@ async function startServer() {
   // What counts as a readable feed: it answered, and it carried stories. The add form and an
   // imported file both judge an address here, so the two cannot drift apart on the meaning.
   const IMPORT_READ_CONCURRENCY = 6;
+  // One address that cannot be read is a result, not an exception: the other feeds in the file
+  // still land, and the reason travels back with the one that did not.
   const readFeedForImport = async (feedUrl: string) => {
-    const result = await fetchFeedWithStatus(feedUrl, 'New source', 'General');
-    if (result.error) return { ok: false as const, error: result.error };
-    if (result.items.length === 0) {
-      return { ok: false as const, error: 'That address answered, but it contained no readable stories' };
+    try {
+      const result = await fetchFeedWithStatus(feedUrl, 'New source', 'General');
+      if (result.error) return { ok: false as const, error: result.error };
+      if (result.items.length === 0) {
+        return { ok: false as const, error: 'That address answered, but it contained no readable stories' };
+      }
+      return { ok: true as const, itemCount: result.items.length, title: result.items[0]?.source || null };
+    } catch (error: any) {
+      return { ok: false as const, error: error?.message || 'That address could not be read' };
     }
-    return { ok: true as const, itemCount: result.items.length, title: result.items[0]?.source || null };
   };
 
   // OPML import. The file is parsed, then every new feed in it is read, so an import is held to
@@ -1126,31 +1139,24 @@ async function startServer() {
       // read are fetched here.
       const candidates = sources.filter(source =>
         source.status !== 'failing' && !known.has(normalizeFeedUrl(source.feedUrl)));
-      const checks: Array<{ ok: boolean; error?: string } | null> = candidates.map(() => null);
-      let nextFeed = 0;
-      await Promise.all(Array.from({ length: Math.min(IMPORT_READ_CONCURRENCY, candidates.length) }, async () => {
-        while (nextFeed < candidates.length) {
-          const index = nextFeed++;
-          try {
-            checks[index] = await readFeedForImport(candidates[index].feedUrl);
-          } catch (error: any) {
-            checks[index] = { ok: false, error: error?.message || 'That address could not be read' };
-          }
-        }
-      }));
+      const checks = await mapWithConcurrency(
+        candidates,
+        IMPORT_READ_CONCURRENCY,
+        source => readFeedForImport(source.feedUrl),
+      );
 
       const readable: typeof sources = [];
       const unread: Array<{ title: string; feedUrl: string; reason: string }> = [];
       candidates.forEach((source, index) => {
         const check = checks[index];
-        if (check?.ok) {
+        if (check.ok) {
           readable.push(source);
           return;
         }
         unread.push({
           title: source.title,
           feedUrl: source.feedUrl,
-          reason: (check?.error || 'The News Curator could not read that address').trim(),
+          reason: (check.error || 'The News Curator could not read that address').trim(),
         });
       });
 
@@ -1341,6 +1347,16 @@ async function startServer() {
     return author;
   };
 
+  // A page's copy of a story's lead picture is usually the bigger one, and the extractor keeps it as
+  // a figure. The lead takes that copy and the body stops repeating it, so the photograph is drawn
+  // once, at its best — the fix for a small feed thumbnail leading a column while the same photo sat
+  // sharp and duplicated below the byline.
+  const foldLeadPicture = (item: any, text: string): string => {
+    const folded = withBiggestLeadPicture({ bannerImage: item.bannerImage, fullText: text });
+    if (folded.bannerImage) item.bannerImage = folded.bannerImage;
+    return folded.fullText ?? text;
+  };
+
   const enrichSelectedArticles = async (digest: any[]): Promise<any[]> => {
     const targets = digest
       .filter(item => item?._needsArticleFetch && typeof item.url === 'string')
@@ -1368,7 +1384,7 @@ async function startServer() {
           item.articleUnavailable = !item.video;
           continue;
         }
-        item.fullText = articleText;
+        item.fullText = foldLeadPicture(item, articleText);
         // The page gave up the rest, so the reader no longer has to ask for it.
         item.teaser = false;
         item.articleUnavailable = false;
@@ -1607,16 +1623,22 @@ async function startServer() {
       // likes: the engine learns their shape even when the reader never thumbed anything. They
       // share the example budget, never double up an explicit vote, and count from when they
       // were read.
+      // Finished reads are likes with a different origin: the evidence sheet says "read to the
+      // end" for these and "upvoted" for a thumb, so their ids are kept apart before they join
+      // the pool the engine learns from.
+      const finishedReadIds = new Set<string>();
       if (feedbackExamples.length < 40) {
         const readingPoolById = new Map<string, any>(candidatePool.map(item => [item.id, item]));
         const knownVoteIds = new Set(feedbackExamples.map(entry => entry.id));
-        feedbackExamples.push(...finishedLikeVotes(
+        const finishedVotes = finishedLikeVotes(
           body.readingStats,
           readingPoolById,
           knownVoteIds,
           40 - feedbackExamples.length,
           digestNowMs,
-        ));
+        );
+        finishedVotes.forEach(vote => finishedReadIds.add(vote.id));
+        feedbackExamples.push(...finishedVotes);
       }
 
       // Downvoted articles are dropped outright. Interest-level "less" chips only down-weight
@@ -1656,17 +1678,17 @@ async function startServer() {
         });
       }
 
-      // Provider-free semantic ranking: votes change the digest even with no API key.
-      const semanticScores = new Map<string, number>();
-      if (feedbackExamples.length > 0 && candidatePool.length > 0) {
-        localSemanticScores(feedbackExamples, candidatePool, digestNowMs).forEach((value, key) => {
-          semanticScores.set(key, value);
-        });
-      }
+      // Provider-free semantic ranking: votes change the digest even with no API key. The evidence
+      // behind each score — which liked or disliked piece it matched — comes from the same pass,
+      // so showing the reader why costs no extra comparison.
+      const semanticMatches = localSemanticMatches(feedbackExamples, candidatePool, digestNowMs);
+      const localScores = localSemanticScores(feedbackExamples, candidatePool, digestNowMs, semanticMatches);
+      const semanticScores = new Map<string, number>(localScores);
 
       // Optional provider embeddings sharpen those scores; they never silently replace them.
       let providerSemanticMatches = 0;
       const semanticItems = candidatePool.slice(0, 80);
+      const providerScoresById = new Map<string, number>();
       if (embeddingProvider !== 'none' && feedbackExamples.length > 0 && semanticItems.length > 0) {
         try {
           const feedbackTexts = feedbackExamples.map(entry => composeVoteText(entry));
@@ -1681,7 +1703,8 @@ async function startServer() {
             const providerScore = providerScores[index] || 0;
             const itemId = semanticItems[index]?.id;
             if (!itemId) return;
-            const localScore = semanticScores.get(itemId) || 0;
+            const localScore = localScores.get(itemId) || 0;
+            providerScoresById.set(itemId, providerScore);
             semanticScores.set(itemId, blendSemanticScores(providerScore, localScore));
             providerSemanticMatches += 1;
           });
@@ -1700,13 +1723,58 @@ async function startServer() {
         exposurePenalty,
       });
 
-      // Assign a distinct editorial reason per card, in final ranked order.
+      // The evidence behind one card: the numbers the engine scored with, the pieces they came
+      // from, and what the feed's own text did to the match. Built once per candidate and carried
+      // with the card, so the reader can open it when a pick is questioned.
+      const whyDetailFor = (entry: any): WhyDetail | undefined => {
+        const id = String(entry?.id || '');
+        if (!id) return undefined;
+        const match = semanticMatches.get(id);
+        const interest = String(entry._interest || '');
+        const liked = moreIds.includes(id);
+        // A card nothing explains yet — no vote compared with it, no topic matched — has no
+        // evidence to show. Its note already says it is new, and that is the whole story.
+        if (!match?.matched && !match?.avoided && !interest && !liked) return undefined;
+
+        const whyMatch = (candidate?: SemanticMatch): WhyMatch | undefined => candidate ? {
+          title: candidate.title,
+          source: candidate.source,
+          similarity: candidate.similarity,
+          atMs: digestNowMs - candidate.ageMs,
+          via: finishedReadIds.has(candidate.id) ? 'finished' : 'vote',
+        } : undefined;
+
+        const blended = semanticScores.get(id);
+        const local = localScores.get(id);
+        const provider = providerScoresById.get(id);
+        const share = substanceShare(entry);
+        return {
+          similarity: typeof blended === 'number' && Number.isFinite(blended) ? blended : 0,
+          score: Number(entry._semantic) || 0,
+          local: typeof local === 'number' ? local : undefined,
+          provider: typeof provider === 'number' ? provider : undefined,
+          matched: whyMatch(match?.matched),
+          avoided: whyMatch(match?.avoided),
+          substance: share,
+          discount: 1 - substanceFactor(share),
+          interest: interest || undefined,
+          liked,
+          publishedAtMs: Number(entry.publishedAtMs) > 0 ? Number(entry.publishedAtMs) : undefined,
+        };
+      };
+
+      // Assign a distinct editorial reason per card, in final ranked order. The reason travels with
+      // the kind it was built from, so the front page can show the notes that say something its
+      // own cards do not already print.
       scoredPool.forEach((entry: any, index: number) => {
-        entry.why = buildWhyLine(entry, index, {
+        const reason = whyReason(entry, index, {
           liked: moreIds.includes(entry.id),
           interest: String(entry._interest || ''),
           semanticScore: Number(entry._semantic) || 0,
         });
+        entry.why = reason.text;
+        entry.whyKind = reason.kind;
+        entry.whyDetail = whyDetailFor(entry);
       });
 
       let rankedItems = scoredPool.map(({ _score, _semantic, _interest, _less, ...rest }: any) => rest);
@@ -1732,7 +1800,7 @@ async function startServer() {
               item.articleUnavailable = !item.video;
               continue;
             }
-            item.fullText = text;
+            item.fullText = foldLeadPicture(item, text);
             item.teaser = false;
             item.articleUnavailable = false;
             const words = text.split(/\s+/).filter(Boolean).length;
@@ -1865,9 +1933,12 @@ CURATION RULES:
             if (!entry || usedIdx.has(idx)) continue;
             usedIdx.add(idx);
             const { _score, _semantic, ...rest } = entry;
+            const modelNote = typeof sel.why === 'string' && sel.why.trim() ? sel.why : '';
             chosenArticles.push({
               ...rest,
-              why: typeof sel.why === 'string' && sel.why.trim() ? sel.why : rest.why,
+              why: modelNote || rest.why,
+              // A note the model wrote is its own reason for the pick, not one of the engine's bands.
+              whyKind: modelNote ? 'model' : rest.whyKind,
               isOutOfBubble: Boolean(sel.isOutOfBubble)
             });
           }
@@ -2007,6 +2078,8 @@ CURATION RULES:
   // as source discovery: a known publication host wins, otherwise the title and host tokens
   // are scored against directory topics, titles and folders. The client prefers an exact
   // library host match first (OPML imports included), so this stays directory-only.
+  // A title with one meaningful word is left alone: it names no subject, so only the
+  // directory's own publication may answer for it.
   app.post('/api/suggest-folder', rateLimit('suggest-folder', 60), async (req, res) => {
     const { title, feedUrl } = parseSuggestFolderBody(req.body);
     if (!feedUrl && !title) {
@@ -2029,10 +2102,14 @@ CURATION RULES:
       }
     }
     const hostWords = host ? host.split(/[^a-z0-9]+/).filter(token => token.length >= 2 && token !== 'com' && token !== 'org' && token !== 'net') : [];
-    const tokens = discoveryQueryTokens(`${title} ${hostWords.join(' ')}`);
-    if (tokens.length > 0) {
+    // Two words, at least, before a folder is named from the title: one word sits too close to
+    // every subject to mean any of them ("test" landed in Food, "world" in Global Tech), and
+    // matching them whole stops "test" counting through "tested" in a summary.
+    const titleTokens = discoveryQueryTokens(title);
+    if (titleTokens.length >= 2) {
+      const tokens = Array.from(new Set([...titleTokens, ...discoveryQueryTokens(hostWords.join(' '))]));
       const ranked = discoveryDirectory
-        .map(entry => ({ entry, score: scoreDiscoveryEntry(entry, tokens) }))
+        .map(entry => ({ entry, score: scoreDiscoveryEntry(entry, tokens, true) }))
         .filter(row => row.score > 0)
         .sort((a, b) => b.score - a.score || a.entry.folder.localeCompare(b.entry.folder));
       if (ranked.length > 0) {
@@ -2670,9 +2747,11 @@ CURATION RULES:
     return match ? match.summary : '';
   };
 
-  // Words too common to say what a search is about; they would match half the directory.
+  // Words too common to say what a search is about; they would match half the directory,
+  // and a bare preposition names no subject either — "of" landed in Global Tech.
   const discoveryStopWords = new Set([
     'the', 'and', 'for', 'with', 'about', 'from', 'into', 'that', 'this', 'any', 'all', 'new',
+    'of', 'in', 'on', 'to', 'at', 'by', 'or',
     'best', 'good', 'great', 'top', 'some', 'more', 'most', 'publications', 'publication', 'blog',
     'blogs', 'newsletter', 'newsletters', 'site', 'sites', 'writer', 'writers', 'writing', 'find',
     'independent', 'quality',
@@ -2681,21 +2760,25 @@ CURATION RULES:
     query.toLowerCase().split(/[^a-z0-9]+/).filter(token => token.length >= 2 && !discoveryStopWords.has(token)),
   ));
   // Two words match when they are equal or when one begins the other, so "econ" finds "economics"
-  // and "psychology" finds "psychology" without a stemming library.
+  // and "psychology" finds "psychology" without a stemming library. A folder suggestion asks
+  // for whole words instead: there a prefix match let "test" land in Food through a summary's
+  // "tested", which the reader never wrote.
   const discoveryTokenMatches = (token: string, word: string): boolean =>
     word === token ||
     (token.length >= 4 && word.startsWith(token)) ||
     (word.length >= 4 && token.startsWith(word));
-  const scoreDiscoveryEntry = (entry: DirectoryEntry, tokens: string[]): number => {
+  const discoveryWholeWordMatches = (token: string, word: string): boolean => token === word;
+  const scoreDiscoveryEntry = (entry: DirectoryEntry, tokens: string[], wholeWords = false): number => {
+    const matches = wholeWords ? discoveryWholeWordMatches : discoveryTokenMatches;
     const titleWords = entry.title.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
     const folderWords = entry.folder.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
     const summaryWords = entry.summary.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
     let score = 0;
     for (const token of tokens) {
-      if (entry.topics.some(topic => discoveryTokenMatches(token, topic))) score += 3;
-      if (titleWords.some(word => discoveryTokenMatches(token, word))) score += 4;
-      if (folderWords.some(word => discoveryTokenMatches(token, word))) score += 2;
-      if (summaryWords.some(word => discoveryTokenMatches(token, word))) score += 1;
+      if (entry.topics.some(topic => matches(token, topic))) score += 3;
+      if (titleWords.some(word => matches(token, word))) score += 4;
+      if (folderWords.some(word => matches(token, word))) score += 2;
+      if (summaryWords.some(word => matches(token, word))) score += 1;
     }
     return score;
   };
@@ -2989,7 +3072,7 @@ Return a JSON array (wrapped in \`\`\`json ... \`\`\`) where each object has:
   if (production) {
     // Serve the client built by `npm run build` instead of mounting the dev middleware
     app.use(express.static(distDir, { index: false, maxAge: '1h' }));
-    app.get('*', (_req, res) => res.sendFile(path.join(distDir, 'index.html')));
+    app.get('/{*splat}', (_req, res) => res.sendFile(path.join(distDir, 'index.html')));
   } else {
     // Vite middleware for development (HMR disabled in cloud iframe to prevent WebSocket closed errors)
     const vite = await createViteServer({
