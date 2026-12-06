@@ -297,7 +297,7 @@ The remaining routes follow the same shape: a JSON body, a JSON answer, `200` ev
 
 - **Bun** 1.1 or newer. The committed `bun.lock` is the authoritative lockfile.
 - **Node.js 22** — the runtime the container ships (`node:22-slim`). The server itself runs through `tsx`, so development needs no build step.
-- *Optional:* an AI provider key, a `GEMINI_API_KEY` for grounded source discovery, or an `APIFY_TOKEN` for web search through Apify. None are required — the deterministic engine and the built-in directory work without them.
+- *Optional:* an AI provider key entered in Settings, a `GEMINI_API_KEY` on the server (spent only when `ALLOW_SERVER_KEY=1`), or an `APIFY_TOKEN` for web search through Apify. None are required — the deterministic engine and the built-in directory work without them.
 
 ### Install
 
@@ -315,12 +315,17 @@ Everything here is optional. Create a `.env` in the project root only for the pa
 # Port (defaults to 3000; the container sets 8080 itself).
 PORT=3000
 
-# Server-side Gemini key. Used for grounded source discovery when allowed,
-# or when Gemini is the configured curation/embedding provider.
+# Server-side Gemini key. Never spent unless ALLOW_SERVER_KEY=1 is set below.
 GEMINI_API_KEY=
 
-# Source discovery is public and every grounded search bills a key, so the
-# server's own key is not used there unless you opt in.
+# One switch for every route that can reach the server's Gemini key. Digests,
+# embeddings and the Settings test ping run on the caller's own key unless this
+# is set; source discovery is the one that needs it most, because that route is
+# public and every grounded search bills the key it runs on.
+#
+# Off by default. A reader with no key of their own then gets the built-in
+# engine for digests and the built-in publication directory for discovery —
+# nothing is spent on their behalf, and nothing on the server explains it.
 # ALLOW_SERVER_KEY=1
 
 # Apify Google Search actor, used when no Gemini key answers. Billed per
@@ -342,7 +347,7 @@ GEMINI_API_KEY=
 
 > **`TRUST_PROXY` matters on any proxied deployment.** Unset, the requesting address is the proxy's socket, so one busy client can trigger `429`s for everyone. With it set, the limiter reads the address the closest proxy appended to `X-Forwarded-For` — not the caller-controlled start of the header — so a forged prefix cannot mint a fresh bucket per request. Raise `TRUST_PROXY_HOPS` only when a CDN fronts that proxy *and* the origin cannot be reached directly; otherwise a caller who reaches the origin directly has their forged entries followed by their real address, and a two-hop count would read the forged one. The server warns at startup when more than one hop is trusted.
 
-Provider keys and OpenAI-compatible base URLs are configured in the app's **Settings** and stored in your browser, not on the server.
+Provider keys and OpenAI-compatible base URLs are configured in the app's **Settings** and stored in your browser, not on the server. The server's key is never a stand-in for those: with `ALLOW_SERVER_KEY` unset, no request spends it, whichever provider is configured.
 
 ### Run
 
