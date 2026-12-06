@@ -1843,11 +1843,18 @@ async function startServer() {
       // Assign a distinct editorial reason per card, in final ranked order. The reason travels with
       // the kind it was built from, so the front page can show the notes that say something its
       // own cards do not already print.
+      // The note's bands are cut from the edition's own best match, so the strongest score in the
+      // pool is measured once, before the cards are explained.
+      const editionBestScore = scoredPool.reduce(
+        (best: number, entry: any) => Math.max(best, Number(entry._semantic) || 0),
+        0,
+      );
       scoredPool.forEach((entry: any, index: number) => {
         const reason = whyReason(entry, index, {
           liked: moreIds.includes(entry.id),
           interest: String(entry._interest || ''),
           semanticScore: Number(entry._semantic) || 0,
+          editionBestScore,
         });
         entry.why = reason.text;
         entry.whyKind = reason.kind;

@@ -42,9 +42,9 @@ const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
-// The line where a pick stops resembling anything the reader voted on. It is the same line the
-// note uses to say a story "shares the shape" of what you liked, restated here so the sheet does
-// not drag the whole ranking engine into the browser bundle; a test pins the two together.
+// The line where a pick stops resembling anything the reader voted on. It lives here, in a module
+// with no dependencies of its own, and the ranking engine reads it for the floor under its note,
+// so the sheet never drags the engine into the browser bundle and the two cannot drift apart.
 // Below it the blended score rounds to 0.00 and the nearest vote merely shares a few words, so the
 // sheet says there is nothing to compare rather than quoting the coincidence as evidence.
 export const WHY_RESEMBLANCE_SCORE = 0.18;

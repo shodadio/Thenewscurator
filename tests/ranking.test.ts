@@ -31,6 +31,7 @@ import {
   stableJitter,
   stretchTargetFor,
   withinDigestWindow,
+  whyBand,
   whyReason,
   DIGEST_MAX_AGE_MS,
   DENSE_FEEDBACK_HALF_LIFE_MS,
@@ -38,12 +39,11 @@ import {
   SUBSTANCE_PARAGRAPH_WORDS,
   substanceFactor,
   substanceShare,
-  WHY_CLOSE_MATCH_SCORE,
-  WHY_SHARES_SHAPE_SCORE,
   SEMANTIC_DECAY_FLOOR,
   SEMANTIC_TITLE_WEIGHT,
   type SemanticVoteExample,
 } from '../lib/ranking.ts';
+import { WHY_RESEMBLANCE_SCORE } from '../lib/whyDetail.ts';
 
 const DAY = 24 * 60 * 60 * 1000;
 const NOW = 1_760_000_000_000;
@@ -597,8 +597,8 @@ test('the note leads with the reason that actually applied', () => {
   const item = { source: 'Stratechery', folder: 'Strategy', publishedAtMs: NOW };
   assert.match(whyReason(item, 0, { liked: true, semanticScore: 0 }, NOW).text, /reading interest in Strategy/);
   assert.match(whyReason(item, 0, { liked: false, interest: 'Economics', semanticScore: 0 }, NOW).text, /asked for more of Economics/);
-  assert.match(whyReason(item, 0, { liked: false, semanticScore: WHY_CLOSE_MATCH_SCORE + 0.1 }, NOW).text, /upvoting/);
-  assert.match(whyReason(item, 0, { liked: false, semanticScore: WHY_SHARES_SHAPE_SCORE + 0.1 }, NOW).text, /shape of articles/);
+  assert.match(whyReason(item, 0, { liked: false, semanticScore: 0.45, editionBestScore: 0.5 }, NOW).text, /upvoting/);
+  assert.match(whyReason(item, 0, { liked: false, semanticScore: 0.2, editionBestScore: 0.5 }, NOW).text, /shape of articles/);
   assert.match(whyReason(item, 0, { liked: false, semanticScore: 0 }, NOW).text, /today from Stratechery · Strategy/);
 });
 
@@ -614,19 +614,34 @@ test('the note names a feed by its category, not the folder it is filed in', () 
   assert.doesNotMatch(line, /General/);
 });
 
-test('the close-match band is reserved for the strongest cards', () => {
-  const item = { source: 'Stratechery', folder: 'Strategy' };
+test('the bands are cut in thirds from the edition\'s own best score', () => {
+  const best = 0.9; // the strongest similarity anywhere in this edition
+  const at = (semanticScore: number) => whyBand(semanticScore, best);
 
-  // A digest's top cards score around 0.3-0.45. Only the strongest may claim a close match;
-  // labelling all of them that way said nothing, which is what the old 0.28 threshold did.
-  assert.equal(whyReason(item, 0, { liked: false, semanticScore: 0.3 }, NOW).kind, 'shape');
-  assert.equal(whyReason(item, 0, { liked: false, semanticScore: 0.45 }, NOW).kind, 'close');
-  assert.equal(
-    whyReason(item, 0, { liked: false, semanticScore: WHY_SHARES_SHAPE_SCORE }, NOW).kind,
-    'new',
-    'a score at the lower band claims neither',
-  );
-  assert.ok(WHY_CLOSE_MATCH_SCORE > 0.3, 'the band sits above the typical top-card score');
+  assert.equal(at(0.9), 'close', 'the best card leads with the strongest claim');
+  assert.equal(at(0.6), 'close', 'two thirds of the best is still the top third');
+  assert.equal(at(0.59), 'shape', 'just under two thirds is the middle third');
+  assert.equal(at(0.3), 'shape', 'one third of the best closes the middle third');
+  assert.equal(at(0.29), '', 'below one third of the best a story is only new');
+  assert.equal(at(0), '', 'and nothing measured claims nothing');
+});
+
+test('a weak edition still tells its reader which card is its closest match', () => {
+  // Nothing here resembles much, and a fixed line would have quietly said nothing about the best
+  // card in the edition. Measured against its own best, the strongest card is still the strongest.
+  assert.equal(whyBand(0.22, 0.22), 'close', 'the best card of a weak edition still says so');
+  assert.equal(whyBand(0.19, 0.45), 'shape', 'and the middle third is a shape, not a close match');
+});
+
+test('a strong edition stops calling its middle third a close match', () => {
+  // The 0.45 that a fixed 0.4 line called close is the middle third once the edition reaches 0.9.
+  assert.equal(whyBand(0.45, 0.9), 'shape');
+});
+
+test('nothing under the resemblance floor is called a match, however the edition scores', () => {
+  assert.equal(whyBand(0.17, 0.2), '', 'under the floor the numbers only share a few words');
+  assert.equal(whyBand(0.2, 0.2), 'close', 'at the floor the strongest card can still say so');
+  assert.equal(whyBand(0, 0), '', 'an edition with nothing resembling says nothing');
 });
 
 test('the note rotates its phrasing so cards do not repeat a sentence', () => {
@@ -1077,8 +1092,8 @@ test('a note carries the kind it was built from, so a card can show evidence and
 
   assert.equal(whyReason(item, 0, { liked: true, semanticScore: 0 }, NOW).kind, 'liked');
   assert.equal(whyReason(item, 0, { liked: false, interest: 'Rust', semanticScore: 0 }, NOW).kind, 'interest');
-  assert.equal(whyReason(item, 0, { liked: false, semanticScore: WHY_CLOSE_MATCH_SCORE + 0.01 }, NOW).kind, 'close');
-  assert.equal(whyReason(item, 0, { liked: false, semanticScore: WHY_SHARES_SHAPE_SCORE + 0.01 }, NOW).kind, 'shape');
+  assert.equal(whyReason(item, 0, { liked: false, semanticScore: 0.45, editionBestScore: 0.45 }, NOW).kind, 'close');
+  assert.equal(whyReason(item, 0, { liked: false, semanticScore: 0.2, editionBestScore: 0.45 }, NOW).kind, 'shape');
 
   const unexplained = whyReason(item, 0, { liked: false, semanticScore: 0 }, NOW);
   assert.equal(unexplained.kind, 'new', 'a story nothing yet explains is only new');

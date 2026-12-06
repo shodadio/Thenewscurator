@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { relativeAge, whyDetailRows, WHY_RESEMBLANCE_SCORE, type WhyDetail } from '../lib/whyDetail.ts';
-import { WHY_SHARES_SHAPE_SCORE } from '../lib/ranking.ts';
+import { whyBand } from '../lib/ranking.ts';
 
 const NOW = 1_760_000_000_000;
 const MINUTE = 60 * 1000;
@@ -105,8 +105,17 @@ test('a pick nothing resembles says so instead of printing a rounding zero', () 
   );
 });
 
-test('the number returns only above the line, and the two lines are one', () => {
-  assert.equal(WHY_RESEMBLANCE_SCORE, WHY_SHARES_SHAPE_SCORE, 'the sheet and the note share one line');
+test('the sheet and the note draw the same floor under resemblance', () => {
+  assert.equal(
+    whyBand(WHY_RESEMBLANCE_SCORE, WHY_RESEMBLANCE_SCORE),
+    '',
+    'at the floor the note claims nothing either',
+  );
+  assert.equal(
+    whyBand(WHY_RESEMBLANCE_SCORE + 0.01, WHY_RESEMBLANCE_SCORE + 0.01),
+    'close',
+    'and above it the strongest card of an edition may say so',
+  );
 
   const base: WhyDetail = { similarity: WHY_RESEMBLANCE_SCORE, score: WHY_RESEMBLANCE_SCORE, substance: 1, discount: 0 };
   const above: WhyDetail = { ...base, similarity: WHY_RESEMBLANCE_SCORE + 0.01, score: WHY_RESEMBLANCE_SCORE + 0.01 };
