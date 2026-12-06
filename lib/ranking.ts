@@ -194,9 +194,13 @@ const clampSemanticScore = (value: number): number =>
 //
 // Measured against the pairs, a bare headline has 0 words behind it and each full twin 44-49, so
 // the factor runs from the floor to full. Any floor up to 0.75 orders all three pairs correctly at
-// this pivot, and 0.8 does not; 0.6 says a headline is worth most of a story, and 50 words is a
-// paragraph.
-export const SEMANTIC_SUBSTANCE_FLOOR = 0.6;
+// this pivot, and 0.8 does not; 0.75 is the top of that range, and 50 words is a paragraph.
+//
+// The floor also decides whether a perfect match on a bare headline can lose to a weaker match
+// with a body. At 0.6 it did: 72 points for the perfect headline against 78 for a half match plus
+// the readability bonus. At 0.75 the same pair is 90 against 78, and the weak match only wins from
+// above 0.6 similarity, where it is no longer weak.
+export const SEMANTIC_SUBSTANCE_FLOOR = 0.75;
 export const SUBSTANCE_PARAGRAPH_WORDS = 50;
 
 // How much article stands behind the headline, from 0 for a bare headline to 1 for a paragraph or
@@ -370,9 +374,17 @@ export const finishedLikeVotes = (
 // the tie-breaker could erase. Twelve hours keeps this morning's stories ahead of last night's.
 const RECENCY_HALF_LIFE_HOURS = 12;
 
+// A date ahead of the clock is not evidence of freshness. Minutes of clock drift are ordinary, and
+// a feed in a timezone a couple of hours ahead can legitimately name a story published "now"; past
+// that it is a broken date, and a broken date is no date at all. Clamping it to zero used to make
+// a story dated 700 days ahead the freshest thing in every edition, where nothing could ever age
+// it out.
+const FUTURE_CLOCK_TOLERANCE_MS = 2 * 60 * 60 * 1000;
+
 export const recencyWeight = (item: { publishedAtMs?: number }, nowMs: number = Date.now()): number => {
   const published = Number(item?.publishedAtMs);
   if (!Number.isFinite(published) || published <= 0) return 0.45;
+  if (published - nowMs > FUTURE_CLOCK_TOLERANCE_MS) return 0.45;
   const ageHours = Math.max(0, (nowMs - published) / (60 * 60 * 1000));
   return Math.pow(0.5, ageHours / RECENCY_HALF_LIFE_HOURS);
 };
@@ -381,6 +393,7 @@ export const recencyWeight = (item: { publishedAtMs?: number }, nowMs: number = 
 export const recencyPhrase = (item: { publishedAtMs?: number }, nowMs: number = Date.now()): string => {
   const published = Number(item?.publishedAtMs);
   if (!Number.isFinite(published) || published <= 0) return '';
+  if (published - nowMs > FUTURE_CLOCK_TOLERANCE_MS) return '';
   const ageHours = Math.max(0, (nowMs - published) / (60 * 60 * 1000));
   if (ageHours <= 24) return 'today';
   if (ageHours <= 96) return 'this week';
@@ -682,12 +695,20 @@ export const selectDiverse = (
   return chosen.slice(0, count);
 };
 
+// Letters and digits of any script survive; punctuation becomes a space. Keeping only Latin ones
+// turned a chip written in Chinese, Arabic or Cyrillic into an empty needle, so it looked active
+// in Settings and matched nothing at all.
 export const normalizeInterestLabel = (value: string): string =>
   String(value || '')
     .toLowerCase()
-    .replace(/[^a-z0-9&+]+/g, ' ')
+    .replace(/[^\p{L}\p{N}&+]+/gu, ' ')
     .replace(/\s+/g, ' ')
     .trim();
+
+// Chinese, Japanese and Thai write without spaces between words, so a word boundary means
+// nothing there: the chip matches where its characters run together in the text. Every script
+// that does use spaces keeps the whole-word rule.
+const UNSPACED_SCRIPT = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]/u;
 
 // Declared interests match whole-word and case-insensitively; category labels are checked
 // exactly first, so a chip named "Art" never fires on "artificial".
@@ -695,8 +716,9 @@ export const matchesInterest = (item: any, label: string): boolean => {
   const needle = normalizeInterestLabel(label);
   if (!needle) return false;
   if (Array.isArray(item.categories) && item.categories.some((category: unknown) => normalizeInterestLabel(String(category || '')) === needle)) return true;
-  const haystack = ` ${normalizeInterestLabel(`${item.title || ''} ${item.summary || ''}`)} `;
-  return haystack.includes(` ${needle} `);
+  const haystack = normalizeInterestLabel(`${item.title || ''} ${item.summary || ''}`);
+  if (UNSPACED_SCRIPT.test(needle)) return haystack.includes(needle);
+  return ` ${haystack} `.includes(` ${needle} `);
 };
 
 // Freshness: a piece the browser already showed is pushed down, hardest right after it ran.
@@ -902,6 +924,12 @@ export interface DigestSelectionOptions {
   nowMs?: number;
 }
 
+// How deep into the ranking the sameness pass looks. An edition takes a handful of cards from the
+// top, so a report past this point could not take a slot however it was grouped; comparing the
+// whole pool turned a wide fetch into seconds of work for nothing. Three hundred covers any
+// edition this app builds, with room for the stretch pick to roam.
+const CLUSTER_POOL_LIMIT = 300;
+
 // The deterministic edition: familiar sources are learned from your likes, a serendipity-sized
 // slice is drawn from outside them, and the rest is filled with the diverse selector.
 export function buildDeterministicDigest(rankedItems: any[], options: DigestSelectionOptions): any[] {
@@ -910,8 +938,9 @@ export function buildDeterministicDigest(rankedItems: any[], options: DigestSele
   // One event takes one slot. The outlets that also carried it become angles on the card that
   // survives, so the edition spends its handful of slots on distinct things rather than on the
   // same event reported four times. Grouping happens before the stretch pick, so a second
-  // report can never be chosen as a "story the edition would otherwise leave out".
-  const storyItems = clusterStories(rankedItems, { nowMs }).map(cluster =>
+  // report can never be chosen as a "story the edition would otherwise leave out". Only the top
+  // of the ranking is compared: see CLUSTER_POOL_LIMIT.
+  const storyItems = clusterStories(rankedItems.slice(0, CLUSTER_POOL_LIMIT), { nowMs }).map(cluster =>
     cluster.angles.length === 0
       ? cluster.lead
       : {
