@@ -191,7 +191,7 @@ export function SourcesScreen({
                     <button
                       type="button"
                       onClick={() => setPendingDeadDelete(true)}
-                      className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-[#c9bc9f] bg-[#ece4d1] px-3 text-xs font-semibold text-[#1c1a17] transition hover:bg-[#1c1a17]/10"
+                      className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-[#c9bc9f] bg-[#ece4d1] px-3 text-xs font-semibold text-[#1c1a17] transition hover:bg-[#1c1a17]/10"
                       title="Remove every feed that looks closed or inactive"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -202,7 +202,7 @@ export function SourcesScreen({
                     type="button"
                     onClick={() => handleRefreshAllFeeds()}
                     disabled={refreshingAllFeeds}
-                    className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-[#c9bc9f] bg-[#ece4d1] px-3 text-xs font-semibold text-[#1c1a17] transition hover:bg-[#1c1a17]/10 disabled:opacity-50"
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-[#c9bc9f] bg-[#ece4d1] px-3 text-xs font-semibold text-[#1c1a17] transition hover:bg-[#1c1a17]/10 disabled:opacity-50"
                     title="Re-read every feed, and clear the ones that answer"
                   >
                     <RefreshCw className={`w-3.5 h-3.5 ${refreshingAllFeeds ? 'animate-spin' : ''}`} />
@@ -220,7 +220,7 @@ export function SourcesScreen({
                     <button
                       type="button"
                       onClick={deleteDeadSources}
-                      className="inline-flex min-h-8 items-center gap-1.5 rounded-lg bg-[#1c1a17] px-2.5 text-xs font-semibold text-[#f6f1e7] transition hover:bg-[#3a352d]"
+                      className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-[#1c1a17] px-2.5 text-xs font-semibold text-[#f6f1e7] transition hover:bg-[#3a352d]"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                       <span>Remove {deadFailedSources.length}</span>
@@ -228,7 +228,7 @@ export function SourcesScreen({
                     <button
                       type="button"
                       onClick={() => setPendingDeadDelete(false)}
-                      className="inline-flex min-h-8 items-center rounded-lg border border-[#d3c7ae] px-2.5 text-xs font-medium text-[#3f3a33] transition hover:border-[#1c1a17] hover:text-[#1c1a17]"
+                      className="inline-flex min-h-11 items-center rounded-lg border border-[#d3c7ae] px-2.5 text-xs font-medium text-[#3f3a33] transition hover:border-[#1c1a17] hover:text-[#1c1a17]"
                     >
                       Cancel
                     </button>
@@ -265,7 +265,7 @@ export function SourcesScreen({
                             type="button"
                             onClick={() => handleRefreshSource(src)}
                             disabled={trying}
-                            className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-[#ddd2bc] px-2.5 text-xs font-medium text-[#3f3a33] transition hover:border-[#1c1a17] hover:text-[#1c1a17] disabled:opacity-50"
+                            className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-[#ddd2bc] px-2.5 text-xs font-medium text-[#3f3a33] transition hover:border-[#1c1a17] hover:text-[#1c1a17] disabled:opacity-50"
                             title="Try this feed again"
                           >
                             <RefreshCw className={`w-3.5 h-3.5 ${trying ? 'animate-spin text-[#1c1a17]' : ''}`} />
@@ -274,7 +274,7 @@ export function SourcesScreen({
                           <button
                             type="button"
                             onClick={() => handleDeleteSource(src.id)}
-                            className={`inline-flex min-h-9 items-center gap-1.5 rounded-xl border px-2.5 text-xs font-semibold transition ${
+                            className={`inline-flex min-h-11 items-center gap-1.5 rounded-xl border px-2.5 text-xs font-semibold transition ${
                               confirming
                                 ? 'border-[#1c1a17] bg-[#ece4d1] text-[#1c1a17]'
                                 : 'border-[#c9bc9f] text-[#1c1a17] hover:bg-[#1c1a17]/10'
@@ -287,7 +287,7 @@ export function SourcesScreen({
                         </div>
                       </div>
                       <p className="text-xs leading-relaxed text-[#3f3a33]">{failure.summary}</p>
-                      <p className={`text-[11px] leading-relaxed ${failure.likelyDead ? 'text-[#1c1a17]' : 'text-[#6f675c]'}`}>
+                      <p className={`text-xs leading-relaxed ${failure.likelyDead ? 'text-[#1c1a17]' : 'text-[#6f675c]'}`}>
                         {failure.likelyDead ? `This looks closed or inactive. ${failure.suggestion}` : failure.suggestion}
                       </p>
                     </li>
@@ -333,14 +333,14 @@ Search for writers, publications, or topics. The News Curator checks whether eac
                   onChange={e => setDiscoverQuery(e.target.value)}
                   placeholder="Search writers, publications, or topics"
                   aria-label="Search writers, publications, or topics"
-                  className="w-full rounded-xl bg-[#f6f1e7] border border-[#ddd2bc] pl-10 pr-10 py-2.5 text-xs text-[#1c1a17] placeholder:text-[#a39a8c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8a5a24]/50 focus-visible:ring-offset-2 focus-visible:ring-offset-[#f6f1e7] focus:border-[#8a5a24]"
+                  className="w-full min-h-11 rounded-xl bg-[#f6f1e7] border border-[#ddd2bc] pl-10 pr-14 py-2.5 text-xs text-[#1c1a17] placeholder:text-[#a39a8c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8a5a24]/50 focus-visible:ring-offset-2 focus-visible:ring-offset-[#f6f1e7] focus:border-[#8a5a24]"
                 />
                 {discoverQuery && (
                   <button
                     type="button"
                     onClick={() => setDiscoverQuery('')}
                     aria-label="Clear source search terms"
-                    className="absolute right-2 top-1/2 -translate-y-1/2 inline-flex min-h-8 min-w-8 items-center justify-center rounded-lg text-[#6f675c] hover:text-[#1c1a17]"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-[#6f675c] hover:text-[#1c1a17]"
                   >
                     <X className="w-4 h-4" />
                   </button>
@@ -654,7 +654,7 @@ Search for writers, publications, or topics. The News Curator checks whether eac
                           </p>
                         )}
                       </div>
-                      <div className="mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-1 pl-[46px] text-[11px] text-[#6f675c]">
+                      <div className="mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-1 pl-[46px] text-xs text-[#6f675c]">
                         <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${src.lastSyncedAt ? 'bg-[#1c1a17]' : 'bg-[#a39a8c]'}`} />
                         <span>
                           {src.lastSyncedAt ? formatSyncTime(src.lastSyncedAt) : 'Not synced yet'}

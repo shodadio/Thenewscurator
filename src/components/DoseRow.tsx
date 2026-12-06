@@ -27,9 +27,9 @@ export function DoseRow({
             }`}
           >
             {/* No wrap: this row is narrower in Settings, where "Standard" broke in two. */}
-            <span className="block whitespace-nowrap text-[10px] font-semibold leading-none">{dose.label}</span>
+            <span className="block whitespace-nowrap text-xs font-semibold leading-none">{dose.label}</span>
             <span className="mt-1 block text-lg font-semibold leading-none">{dose.count}</span>
-            <span className={`mt-1 block text-[10px] leading-none ${selected ? 'text-[#c9bc9f]' : 'text-[#6f675c]'}`}>{dose.hint}</span>
+            <span className={`mt-1 block text-xs leading-none ${selected ? 'text-[#c9bc9f]' : 'text-[#6f675c]'}`}>{dose.hint}</span>
           </button>
         );
       })}

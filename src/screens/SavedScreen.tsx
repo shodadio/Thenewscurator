@@ -128,7 +128,7 @@ export function SavedScreen({
           {visibleItems.length > 0 && (
             <footer className="pt-2">
               <div aria-hidden="true" className="h-px w-full bg-[#1c1a17]/15" />
-              <p className="pt-3 text-center text-[11px] text-[#6f675c]">
+              <p className="pt-3 text-center text-xs text-[#6f675c]">
                 End of your saved queue, {visibleItems.length} {visibleItems.length === 1 ? 'story' : 'stories'}
               </p>
             </footer>
