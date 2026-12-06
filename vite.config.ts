@@ -121,6 +121,21 @@ export default defineConfig(({ command }) => {
         },
       }),
     ],
+    build: {
+      // One 573 KB bundle means a reader waits for the icons and the rest before the first card.
+      // The two libraries that never change between builds are split out, so a returning visit
+      // refetches only the app's own code.
+      rolldownOptions: {
+        output: {
+          advancedChunks: {
+            groups: [
+              { name: 'react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
+              { name: 'icons', test: /node_modules[\\/]lucide-react[\\/]/ },
+            ],
+          },
+        },
+      },
+    },
     resolve: {
       alias: {
         '@': path.resolve(import.meta.dirname, '.'),
