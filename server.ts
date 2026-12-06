@@ -53,8 +53,10 @@ import { apifyCandidatesFromDataset, apifySearchInput, apifySearchUrl } from './
 import { normalizeModelCatalog } from './lib/modelCatalog';
 import { noProviderKeyMessage, providerKeySource, serverKeyUsable } from './lib/providerKey';
 import { aiCurationReport } from './lib/aiCuration';
+import { createFetchBudget, withDeadline } from './lib/fetchBudget';
 import { countsOf, usageAccess } from './lib/usageAccess';
 import { securityHeaders } from './lib/securityHeaders';
+>>>>>>> origin/main
 import { readModelNote } from './lib/modelNote';
 import { embeddingCacheKey } from './lib/embeddingCacheKey';
 import { applePodcastFeedUrl, commonFeedPathCandidates, ensureHttpProtocol, extractAlternateFeedsFromHtml, podcastSeriesName, samePodcastName } from './lib/feedDiscovery';
@@ -110,6 +112,11 @@ const RATE_WINDOW_MS = 60_000;
 // request could set the server to fetching an arbitrarily long list, so a single request stops
 // here; the answer only reports the feeds it actually read.
 const MAX_STREAM_FEEDS = 60;
+// The process as a whole has one ceiling on outbound reads, whatever the request count: feeds,
+// article pages and discovery all pass through it. A host that reads unusually wide libraries can
+// raise it, and a smaller number is the right answer on a small box.
+const MAX_UPSTREAM_READS = Math.max(1, Math.trunc(Number(process.env.MAX_UPSTREAM_READS || 24)) || 24);
+const upstreamReads = createFetchBudget(MAX_UPSTREAM_READS);
 // Every one of those reads can hold up to MAX_FEED_BYTES in memory, so the reads are capped in
 // flight as well: sixty feeds fetched at once would reserve close to half a gigabyte of strings
 // before any of it is parsed.
@@ -193,8 +200,13 @@ function rateLimit(scope: string, limit: number, windowMs = RATE_WINDOW_MS) {
 // Slow routes get a hard budget and a retryable 503 instead of an open socket.
 function requestBudget(label: string, ms: number) {
   return (_req: express.Request, res: express.Response, next: express.NextFunction) => {
+    // A route that has run out of time stops starting new reads: work queued behind the process
+    // ceiling for this request is refused rather than begun, instead of fetching an answer that
+    // has nowhere to go.
+    const controller = new AbortController();
     const timer = setTimeout(() => {
       if (res.headersSent || res.writableEnded) return;
+      controller.abort();
       res.status(503).json({
         error: `${label} took longer than ${Math.round(ms / 1000)}s. Please try again — the server may still be waking up.`,
         retryable: true,
@@ -210,7 +222,8 @@ function requestBudget(label: string, ms: number) {
     const clear = () => clearTimeout(timer);
     res.on('finish', clear);
     res.on('close', clear);
-    next();
+    // Everything this request goes on to await runs inside its deadline.
+    withDeadline(controller.signal, () => next());
   };
 }
 
@@ -529,7 +542,7 @@ async function fetchPublicPage(
 ): Promise<PageResponse> {
   let current = await assertPublicHttpUrl(targetUrl);
   for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
-    const result = await requestOnce(current, timeoutMs, maxBytes, validators);
+    const result = await upstreamReads.read(() => requestOnce(current, timeoutMs, maxBytes, validators));
     if (result.page) return result.page;
     current = await assertPublicHttpUrl(result.redirectTo as string);
   }
