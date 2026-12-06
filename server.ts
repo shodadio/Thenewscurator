@@ -51,6 +51,7 @@ import { findStructuredVideo, findVideoEmbed, findVideoPage, videoEmbedFromUrl, 
 import { keepsEditionPlace } from './lib/editionPlacement';
 import { apifyCandidatesFromDataset, apifySearchInput, apifySearchUrl } from './lib/apifySearch';
 import { normalizeModelCatalog } from './lib/modelCatalog';
+import { noProviderKeyMessage, providerKeySource, serverKeyUsable } from './lib/providerKey';
 import { applePodcastFeedUrl, commonFeedPathCandidates, ensureHttpProtocol, extractAlternateFeedsFromHtml, podcastSeriesName, samePodcastName } from './lib/feedDiscovery';
 import { createFeedFetcher, type FeedValidators } from './lib/feedFetching';
 import {
@@ -569,11 +570,13 @@ async function startServer() {
 
   const PORT = process.env.PORT || 3000;
 
-  // Initialize Gemini SDK if API key is present
-  const apiKey = process.env.GEMINI_API_KEY || process.env.VITE_GEMINI_API_KEY;
-  const ai = apiKey
+  // The operator's key, when this deployment offers it to callers. It never stands in for a key
+  // a caller did not bring: without ALLOW_SERVER_KEY=1 no client is built on it at all, so no
+  // anonymous request can spend it on a digest, an embedding or a test ping.
+  const serverGeminiKey = (process.env.GEMINI_API_KEY || process.env.VITE_GEMINI_API_KEY || '').trim();
+  const ai = serverKeyUsable(ALLOW_SERVER_KEY, serverGeminiKey)
     ? new GoogleGenAI({
-        apiKey,
+        apiKey: serverGeminiKey,
         httpOptions: {
           headers: {
             'User-Agent': 'the-news-curator',
@@ -591,7 +594,14 @@ async function startServer() {
     const provider = config.provider;
     if (provider === 'none' || texts.length === 0) return results;
 
-    const apiKey = config.apiKey || (provider === 'gemini' ? process.env.GEMINI_API_KEY || process.env.VITE_GEMINI_API_KEY || '' : '');
+    const keySource = providerKeySource(
+      config.apiKey,
+      provider === 'gemini' ? serverGeminiKey : '',
+      ALLOW_SERVER_KEY,
+    );
+    const apiKey = keySource === 'caller'
+      ? config.apiKey.trim()
+      : keySource === 'server' ? serverGeminiKey : '';
     const model = config.model.trim() || (provider === 'gemini' ? 'gemini-embedding-001' : 'text-embedding-3-small');
     const baseUrl = config.baseUrl.trim();
     if (!apiKey || (provider === 'openai-compatible' && !baseUrl)) return results;
@@ -945,7 +955,8 @@ async function startServer() {
 
   app.get('/api/semantic-status', (_req, res) => {
     res.json({
-      geminiConfigured: Boolean(process.env.GEMINI_API_KEY || process.env.VITE_GEMINI_API_KEY),
+      // Whether this deployment offers its own key, which is what the app may promise a reader.
+      geminiConfigured: Boolean(ai),
       localEngine: true,
     });
   });
@@ -992,7 +1003,7 @@ async function startServer() {
           const gemini = apiKey
             ? new GoogleGenAI({ apiKey, httpOptions: { headers: { 'User-Agent': 'the-news-curator' } } })
             : ai;
-          if (!gemini) throw new Error('Add a Gemini key here or set GEMINI_API_KEY on the server.');
+          if (!gemini) throw new Error(noProviderKeyMessage(Boolean(serverGeminiKey)));
           const model = requestedModel || 'gemini-2.5-flash';
           const response = await gemini.models.generateContent({
             model,
@@ -1016,7 +1027,7 @@ async function startServer() {
         throw new Error(`Unknown embeddings provider “${provider}”.`);
       }
       if (provider === 'gemini' && !apiKey && !ai) {
-        throw new Error('Add a Gemini key here or set GEMINI_API_KEY on the server.');
+        throw new Error(noProviderKeyMessage(Boolean(serverGeminiKey)));
       }
       if (provider === 'openai-compatible') {
         if (!apiKey) throw new Error('Add an embeddings API key, or reuse the chat key, first.');
