@@ -53,6 +53,7 @@ import { apifyCandidatesFromDataset, apifySearchInput, apifySearchUrl } from './
 import { normalizeModelCatalog } from './lib/modelCatalog';
 import { noProviderKeyMessage, providerKeySource, serverKeyUsable } from './lib/providerKey';
 import { aiCurationReport } from './lib/aiCuration';
+import { countsOf, usageAccess } from './lib/usageAccess';
 import { securityHeaders } from './lib/securityHeaders';
 import { readModelNote } from './lib/modelNote';
 import { embeddingCacheKey } from './lib/embeddingCacheKey';
@@ -101,6 +102,9 @@ dotenv.config();
 // per-client budget. Buckets live in memory: they reset on a redeploy, which is fine for
 // abuse control at this scale and costs nothing per request.
 const ALLOW_SERVER_KEY = process.env.ALLOW_SERVER_KEY === '1';
+// The usage report carries what this deployment spends. When the host sets a token, presenting it
+// is the only way to that detail; without one, only the app's own page sees it.
+const USAGE_TOKEN = (process.env.USAGE_TOKEN || '').trim();
 const RATE_WINDOW_MS = 60_000;
 // A feed stream reads every feed the caller names, a few at a time. Without a ceiling one
 // request could set the server to fetching an arbitrarily long list, so a single request stops
@@ -949,7 +953,7 @@ async function startServer() {
     }
   });
 
-  app.get('/api/usage', (_req, res) => {
+  app.get('/api/usage', (req, res) => {
     const today = utcDay();
     const sumOver = (days: number): UsageBucket => {
       const from = utcDay(Date.now() - (days - 1) * 86400000);
@@ -969,19 +973,28 @@ async function startServer() {
     };
     const withPounds = (bucket: UsageBucket) => ({ ...bucket, gbp: bucket.usd / USD_PER_GBP });
     const monthStart = utcDay(Date.now() - 29 * 86400000);
+    // Counts are harmless; tokens and money are the operator's business. The app's own page is
+    // marked same-origin by the browser, and a host's token reaches the detail from anywhere.
+    const access = usageAccess({
+      token: USAGE_TOKEN,
+      presented: req.get('x-usage-token') || (typeof req.query.token === 'string' ? req.query.token : null),
+      sameOrigin: req.get('sec-fetch-site') === 'same-origin',
+    });
+    const detail = access === 'full';
+    const view = (bucket: UsageBucket) => detail ? withPounds(bucket) : countsOf(bucket);
 
     res.json({
-      today: withPounds(sumOver(1)),
-      week: withPounds(sumOver(7)),
-      month: withPounds(sumOver(30)),
+      today: view(sumOver(1)),
+      week: view(sumOver(7)),
+      month: view(sumOver(30)),
       days: [...usageBuckets.values()]
         .filter(bucket => bucket.date >= monthStart)
         .sort((a, b) => a.date.localeCompare(b.date))
-        .map(withPounds),
-      usdPerGbp: USD_PER_GBP,
+        .map(view),
       peakNow: isPeakPricing(),
-      rates: TOKEN_RATES,
       retentionDays: USAGE_RETENTION_DAYS,
+      // The rate card and the dollar rate are only useful beside a cost.
+      ...(detail ? { usdPerGbp: USD_PER_GBP, rates: TOKEN_RATES } : {}),
     });
   });
 
