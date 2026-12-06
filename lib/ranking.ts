@@ -370,9 +370,17 @@ export const finishedLikeVotes = (
 // the tie-breaker could erase. Twelve hours keeps this morning's stories ahead of last night's.
 const RECENCY_HALF_LIFE_HOURS = 12;
 
+// A date ahead of the clock is not evidence of freshness. Minutes of clock drift are ordinary, and
+// a feed in a timezone a couple of hours ahead can legitimately name a story published "now"; past
+// that it is a broken date, and a broken date is no date at all. Clamping it to zero used to make
+// a story dated 700 days ahead the freshest thing in every edition, where nothing could ever age
+// it out.
+const FUTURE_CLOCK_TOLERANCE_MS = 2 * 60 * 60 * 1000;
+
 export const recencyWeight = (item: { publishedAtMs?: number }, nowMs: number = Date.now()): number => {
   const published = Number(item?.publishedAtMs);
   if (!Number.isFinite(published) || published <= 0) return 0.45;
+  if (published - nowMs > FUTURE_CLOCK_TOLERANCE_MS) return 0.45;
   const ageHours = Math.max(0, (nowMs - published) / (60 * 60 * 1000));
   return Math.pow(0.5, ageHours / RECENCY_HALF_LIFE_HOURS);
 };
@@ -381,6 +389,7 @@ export const recencyWeight = (item: { publishedAtMs?: number }, nowMs: number = 
 export const recencyPhrase = (item: { publishedAtMs?: number }, nowMs: number = Date.now()): string => {
   const published = Number(item?.publishedAtMs);
   if (!Number.isFinite(published) || published <= 0) return '';
+  if (published - nowMs > FUTURE_CLOCK_TOLERANCE_MS) return '';
   const ageHours = Math.max(0, (nowMs - published) / (60 * 60 * 1000));
   if (ageHours <= 24) return 'today';
   if (ageHours <= 96) return 'this week';
