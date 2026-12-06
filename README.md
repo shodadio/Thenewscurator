@@ -340,6 +340,12 @@ GEMINI_API_KEY=
 # Optional: only raises GitHub's anonymous hourly limit for that check.
 # GITHUB_TOKEN=
 
+# The usage report carries what this deployment spends. Unset, only the app's own
+# page sees token and cost figures; other callers get counts alone. Set it and
+# present the same value (x-usage-token header or ?token=) to see the detail
+# from anywhere.
+# USAGE_TOKEN=
+
 # Set behind a proxy you control, or every visitor shares one rate-limit bucket.
 # TRUST_PROXY=1
 # TRUST_PROXY_HOPS=1
