@@ -26,3 +26,30 @@ export function keepsEditionPlace(item: EditionCandidate): boolean {
   if (readVideoEmbed(item.video)) return true;
   return !item.articleUnavailable;
 }
+
+export interface TodayEdition<T extends EditionCandidate> {
+  // The pieces Today shows, in the edition's own order.
+  stories: T[];
+  // Pieces the edition carried that no reader can open: no body in the feed, nothing on the page.
+  unreadable: T[];
+  // Why Today has nothing to show. 'quiet' means the feeds carried no stories at all;
+  // 'unavailable' means they carried stories nobody could read; null means there is something here.
+  emptyReason: 'quiet' | 'unavailable' | null;
+}
+
+/**
+ * What Today shows, and — when it shows nothing — which kind of nothing it is. An empty screen used
+ * to mean both "the feeds published nothing" and "the pages would not load", so one failed page
+ * became a claim about the world. A piece with prose behind it keeps its place even when its page
+ * gave nothing; a card with nothing behind it leaves and is named as unreadable, not forgotten.
+ */
+export function todayEdition<T extends EditionCandidate>(items: readonly T[]): TodayEdition<T> {
+  const stories: T[] = [];
+  const unreadable: T[] = [];
+  for (const item of items) {
+    if (keepsEditionPlace(item)) stories.push(item);
+    else unreadable.push(item);
+  }
+  const emptyReason = stories.length > 0 ? null : unreadable.length > 0 ? 'unavailable' : 'quiet';
+  return { stories, unreadable, emptyReason };
+}

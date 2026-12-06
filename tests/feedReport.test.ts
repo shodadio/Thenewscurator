@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { applyFeedReport, editionFeedCounts, NO_NEWS_REASON } from '../lib/feedReport';
+import { applyFeedReport, editionFeedCounts, NO_NEWS_REASON, sourceRunNote } from '../lib/feedReport';
 
 interface TestSource {
   title: string;
@@ -58,10 +58,42 @@ test('a feed that keeps failing is paused by the run that crosses the threshold'
 });
 
 test('the tally is kept only when the run reported a readable feed count', () => {
-  assert.deepEqual(editionFeedCounts({ feedsRead: 12, feedsWithNews: 9 }), { read: 12, withNews: 9 });
-  assert.deepEqual(editionFeedCounts({ feedsRead: 4 }), { read: 4, withNews: 0 });
-  assert.deepEqual(editionFeedCounts({ feedsRead: 4, feedsWithNews: -2 }), { read: 4, withNews: 0 });
+  assert.deepEqual(
+    editionFeedCounts({ feedsRead: 12, feedsWithNews: 9 }),
+    { read: 12, withNews: 9, library: 12, skipped: 0 },
+  );
+  assert.deepEqual(editionFeedCounts({ feedsRead: 4 }), { read: 4, withNews: 0, library: 4, skipped: 0 });
+  assert.deepEqual(
+    editionFeedCounts({ feedsRead: 4, feedsWithNews: -2 }),
+    { read: 4, withNews: 0, library: 4, skipped: 0 },
+  );
   assert.equal(editionFeedCounts({ feedsRead: 0, feedsWithNews: 0 }), null);
   assert.equal(editionFeedCounts({}), null);
   assert.equal(editionFeedCounts(null), null);
+});
+
+test('a run that left feeds for another day keeps both numbers', () => {
+  assert.deepEqual(
+    editionFeedCounts({ feedsRead: 14, feedsWithNews: 3, sourcesInLibrary: 40, skippedCount: 26 }),
+    { read: 14, withNews: 3, library: 40, skipped: 26 },
+  );
+  // A run from before the library size travelled still adds up: read plus skipped is the library.
+  assert.deepEqual(
+    editionFeedCounts({ feedsRead: 14, feedsWithNews: 3, skippedCount: 26 }),
+    { read: 14, withNews: 3, library: 40, skipped: 26 },
+  );
+});
+
+test('the library line names what a day reads, and stays away when the whole library ran', () => {
+  assert.equal(
+    sourceRunNote({ read: 14, withNews: 3, library: 40, skipped: 26 }),
+    'Each edition reads 14 of your 40 feeds. The rest take their turn on another day.',
+  );
+  // A single-feed reader with one feed skipped still reads as a sentence.
+  assert.equal(
+    sourceRunNote({ read: 1, withNews: 1, library: 2, skipped: 1 }),
+    'Each edition reads 1 of your 2 feeds. The rest take their turn on another day.',
+  );
+  assert.equal(sourceRunNote({ read: 12, withNews: 9, library: 12, skipped: 0 }), '');
+  assert.equal(sourceRunNote(null), '');
 });

@@ -43,6 +43,7 @@ import { mapWithConcurrency } from './lib/mapWithConcurrency';
 import { ARTICLE_BODY_CLEANER_VERSION, articleLooksIncomplete, cleanHtml, htmlToReadableText, trimSummaryFurniture } from './lib/markup';
 import { parseArticleAuthor, parseFeedChannelDescription, parseFeedItemAuthor, parseFeedSiteUrl, parseSitePageDescription } from './lib/sourceMetadata';
 import { buildReadableDigest } from './lib/digestAvailability';
+import { MAX_SOURCES_PER_RUN, planSourceRun, type RunSource } from './lib/sourceRun';
 import { legacyStoryIdFor, storyIdFor } from './lib/storyId';
 import { deduplicateFeedArticles } from './lib/feedDeduplication';
 import { withBiggestLeadPicture } from './lib/pictureUrls';
@@ -1509,16 +1510,19 @@ async function startServer() {
         : DEFAULT_FEEDS;
 
       // 1. Fetch live articles from candidate sources in parallel.
-      // A library can hold far more feeds than one run can fetch, so a fresh run rotates
-      // through the wider library instead of only ever reading the first ten feeds.
-      const MAX_SOURCES_PER_RUN = 14;
-      const orderedSources = activeSources.length > MAX_SOURCES_PER_RUN
-        ? [...activeSources].sort((a: any, b: any) =>
-            stableJitter(seed, String(a.feedUrl || a.id || '')) -
-            stableJitter(seed, String(b.feedUrl || b.id || ''))
-          )
-        : activeSources;
-      const runSources = orderedSources.slice(0, MAX_SOURCES_PER_RUN);
+      // A library can hold far more feeds than one run can fetch. The plan reads the day's share,
+      // names the rest in the report, and turns with the date, so no feed is read for ever and none
+      // is left out for good. A refresh keeps the wider shuffle it always had, so tapping it again
+      // can reach a feed that today's turn did not.
+      const digestNowMs = Date.now();
+      const runKey = wantsFreshDigest
+        ? String(seed || 'fresh')
+        : new Date(digestNowMs).toISOString().slice(0, 10);
+      const sourcePlan = planSourceRun(activeSources as RunSource[], {
+        dayKey: runKey,
+        maxPerRun: MAX_SOURCES_PER_RUN,
+      });
+      const runSources = sourcePlan.run;
 
       // A refresh means "look for what is new since last time", so it reads the networks again
       // instead of replaying the five-minute feed cache that produced the current edition.
@@ -1542,7 +1546,6 @@ async function startServer() {
 
       // Today's edition draws only on the last day of publishing. The Feeds tab keeps the whole
       // stream, so nothing older is lost — it simply cannot fill a slot in today's list.
-      const digestNowMs = Date.now();
       const dropStaleFromDigest = (pool: any[]) => pool.filter(item => withinDigestWindow(item, digestNowMs));
       candidatePool = dropStaleFromDigest(candidatePool);
 
@@ -1826,6 +1829,10 @@ async function startServer() {
         // edition (a small library is short every day, and that is not a quiet day).
         feedsRead: runSources.length - feedFailures.length,
         feedsWithNews,
+        // The library the run drew on and the feeds it left for another day, so the page can say
+        // "14 of your 40" instead of implying the whole library was read.
+        sourcesInLibrary: clientSources.length > 0 ? clientSources.length : activeSources.length,
+        skippedCount: sourcePlan.skipped.length,
         // The list is capped for the wire; failedCount carries the real number so the
         // "N of M feeds" line never under-reports a wide outage.
         failed: feedFailures.slice(0, 12),

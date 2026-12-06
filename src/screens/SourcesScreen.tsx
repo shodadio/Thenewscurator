@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 
 import { explainFeedFailure } from '../../lib/feedHealth';
+import { sourceRunNote, type EditionFeedCounts } from '../../lib/feedReport';
 import { webUrlHref } from '../../lib/readerProse';
 import { normalizeCategoryLabels } from '../../lib/sourceLabels';
 import { SourceDescription } from '../components/SourceDescription';
@@ -23,6 +24,8 @@ import { useSourcesScreen } from './useSourcesScreen';
 
 interface SourcesScreenProps {
   sources: SourceItem[];
+  // What the last run read, and how much of the library it left for another day.
+  editionFeedCounts: EditionFeedCounts | null;
   sourceCategories: string[];
   deadFailedSources: SourceItem[];
   discoverQuery: string;
@@ -77,6 +80,7 @@ interface SourcesScreenProps {
 // never re-renders another screen.
 export function SourcesScreen({
   sources,
+  editionFeedCounts,
   sourceCategories,
   deadFailedSources,
   discoverQuery,
@@ -128,6 +132,7 @@ export function SourcesScreen({
     query, setQuery, visibleCount, setVisibleCount, expandedIds, setExpandedIds,
     sections, filteredSections, failedSources,
   } = useSourcesScreen(sources);
+  const runNote = sourceRunNote(editionFeedCounts);
   // The one removal that reaches other feeds waits here until the reader confirms it.
   const [pendingCategoryRemoval, setPendingCategoryRemoval] = useState<
     { sourceId: string; category: string; feeds: number } | null
@@ -140,6 +145,9 @@ export function SourcesScreen({
               <p className="mt-1 text-[12px] text-[#6f675c]">
                 {sources.length} {sources.length === 1 ? 'source' : 'sources'} in {Object.keys(sections).length} {Object.keys(sections).length === 1 ? 'section' : 'sections'}
               </p>
+              {runNote && (
+                <p className="mt-1 text-[12px] leading-relaxed text-[#6f675c]">{runNote}</p>
+              )}
             </div>
             {/* The rule closes the heading, and the actions follow it: Saved and Settings
                 rule off their heading alone, so all four pages break at the same height

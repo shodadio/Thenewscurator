@@ -476,6 +476,46 @@ export const STORY_MATCH_THRESHOLD = 0.5;
 // Hours, not days: a story the outlets are both covering now, not a follow-up next week.
 export const STORY_ANGLE_MAX_AGE_MS = 36 * 60 * 60 * 1000;
 
+// Words a headline opens with that name nobody: grammar ("The"), a newsroom's label ("Breaking",
+// "Analysis", "Exclusive:"), a date, or a question. They are skipped when looking for the subject,
+// because the name is what comes after them.
+const HEADLINE_LABEL_WORDS = new Set([
+  'the', 'a', 'an', 'and', 'but', 'or', 'nor', 'so', 'yet', 'for', 'as', 'after', 'before', 'over',
+  'under', 'with', 'without', 'from', 'by', 'in', 'on', 'at', 'to', 'of', 'about', 'into', 'is',
+  'are', 'was', 'were', 'has', 'have', 'had', 'will', 'would', 'can', 'could', 'should', 'may',
+  'might', 'must', 'not', 'no', 'it', 'its', 'this', 'that', 'these', 'those', 'he', 'she', 'they',
+  'we', 'you', 'who', 'what', 'when', 'where', 'why', 'how', 'here', 'there', 'now', 'then',
+  'today', 'yesterday', 'tomorrow', 'breaking', 'exclusive', 'update', 'updated', 'live',
+  'analysis', 'opinion', 'video', 'watch', 'listen', 'explainer', 'factbox', 'interview', 'report',
+  'reports', 'review', 'recap', 'photos', 'news', 'latest', 'new', 'top', 'first', 'inside',
+]);
+
+// Who a headline is about, as the first name it leads with: "Nvidia beats…" is Nvidia's quarter,
+// and "Breaking: Nvidia beats…" is the same quarter behind a label. A headline that opens on a
+// bare word ("Shares slip after…") names nobody, and says so with an empty answer rather than a
+// guess, so the words alone still decide whether it belongs to another report.
+const headlineSubject = (title: string): string => {
+  const words = String(title || '').match(/[\p{L}\p{N}][\p{L}\p{N}'’.&-]*/gu) || [];
+  for (const word of words) {
+    const bare = word.replace(/[.'’&-]+$/, '');
+    if (!bare || HEADLINE_LABEL_WORDS.has(bare.toLowerCase())) continue;
+    return /^\p{Lu}/u.test(bare) ? bare.toLowerCase() : '';
+  }
+  return '';
+};
+
+// Two reports of two different companies are two stories however alike the sentences are. "Nvidia
+// beats earnings expectations as AI chip demand surges" and the same sentence with AMD at the
+// front share every word but the subject, and score well above the match line; the reader who
+// wants Nvidia's numbers does not want AMD's report as a footnote under that card. A shared
+// subject, or no subject on one side, leaves the decision to the words and the threshold, so a
+// wire story reworded by a second outlet still folds away.
+export const sameHeadlineSubject = (left: string, right: string): boolean => {
+  const leftSubject = headlineSubject(left);
+  const rightSubject = headlineSubject(right);
+  return !leftSubject || !rightSubject || leftSubject === rightSubject;
+};
+
 export interface StoryCluster {
   lead: any;
   angles: any[];
@@ -569,6 +609,8 @@ export const clusterStories = (
         const cluster = clusters[owner];
         if (!cluster.outlet || cluster.outlet === outlet) continue;
         if (Number.isFinite(cluster.leadTime) && Number.isFinite(itemTime) && Math.abs(cluster.leadTime - itemTime) > maxAgeMs) continue;
+        // A different subject is a different story, whatever the rest of the sentence says.
+        if (!sameHeadlineSubject(headline, String(cluster.lead.title || ''))) continue;
         // One member over the line settles the match; the rest cannot raise the answer or change
         // which cluster the report joins.
         let similarity = 0;

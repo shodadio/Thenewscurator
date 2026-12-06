@@ -26,6 +26,7 @@ import { FeedsScreen } from './screens/FeedsScreen';
 import type { DigestItem, DiscoveredSource, ReadingSignals, SemanticFeedbackItem, SemanticSummary, SourceItem, UsageStats } from './types';
 import { LIST_PAGE_SIZE } from './paging';
 import { snapToDose } from '../lib/digestDose';
+import { todayEdition } from '../lib/editionPlacement';
 import { DoseRow } from './components/DoseRow';
 import { displayFolder, normalizeCategoryLabels, sourceLabel } from '../lib/sourceLabels';
 import { feedCountsByCategory, withoutCategoryEverywhere } from '../lib/categoryRemoval';
@@ -404,6 +405,9 @@ export default function App() {
     // that answered with something published inside the day.
     feedsRead?: number;
     feedsWithNews?: number;
+    // The library the run drew on and the feeds it left for another day.
+    sourcesInLibrary?: number;
+    skippedCount?: number;
     failed: Array<{ title: string; feedUrl?: string; reason: string }>;
     failedCount?: number;
   } | null>(null);
@@ -414,9 +418,17 @@ export default function App() {
       const cached = JSON.parse(safeGetItem('curator_digest_cache') || 'null');
       const read = Number(cached?.feedsRead);
       const withNews = Number(cached?.feedsWithNews);
-      return Number.isFinite(read) && read > 0 && Number.isFinite(withNews) && withNews >= 0
-        ? { read, withNews }
-        : null;
+      if (!(Number.isFinite(read) && read > 0 && Number.isFinite(withNews) && withNews >= 0)) return null;
+      // An edition cached before the library size was kept still reads: it drew on the feeds it
+      // read and left nothing over.
+      const library = Number(cached?.feedsInLibrary);
+      const skipped = Number(cached?.feedsSkipped);
+      return {
+        read,
+        withNews,
+        library: Number.isFinite(library) && library >= read ? library : read,
+        skipped: Number.isFinite(skipped) && skipped > 0 ? skipped : 0,
+      };
     } catch {
       return null;
     }
@@ -1173,7 +1185,9 @@ export default function App() {
   const digestCacheStampRef = React.useRef('');
   useEffect(() => {
     if (digest.length === 0 || digestCuratedAt <= 0) return;
-    const counts = editionFeedCounts ? `${editionFeedCounts.read}/${editionFeedCounts.withNews}` : '';
+    const counts = editionFeedCounts
+      ? `${editionFeedCounts.read}/${editionFeedCounts.withNews}/${editionFeedCounts.skipped}`
+      : '';
     const stamp = `${digestCuratedAt}|${counts}|${digest.map(item => `${item.id}:${item.fullText ? item.fullText.length : 0}`).join('|')}`;
     if (digestCacheStampRef.current === stamp) return;
     digestCacheStampRef.current = stamp;
@@ -4128,7 +4142,10 @@ export default function App() {
   ];
   // Older cached editions can still hold pieces the engine already marked as unreadable. Keep
   // them out of Today immediately, even while a fresh edition is being built or the server is offline.
-  const todayDigest = digest.filter(item => !item.articleUnavailable);
+  // A piece with prose behind it keeps its place when its page gave nothing; only a card that opens
+  // nothing leaves, and Today then says the stories could not be read rather than that the day was quiet.
+  const todayView = todayEdition(digest);
+  const todayDigest = todayView.stories;
   const mutedDigestItems = todayDigest.filter(item => Boolean(mutedCards[item.id]));
   // The app only builds when it is opened, and a failed build leaves the cached edition on
   // screen. Once that edition is from an earlier day the heading cannot say "Today's".
@@ -5323,8 +5340,9 @@ export default function App() {
               />
             ) : todayDigest.length === 0 ? (
               <DigestEmptyState
-                mode="quiet"
+                mode={todayView.emptyReason === 'unavailable' ? 'unavailable' : 'quiet'}
                 mutedCount={0}
+                unreadableCount={todayView.unreadable.length}
                 onRestoreMuted={restoreAllMutedCards}
                 onManageSources={() => setActiveTab('sources')}
                 onBrowseFeeds={() => setActiveTab('feeds')}
@@ -5876,6 +5894,7 @@ export default function App() {
         {activeTab === 'sources' && (
           <SourcesScreen
             sources={sources}
+            editionFeedCounts={editionFeedCounts}
             sourceCategories={sourceCategories}
             deadFailedSources={deadFailedSources}
             discoverQuery={discoverQuery}
