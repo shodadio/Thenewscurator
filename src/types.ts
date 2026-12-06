@@ -64,6 +64,9 @@ export interface DigestItem {
   // fuller than the feed's excerpt. The card stops offering a reader view then, and the way to the
   // piece is the publisher's own link.
   articleUnavailable?: boolean;
+  // The feed carried no body, only a headline and a link, so the page is the only place a body can
+  // come from. An unreadable stub is a card that opens nothing, which Today leaves out and names.
+  stub?: boolean;
   // A saved piece from before the reader credited writers asks the server for its byline once;
   // the stamp keeps a page that names nobody from being asked again on every launch.
   authorCheckedAt?: number;
