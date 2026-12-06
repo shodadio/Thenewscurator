@@ -27,12 +27,25 @@ export interface RestorePlan {
   remove: string[];
 }
 
+// A backup gets copied around: mailed, dropped in a shared folder, left on a USB stick. The keys
+// the reader typed to pay for their own model calls belong to this browser, so they are never
+// written into that file and never read back out of it.
+const SECRET_KEY_PATTERN = /^curator_(?:custom|embedding)_api_key$/;
+
+export function isSecretKey(key: string): boolean {
+  return SECRET_KEY_PATTERN.test(key);
+}
+
 export function backupFile(data: Record<string, string>, now: Date = new Date()): BackupFile {
+  const shared: Record<string, string> = {};
+  for (const [key, value] of Object.entries(data)) {
+    if (!isSecretKey(key)) shared[key] = value;
+  }
   return {
     app: BACKUP_APP,
     version: BACKUP_VERSION,
     exportedAt: now.toISOString(),
-    data,
+    data: shared,
   };
 }
 
@@ -72,6 +85,9 @@ export function readBackupFile(raw: string): BackupRead {
   for (const [key, entry] of Object.entries(data as Record<string, unknown>)) {
     // Anything outside Curator's own keys is not ours to write back.
     if (!key.startsWith(BACKUP_KEY_PREFIX)) continue;
+    // A file written before keys were left out can still carry one; it is dropped, so
+    // restoring someone else's backup never installs their key in this browser.
+    if (isSecretKey(key)) continue;
     if (typeof entry !== 'string') {
       return { ok: false, error: `The backup's ${key} entry is damaged, so the file was not restored.` };
     }
