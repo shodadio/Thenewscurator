@@ -88,6 +88,7 @@ import {
   readShownHistory,
   shownHistoryAfter,
 } from '../lib/curationRequest';
+import { addReadArticle, capReadArticles } from '../lib/readArticles';
 import { mergeSavedIds, mergeSavedStories, readSavedIds, readSavedStories } from '../lib/crossTabSaved';
 import { emptyRefreshLine, refreshTraceDecision } from '../lib/refreshTrace';
 import { DEFAULT_FEEDS } from './defaultFeeds';
@@ -322,7 +323,9 @@ export default function App() {
   const [readArticleIds, setReadArticleIds] = useState<string[]>(() => {
     const saved = safeGetItem('curator_read_articles');
     if (saved) {
-      try { return JSON.parse(saved); } catch (e) { /* ignore */ }
+      // A list written before the cap existed is trimmed as it is read, so one long memory
+      // cannot slow every launch from here on.
+      try { return capReadArticles(JSON.parse(saved)); } catch (e) { /* ignore */ }
     }
     return [];
   });
@@ -1668,7 +1671,7 @@ export default function App() {
   }, [readSourceIds]);
 
   useEffect(() => {
-    safeSetJson('curator_read_articles', readArticleIds);
+    safeSetJson('curator_read_articles', capReadArticles(readArticleIds));
   }, [readArticleIds]);
 
   useEffect(() => {
@@ -3022,7 +3025,7 @@ export default function App() {
       ...prev,
       [finishedId]: { maxDepth: 100, finished: true, lastRead: Date.now() }
     }));
-    setReadArticleIds(prev => (prev.includes(finishedId) ? prev : [...prev, finishedId]));
+    setReadArticleIds(prev => addReadArticle(prev, finishedId));
     // A listen that ran to the end is reading time, so it belongs in the weekly review too.
     if (finishedArticle) {
       const minutes = parseInt(finishedArticle.readTime, 10) || 0;
@@ -3586,7 +3589,7 @@ export default function App() {
             onClick={(e) => {
               e.stopPropagation();
               handleExternalClick(e, item.url);
-              setReadArticleIds(prev => (prev.includes(item.id) ? prev : [...prev, item.id]));
+              setReadArticleIds(prev => addReadArticle(prev, item.id));
               showToast('Opening original');
             }}
             className="inline-flex min-h-11 shrink-0 items-center gap-1 text-xs font-medium text-[#6f675c] transition hover:text-[#1c1a17] sm:gap-1.5"
@@ -3784,7 +3787,7 @@ export default function App() {
     setShowReaderAppearance(false);
 
     // Mark article as read / clicked
-    setReadArticleIds(prev => (prev.includes(item.id) ? prev : [...prev, item.id]));
+    setReadArticleIds(prev => addReadArticle(prev, item.id));
 
     // Update reading stats
     setReadingStats(prev => {
@@ -5002,7 +5005,7 @@ export default function App() {
                       lastRead: Date.now()
                     }
                   }));
-                  setReadArticleIds(prev => (prev.includes(selectedArticle.id) ? prev : [...prev, selectedArticle.id]));
+                  setReadArticleIds(prev => addReadArticle(prev, selectedArticle.id));
                   showToast('Opening original');
                 }}
                 className="reader-original inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold transition-colors"
@@ -5555,7 +5558,7 @@ export default function App() {
                         rel="noopener noreferrer"
                         onClick={(e) => {
                           handleExternalClick(e, leadStory.url);
-                          setReadArticleIds(prev => (prev.includes(leadStory.id) ? prev : [...prev, leadStory.id]));
+                          setReadArticleIds(prev => addReadArticle(prev, leadStory.id));
                           showToast('Opening original');
                         }}
                         className="inline-flex min-h-11 shrink-0 items-center gap-1 text-xs font-medium text-[#6f675c] transition hover:text-[#1c1a17] sm:gap-1.5"
@@ -5671,7 +5674,7 @@ export default function App() {
                               rel="noopener noreferrer"
                               onClick={(e) => {
                                 handleExternalClick(e, item.url);
-                                setReadArticleIds(prev => (prev.includes(item.id) ? prev : [...prev, item.id]));
+                                setReadArticleIds(prev => addReadArticle(prev, item.id));
                                 showToast('Opening original');
                               }}
                               className="inline-flex min-h-11 shrink-0 items-center gap-1 text-xs text-[#6f675c] transition hover:text-[#1c1a17]"
