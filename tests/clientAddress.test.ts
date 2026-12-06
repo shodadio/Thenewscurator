@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 
 import {
   clientAddress,
+  isPrivatePeer,
   parseTrustedHops,
   DEFAULT_TRUSTED_HOPS,
   MAX_TRUSTED_HOPS,
@@ -55,6 +56,36 @@ test('a chain shorter than the configured proxies falls back instead of trusting
 test('bracketed IPv6 and address-with-port forms are normalised', () => {
   assert.equal(clientAddress(request('[2001:db8::1]:443'), ONE_PROXY), '2001:db8::1');
   assert.equal(clientAddress(request('203.0.113.7:5555'), ONE_PROXY), '203.0.113.7');
+});
+
+// Unset, the flag left every visitor behind a proxy sharing the proxy's own bucket. The peer's
+// own address is not something a caller can forge, so a proxy on a private network can be
+// trusted by default without opening the header to the open internet.
+const AUTO: ProxyTrust = { trustProxy: false, trustPrivatePeer: true, trustedHops: 1 };
+
+test('a proxy on a private network is trusted when the flag is unset', () => {
+  assert.equal(clientAddress(request('203.0.113.7', '172.17.0.2'), AUTO), '203.0.113.7');
+  assert.equal(clientAddress(request('203.0.113.8', '192.168.1.5'), AUTO), '203.0.113.8');
+  assert.equal(clientAddress(request('2001:db8::5', '::1'), AUTO), '2001:db8::5');
+});
+
+test('a caller reaching the app directly cannot forge a bucket', () => {
+  assert.equal(clientAddress(request('203.0.113.7', '198.51.100.9'), AUTO), '198.51.100.9');
+  assert.equal(clientAddress(request('1.2.3.4, 203.0.113.7', '198.51.100.9'), AUTO), '198.51.100.9');
+});
+
+test('the kill switch ignores the header even from a private peer', () => {
+  const off: ProxyTrust = { trustProxy: false, trustPrivatePeer: false, trustedHops: 1 };
+  assert.equal(clientAddress(request('203.0.113.7', '172.17.0.2'), off), '172.17.0.2');
+});
+
+test('private peer detection covers the ranges a proxy runs on', () => {
+  for (const address of ['10.1.2.3', '172.16.0.1', '172.31.255.255', '192.168.0.9', '127.0.0.1', '169.254.1.1', '100.64.0.1', '::1', 'fd00::1', 'fe80::1']) {
+    assert.equal(isPrivatePeer(address), true, address);
+  }
+  for (const address of ['172.32.0.1', '203.0.113.7', '2001:db8::1', '8.8.8.8', '', 'not-an-ip']) {
+    assert.equal(isPrivatePeer(address), false, address);
+  }
 });
 
 test('hop parsing keeps a sane value', () => {

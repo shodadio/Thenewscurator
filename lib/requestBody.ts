@@ -235,16 +235,22 @@ export interface ReadingStatEntry {
 // The reader's tally of what they have read. A row survives only if it says something: a finished
 // flag, or when it was last read. The timestamp is what lets an old favourite fade, so it is kept
 // here rather than left for the route to recover from the raw body.
+const RESERVED_TALLY_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
 export function readReadingStats(value: unknown): Record<string, ReadingStatEntry> {
   const stats: Record<string, ReadingStatEntry> = {};
   Object.entries(readBody(value)).slice(0, 500).forEach(([key, entry]) => {
+    // A key is a story id from the reader's browser, so it must not be allowed to name an object
+    // internal: one of those would rewrite the object's prototype instead of adding a row.
+    const name = key.slice(0, 200);
+    if (RESERVED_TALLY_KEYS.has(name)) return;
     const row = readBody(entry);
     const kept: ReadingStatEntry = {};
     if (typeof row.finished === 'boolean') kept.finished = row.finished;
     const lastRead = Number(row.lastRead);
     if (Number.isFinite(lastRead) && lastRead >= 0) kept.lastRead = lastRead;
     if (kept.finished === undefined && kept.lastRead === undefined) return;
-    stats[key.slice(0, 200)] = kept;
+    stats[name] = kept;
   });
   return stats;
 }
