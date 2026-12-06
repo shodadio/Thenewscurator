@@ -53,6 +53,7 @@ import { apifyCandidatesFromDataset, apifySearchInput, apifySearchUrl } from './
 import { normalizeModelCatalog } from './lib/modelCatalog';
 import { noProviderKeyMessage, providerKeySource, serverKeyUsable } from './lib/providerKey';
 import { aiCurationReport } from './lib/aiCuration';
+import { securityHeaders } from './lib/securityHeaders';
 import { applePodcastFeedUrl, commonFeedPathCandidates, ensureHttpProtocol, extractAlternateFeedsFromHtml, podcastSeriesName, samePodcastName } from './lib/feedDiscovery';
 import { createFeedFetcher, type FeedValidators } from './lib/feedFetching';
 import {
@@ -554,6 +555,16 @@ async function startServer() {
     builtAt: '',
     repo: (process.env.GITHUB_REPOSITORY || '').trim() || DEFAULT_REPO,
   };
+
+  // Every reply, whatever it is, says what its bytes are, who may frame it and where the page's
+  // own pieces may come from. The built page can refuse inline script; the development server
+  // injects its own preamble, so its policy leaves scripts alone.
+  const securityHeaderValues = securityHeaders({ serveBuiltAssets: production });
+  app.use((_req, res, next) => {
+    for (const [name, value] of Object.entries(securityHeaderValues)) res.setHeader(name, value);
+    next();
+  });
+
   // A body is what a route reads before it does any work, so there is one ceiling: five megabytes
   // holds a whole library or an OPML export of tens of thousands of feeds.
   app.use(express.json({ limit: '5mb' }));
