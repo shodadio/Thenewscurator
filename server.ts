@@ -54,6 +54,12 @@ import { normalizeModelCatalog } from './lib/modelCatalog';
 import { noProviderKeyMessage, providerKeySource, serverKeyUsable } from './lib/providerKey';
 import { aiCurationReport } from './lib/aiCuration';
 import { buildCurationPrompt } from './lib/curationPrompt';
+import { modelCandidateFor, modelCandidates } from './lib/modelCandidates';
+import { createFetchBudget, withDeadline } from './lib/fetchBudget';
+import { countsOf, usageAccess } from './lib/usageAccess';
+import { securityHeaders } from './lib/securityHeaders';
+import { readModelNote } from './lib/modelNote';
+import { embeddingCacheKey } from './lib/embeddingCacheKey';
 import { applePodcastFeedUrl, commonFeedPathCandidates, ensureHttpProtocol, extractAlternateFeedsFromHtml, podcastSeriesName, samePodcastName } from './lib/feedDiscovery';
 import { createFeedFetcher, type FeedValidators } from './lib/feedFetching';
 import {
@@ -99,11 +105,19 @@ dotenv.config();
 // per-client budget. Buckets live in memory: they reset on a redeploy, which is fine for
 // abuse control at this scale and costs nothing per request.
 const ALLOW_SERVER_KEY = process.env.ALLOW_SERVER_KEY === '1';
+// The usage report carries what this deployment spends. When the host sets a token, presenting it
+// is the only way to that detail; without one, only the app's own page sees it.
+const USAGE_TOKEN = (process.env.USAGE_TOKEN || '').trim();
 const RATE_WINDOW_MS = 60_000;
 // A feed stream reads every feed the caller names, a few at a time. Without a ceiling one
 // request could set the server to fetching an arbitrarily long list, so a single request stops
 // here; the answer only reports the feeds it actually read.
 const MAX_STREAM_FEEDS = 60;
+// The process as a whole has one ceiling on outbound reads, whatever the request count: feeds,
+// article pages and discovery all pass through it. A host that reads unusually wide libraries can
+// raise it, and a smaller number is the right answer on a small box.
+const MAX_UPSTREAM_READS = Math.max(1, Math.trunc(Number(process.env.MAX_UPSTREAM_READS || 24)) || 24);
+const upstreamReads = createFetchBudget(MAX_UPSTREAM_READS);
 // Every one of those reads can hold up to MAX_FEED_BYTES in memory, so the reads are capped in
 // flight as well: sixty feeds fetched at once would reserve close to half a gigabyte of strings
 // before any of it is parsed.
@@ -112,6 +126,9 @@ const STREAM_READ_CONCURRENCY = 6;
 // head of X-Forwarded-For. The hop arithmetic lives in lib/clientAddress.ts.
 const PROXY_TRUST: ProxyTrust = {
   trustProxy: process.env.TRUST_PROXY === '1',
+  // Unset, a proxy beside the app is trusted and everyone else keeps their own socket bucket;
+  // TRUST_PROXY=0 switches even that off for a deployment that would rather share one bucket.
+  trustPrivatePeer: process.env.TRUST_PROXY !== '0',
   trustedHops: parseTrustedHops(process.env.TRUST_PROXY_HOPS),
 };
 
@@ -184,8 +201,13 @@ function rateLimit(scope: string, limit: number, windowMs = RATE_WINDOW_MS) {
 // Slow routes get a hard budget and a retryable 503 instead of an open socket.
 function requestBudget(label: string, ms: number) {
   return (_req: express.Request, res: express.Response, next: express.NextFunction) => {
+    // A route that has run out of time stops starting new reads: work queued behind the process
+    // ceiling for this request is refused rather than begun, instead of fetching an answer that
+    // has nowhere to go.
+    const controller = new AbortController();
     const timer = setTimeout(() => {
       if (res.headersSent || res.writableEnded) return;
+      controller.abort();
       res.status(503).json({
         error: `${label} took longer than ${Math.round(ms / 1000)}s. Please try again — the server may still be waking up.`,
         retryable: true,
@@ -201,7 +223,8 @@ function requestBudget(label: string, ms: number) {
     const clear = () => clearTimeout(timer);
     res.on('finish', clear);
     res.on('close', clear);
-    next();
+    // Everything this request goes on to await runs inside its deadline.
+    withDeadline(controller.signal, () => next());
   };
 }
 
@@ -520,7 +543,7 @@ async function fetchPublicPage(
 ): Promise<PageResponse> {
   let current = await assertPublicHttpUrl(targetUrl);
   for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
-    const result = await requestOnce(current, timeoutMs, maxBytes, validators);
+    const result = await upstreamReads.read(() => requestOnce(current, timeoutMs, maxBytes, validators));
     if (result.page) return result.page;
     current = await assertPublicHttpUrl(result.redirectTo as string);
   }
@@ -531,7 +554,8 @@ async function startServer() {
   // A two-hop chain is only trustworthy when every request reaches us through both
   // proxies. A caller who reaches the origin directly has their forged entries followed
   // by their real address, so counting two from the right reads a forged one.
-  if (PROXY_TRUST.trustProxy && PROXY_TRUST.trustedHops > 1) {
+  const proxyTrusted = PROXY_TRUST.trustProxy || PROXY_TRUST.trustPrivatePeer === true;
+  if (proxyTrusted && PROXY_TRUST.trustedHops > 1) {
     console.warn(
       `[Curator] Trusting ${PROXY_TRUST.trustedHops} proxy hops in X-Forwarded-For. ` +
         'Keep that only while the origin is unreachable except through those proxies ' +
@@ -555,6 +579,16 @@ async function startServer() {
     builtAt: '',
     repo: (process.env.GITHUB_REPOSITORY || '').trim() || DEFAULT_REPO,
   };
+
+  // Every reply, whatever it is, says what its bytes are, who may frame it and where the page's
+  // own pieces may come from. The built page can refuse inline script; the development server
+  // injects its own preamble, so its policy leaves scripts alone.
+  const securityHeaderValues = securityHeaders({ serveBuiltAssets: production });
+  app.use((_req, res, next) => {
+    for (const [name, value] of Object.entries(securityHeaderValues)) res.setHeader(name, value);
+    next();
+  });
+
   // A body is what a route reads before it does any work, so there is one ceiling: five megabytes
   // holds a whole library or an OPML export of tens of thousands of feeds.
   app.use(express.json({ limit: '5mb' }));
@@ -611,10 +645,9 @@ async function startServer() {
     if (!apiKey || (provider === 'openai-compatible' && !baseUrl)) return results;
     if (provider !== 'openai-compatible' && provider !== 'gemini') return results;
 
-    const cachePrefix = `${provider}|${baseUrl}|${model}|`;
     const pending: Array<{ index: number; text: string; cacheKey: string }> = [];
     texts.forEach((text, index) => {
-      const cacheKey = `${cachePrefix}${text}`;
+      const cacheKey = embeddingCacheKey({ provider, baseUrl, model, apiKey, text });
       const cached = semanticEmbeddingCache.get(cacheKey);
       if (cached) results[index] = cached;
       else pending.push({ index, text, cacheKey });
@@ -934,7 +967,7 @@ async function startServer() {
     }
   });
 
-  app.get('/api/usage', (_req, res) => {
+  app.get('/api/usage', (req, res) => {
     const today = utcDay();
     const sumOver = (days: number): UsageBucket => {
       const from = utcDay(Date.now() - (days - 1) * 86400000);
@@ -954,19 +987,28 @@ async function startServer() {
     };
     const withPounds = (bucket: UsageBucket) => ({ ...bucket, gbp: bucket.usd / USD_PER_GBP });
     const monthStart = utcDay(Date.now() - 29 * 86400000);
+    // Counts are harmless; tokens and money are the operator's business. The app's own page is
+    // marked same-origin by the browser, and a host's token reaches the detail from anywhere.
+    const access = usageAccess({
+      token: USAGE_TOKEN,
+      presented: req.get('x-usage-token') || (typeof req.query.token === 'string' ? req.query.token : null),
+      sameOrigin: req.get('sec-fetch-site') === 'same-origin',
+    });
+    const detail = access === 'full';
+    const view = (bucket: UsageBucket) => detail ? withPounds(bucket) : countsOf(bucket);
 
     res.json({
-      today: withPounds(sumOver(1)),
-      week: withPounds(sumOver(7)),
-      month: withPounds(sumOver(30)),
+      today: view(sumOver(1)),
+      week: view(sumOver(7)),
+      month: view(sumOver(30)),
       days: [...usageBuckets.values()]
         .filter(bucket => bucket.date >= monthStart)
         .sort((a, b) => a.date.localeCompare(b.date))
-        .map(withPounds),
-      usdPerGbp: USD_PER_GBP,
+        .map(view),
       peakNow: isPeakPricing(),
-      rates: TOKEN_RATES,
       retentionDays: USAGE_RETENTION_DAYS,
+      // The rate card and the dollar rate are only useful beside a cost.
+      ...(detail ? { usdPerGbp: USD_PER_GBP, rates: TOKEN_RATES } : {}),
     });
   });
 
@@ -1621,22 +1663,9 @@ async function startServer() {
 
       // The body parser has already turned these into string lists and nothing else.
       const { moreTopics, lessTopics, moreIds, lessIds } = signals;
-      // Declared interests match whole-word and case-insensitively; category labels are checked
-      // exactly first, so a chip named "Art" never fires on "artificial".
-      const normalizeInterestLabel = (value: string): string =>
-        String(value || '')
-          .toLowerCase()
-          .replace(/[^a-z0-9&+]+/g, ' ')
-          .replace(/\s+/g, ' ')
-          .trim();
-
-      const matchesInterest = (item: any, label: string): boolean => {
-        const needle = normalizeInterestLabel(label);
-        if (!needle) return false;
-        if (Array.isArray(item.categories) && item.categories.some((category: unknown) => normalizeInterestLabel(String(category || '')) === needle)) return true;
-        const haystack = ` ${normalizeInterestLabel(`${item.title || ''} ${item.summary || ''}`)} `;
-        return haystack.includes(` ${needle} `);
-      };
+      // Declared interests are matched by the ranking engine (`matchesInterest`), which keeps
+      // whole words for spaced scripts and substrings for the ones written without spaces. A
+      // second copy here drifted: it stripped non-Latin letters, so those chips matched nothing.
 
       // Older votes carry ids but no stored excerpt. Recover the article text from the live
       // pool so the semantic engine has examples to learn from straight away.
@@ -1889,20 +1918,10 @@ async function startServer() {
 
       // 2. Curate using AI if requested and candidate pool is ready
       if (provider !== 'deterministic' && candidatePool.length >= 4) {
-        const candidatesForAi = scoredPool.slice(0, 30).map((item: any, idx: number) => ({
-          idx,
-          id: item.id,
-          title: item.title,
-          source: item.source,
-          folder: item.folder,
-          categories: item.categories,
-          summary: item.summary,
-          readTime: item.readTime,
-          isLiked: moreIds.includes(item.id),
-          matchesPreferredTopic: Boolean(item._interest),
-          matchesLessTopic: Boolean(item._less),
-          semanticScore: Number((item._semantic || 0).toFixed(3))
-        }));
+        // The engine's own order fills half the list; the rest is a spread down the pool, so the
+        // model can choose a story the local ranking put well below the top.
+        const candidatesForAi = modelCandidates(scoredPool)
+          .map(({ item, idx }) => modelCandidateFor(item, idx, moreIds));
 
         const prompt = buildCurationPrompt({
           itemCount,
@@ -1972,7 +1991,8 @@ async function startServer() {
             if (!entry || usedIdx.has(idx)) continue;
             usedIdx.add(idx);
             const { _score, _semantic, ...rest } = entry;
-            const modelNote = typeof sel.why === 'string' && sel.why.trim() ? sel.why : '';
+            // A card holds one short sentence, whatever the model sent.
+            const modelNote = readModelNote(sel.why);
             chosenArticles.push({
               ...rest,
               why: modelNote || rest.why,

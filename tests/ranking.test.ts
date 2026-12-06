@@ -19,6 +19,7 @@ import {
   matchesInterest,
   maxPerFolderFor,
   maxPerSourceFor,
+  recencyPhrase,
   recencyWeight,
   scoreCandidates,
   selectDiverse,
@@ -488,6 +489,36 @@ test('a stub is discounted whichever engine scored it', () => {
   approx(byId.get('full')!._semantic, 1, 'a full article keeps the whole match');
 });
 
+test('a perfect headline-only match beats a half match with a paragraph', () => {
+  // Arithmetic, not a reproduced ranking complaint: a perfect match on a bare headline scored 72
+  // (0.6 of 120) while a 0.5 match with a paragraph scored 78 (60 plus the 18-point readability
+  // bonus). The weaker match must not win.
+  const paragraph = Array.from({ length: 60 }, (_, index) => `word${index}`).join(' ');
+  // Equal luck: the tie-break must not decide this comparison.
+  const zeroJitter = (seed: string): string[] => {
+    const ids: string[] = [];
+    for (let index = 0; index < 20_000 && ids.length < 2; index += 1) {
+      const id = `j${index}`;
+      if (stableJitter(seed, id) === 0) ids.push(id);
+    }
+    return ids;
+  };
+  const ids = zeroJitter('stub');
+  assert.equal(ids.length, 2, 'two ids with no luck should exist in the sample');
+  const thin = { id: ids[0], title: 'Ownership lessons', source: 'S', folder: 'F', publishedAtMs: NOW };
+  const full = {
+    id: ids[1],
+    title: 'A different piece',
+    source: 'T',
+    folder: 'G',
+    publishedAtMs: NOW,
+    fullText: paragraph,
+  };
+  const semanticScores = new Map([[thin.id, 1], [full.id, 0.5]]);
+  const { scored } = scoreCandidates([thin, full], { seed: 'stub', semanticScores, nowMs: NOW });
+  assert.equal(scored[0].id, thin.id, 'the perfect headline match must lead the weaker full-text match');
+});
+
 test('provider embeddings are blended 65/35 with the built-in engine', () => {
   approx(blendSemanticScores(1, 0), 0.65);
   approx(blendSemanticScores(0, 1), 0.35);
@@ -504,7 +535,21 @@ test('recencyWeight decays on a twelve-hour half-life and defaults to 0.45', () 
   approx(recencyWeight({ publishedAtMs: NOW - DAY }, NOW), 0.25);
   approx(recencyWeight({}, NOW), 0.45);
   approx(recencyWeight({ publishedAtMs: 0 }, NOW), 0.45);
-  approx(recencyWeight({ publishedAtMs: NOW + 5 * DAY }, NOW), 1, 'future dates clamp to fresh');
+});
+
+test('a story dated in the future is not fresh, and does not take the top slot', () => {
+  // A feed that mislabels a date clamped to "just published", so it won every edition and, with
+  // nothing to age it, stayed there. A date ahead of the clock is no date at all.
+  approx(recencyWeight({ publishedAtMs: NOW + 700 * DAY }, NOW), 0.45, 'a wildly future date is no date');
+  approx(recencyWeight({ publishedAtMs: NOW + 5 * DAY }, NOW), 0.45, 'five days ahead is not freshness');
+  approx(recencyWeight({ publishedAtMs: NOW + 30 * 60 * 1000 }, NOW), 1, 'a little clock drift still counts as now');
+
+  const future = { id: 'future', title: 'Dated next year', source: 'S', folder: 'F', publishedAtMs: NOW + 700 * DAY };
+  const today = { id: 'today', title: 'Published this morning', source: 'T', folder: 'F', publishedAtMs: NOW - 60 * 60 * 1000 };
+  const { scored } = scoreCandidates([future, today], { seed: 's', nowMs: NOW });
+  assert.equal(scored[0].id, 'today', 'a future-dated story must not outrank one published an hour ago');
+
+  assert.equal(recencyPhrase({ publishedAtMs: NOW + 5 * DAY }, NOW), '', 'a bad date is not described as today');
 });
 
 test('buildExposurePenalty applies 65/28/8 across the 18h/72h/14-day tiers', () => {
@@ -534,6 +579,18 @@ test('matchesInterest honours whole words and exact categories', () => {
   assert.equal(matchesInterest({ title: 'Artificial intelligence', categories: ['Art'] }, 'Art'), true);
   assert.equal(matchesInterest({ title: 'AI & Tech weekly' }, 'AI & Tech'), true);
   assert.equal(matchesInterest({ title: 'anything' }, ''), false);
+});
+
+test('an interest chip in another script matches instead of normalising away', () => {
+  // The normaliser kept only Latin letters and digits, so a chip written in Chinese, Japanese,
+  // Arabic or Cyrillic became an empty needle: it looked active in Settings and matched nothing.
+  assert.equal(matchesInterest({ title: '人工智能正在改变医疗行业' }, '人工智能'), true, 'Chinese');
+  assert.equal(matchesInterest({ title: '新月の観測記録' }, '観測'), true, 'Japanese');
+  assert.equal(matchesInterest({ title: 'تقرير عن الاقتصاد العالمي' }, 'الاقتصاد'), true, 'Arabic');
+  assert.equal(matchesInterest({ title: 'Отчёт об экономике' }, 'экономике'), true, 'Cyrillic');
+  assert.equal(matchesInterest({ title: 'Nothing here' }, '人工智能'), false, 'an absent chip still matches nothing');
+  assert.equal(matchesInterest({ title: 'Economía circular en España' }, 'economía'), true, 'accented Latin keeps working');
+  assert.equal(matchesInterest({ title: 'Artificial intelligence' }, 'Art'), false, 'whole words still hold where a script has spaces');
 });
 
 test('the note leads with the reason that actually applied', () => {
@@ -920,6 +977,45 @@ test('only a different outlet, close in time, with a headline, joins a story', (
     2,
     'a story with no headline gives nothing to compare',
   );
+});
+
+test('only the stories that can reach the edition are compared for sameness', () => {
+  // Every build compared the whole ranked pool report against report, which is seconds of work on
+  // a wide fetch for stories the edition can never reach. The clustering pass now looks at the top
+  // of the ranking; the rest were never candidates.
+  //
+  // The depth is written here rather than imported: this is the behaviour a reader gets (a report
+  // deep in the ranking is not compared), not the size of a constant.
+  const poolDepth = 300;
+  // One distinct word per headline, so nothing here is a duplicate of anything else.
+  const pool = Array.from({ length: poolDepth + 40 }, (_, index) => ({
+    id: `reach-${index}`,
+    title: `storyword${index}`,
+    source: `Outlet ${index}`,
+    folder: 'F',
+    publishedAtMs: NOW,
+  }));
+  const wide = buildDeterministicDigest(pool, {
+    itemCount: poolDepth + 40,
+    serendipityDial: 0,
+    maxPerSource: 5,
+    nowMs: NOW,
+  });
+  assert.ok(wide.length > 0);
+  assert.equal(
+    wide.some(item => pool.findIndex(entry => entry.id === item.id) >= poolDepth),
+    false,
+    'a story past the clustered pool is not an edition candidate',
+  );
+
+  // A second outlet reporting the lead's story is folded in as an angle only when it is inside the
+  // pool that was compared.
+  const farTwin = { id: 'far-twin', source: 'Another outlet', title: 'storyword0', publishedAtMs: NOW };
+  const stacked = [...pool.slice(0, poolDepth), farTwin, ...pool.slice(poolDepth)];
+  const edition = buildDeterministicDigest(stacked, { itemCount: 5, serendipityDial: 0, maxPerSource: 5, nowMs: NOW });
+  const lead = edition.find(item => item.id === 'reach-0');
+  assert.ok(lead, 'the lead story is still chosen');
+  assert.deepEqual(lead.otherAngles || [], [], 'a report past the clustered pool is not compared with the lead');
 });
 
 test('an edition gives one event one slot and names the other outlet as its angle', () => {

@@ -351,7 +351,7 @@ export function SettingsScreen({
           ? 'border-[#c9bc9f] bg-[#ece4d1] text-[#1c1a17]'
           : startupApiStatus === 'healthy'
             ? 'border-[#1c1a17] bg-[#ece4d1] text-[#1c1a17]'
-            : 'border-[#ddd2bc] bg-[#e9e1cf] text-[#6f675c]'
+            : 'border-[#ddd2bc] bg-[#e9e1cf] text-[#3f3a33]'
       }`}
     >
       <div className="flex items-center justify-between gap-3">
@@ -376,7 +376,7 @@ export function SettingsScreen({
 
     {/* Digest writing: the provider that writes the digest copy */}
     <div className="space-y-3 rounded-2xl border border-[#d3c7ae] bg-[#e9e1cf] p-4">
-      <h4 className="text-[12px] font-semibold text-[#6f675c]">Digest writing</h4>
+      <h4 className="text-[12px] font-semibold text-[#3f3a33]">Digest writing</h4>
 
       {(() => {
         const chatKey = customApiKey.trim();
@@ -392,7 +392,7 @@ export function SettingsScreen({
         if (aiProvider === 'deterministic') {
           heading = 'Built-in engine';
           detail = 'No API key in use. Nothing is sent to an external service.';
-          tone = 'border-[#ddd2bc] bg-[#e9e1cf] text-[#6f675c]';
+          tone = 'border-[#ddd2bc] bg-[#e9e1cf] text-[#3f3a33]';
         } else if (!hasChatKey) {
           heading = 'API key not active';
           detail = 'No key saved yet — the built-in engine keeps writing your digest.';
@@ -415,8 +415,9 @@ export function SettingsScreen({
       })()}
 
       <div>
-        <label className="block text-xs font-medium text-[#3f3a33] mb-1.5">Service</label>
+        <label htmlFor="digest-writing-service" className="block text-xs font-medium text-[#3f3a33] mb-1.5">Service</label>
         <select
+          id="digest-writing-service"
           value={aiProvider}
           onChange={e => setAiProvider(e.target.value)}
           className="w-full bg-[#f6f1e7] border border-[#ddd2bc] rounded-xl px-3 py-2 text-xs text-[#3f3a33] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8a5a24]/50 focus-visible:ring-offset-2 focus-visible:ring-offset-[#f6f1e7] focus:border-[#8a5a24] cursor-pointer"
@@ -430,15 +431,16 @@ export function SettingsScreen({
 
       {aiProvider === 'openai-compatible' && (
         <div>
-          <label className="block text-xs font-medium text-[#3f3a33] mb-1.5">Provider URL</label>
+          <label htmlFor="digest-provider-url" className="block text-xs font-medium text-[#3f3a33] mb-1.5">Provider URL</label>
           <input
+            id="digest-provider-url"
             type="url"
             value={aiBaseUrl}
             onChange={e => setAiBaseUrl(e.target.value)}
             placeholder="https://api.openai.com/v1"
             className="w-full bg-[#f6f1e7] border border-[#ddd2bc] rounded-xl px-3 py-2 text-xs text-[#3f3a33] font-mono focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8a5a24]/50 focus-visible:ring-offset-2 focus-visible:ring-offset-[#f6f1e7] focus:border-[#8a5a24]"
           />
-          <p className="text-xs text-[#6f675c] mt-1">Pick a provider below, or paste your own HTTPS API URL.</p>
+          <p className="text-xs text-[#3f3a33] mt-1">Pick a provider below, or paste your own HTTPS API URL.</p>
           <div className="mt-2">
             <PresetChips
               presets={CHAT_PROVIDER_PRESETS}
@@ -468,15 +470,16 @@ export function SettingsScreen({
             kind="chat"
           />
           <div>
-            <label className="block text-xs font-medium text-[#3f3a33] mb-1.5">Provider API key</label>
+            <label htmlFor="digest-provider-key" className="block text-xs font-medium text-[#3f3a33] mb-1.5">Provider API key</label>
             <input
+              id="digest-provider-key"
               type="password"
               value={customApiKey}
               onChange={e => setCustomApiKey(e.target.value)}
               placeholder="Your provider API key"
               className="w-full bg-[#f6f1e7] border border-[#ddd2bc] rounded-xl px-3 py-2 text-xs text-[#3f3a33] font-mono focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8a5a24]/50 focus-visible:ring-offset-2 focus-visible:ring-offset-[#f6f1e7] focus:border-[#8a5a24]"
             />
-            <p className="text-xs text-[#6f675c] mt-1">Stored in this browser, then forwarded only to your provider.</p>
+            <p className="text-xs text-[#3f3a33] mt-1">Stored in this browser, then forwarded only to your provider.</p>
           </div>
 
           <ProviderTestButton
@@ -505,7 +508,7 @@ export function SettingsScreen({
 
     {/* Deeper matching: optional embeddings that sharpen ranking, configured apart */}
     <div className="space-y-3 rounded-2xl border border-[#d3c7ae] bg-[#e9e1cf] p-4">
-      <h4 className="text-[12px] font-semibold text-[#6f675c]">Deeper matching</h4>
+      <h4 className="text-[12px] font-semibold text-[#3f3a33]">Deeper matching</h4>
 
       <div>
         <label htmlFor="topic-matching-service" className="block text-xs font-medium text-[#3f3a33] mb-1.5">Service</label>
@@ -532,7 +535,7 @@ export function SettingsScreen({
           </option>
           <option value="none">Off — use built-in matching</option>
         </select>
-        <p className="text-xs text-[#6f675c] mt-1">Matches by meaning, not just shared words.</p>
+        <p className="text-xs text-[#3f3a33] mt-1">Matches by meaning, not just shared words.</p>
         {(() => {
           const hasEmbeddingKey = Boolean(embeddingApiKey.trim() || (embeddingKeyMatchesChatProvider && customApiKey.trim()));
           const hasEmbeddingBase = Boolean(embeddingBaseUrl.trim() || (embeddingKeyMatchesChatProvider && aiBaseUrl.trim()));
@@ -558,15 +561,16 @@ export function SettingsScreen({
       {embeddingProvider === 'openai-compatible' && (
         <>
           <div>
-            <label className="block text-xs font-medium text-[#3f3a33] mb-1.5">Provider URL</label>
+            <label htmlFor="matching-provider-url" className="block text-xs font-medium text-[#3f3a33] mb-1.5">Provider URL</label>
             <input
+              id="matching-provider-url"
               type="url"
               value={embeddingBaseUrl}
               onChange={e => setEmbeddingBaseUrl(e.target.value)}
               placeholder="https://api.openai.com/v1"
               className="w-full bg-[#f6f1e7] border border-[#ddd2bc] rounded-xl px-3 py-2 text-xs text-[#3f3a33] font-mono focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8a5a24]/50 focus-visible:ring-offset-2 focus-visible:ring-offset-[#f6f1e7] focus:border-[#8a5a24]"
             />
-            <p className="text-xs text-[#6f675c] mt-1">Pick a provider below, or paste your own HTTPS API URL.</p>
+            <p className="text-xs text-[#3f3a33] mt-1">Pick a provider below, or paste your own HTTPS API URL.</p>
             <div className="mt-2">
               <PresetChips
                 presets={MATCHING_PROVIDER_PRESETS}
@@ -596,8 +600,9 @@ export function SettingsScreen({
 
       {embeddingProvider === 'gemini' && (
         <div>
-          <label className="block text-xs font-medium text-[#3f3a33] mb-1.5">Matching model name</label>
+          <label htmlFor="matching-model-name" className="block text-xs font-medium text-[#3f3a33] mb-1.5">Matching model name</label>
           <input
+            id="matching-model-name"
             type="text"
             value={embeddingModel}
             onChange={e => setEmbeddingModel(e.target.value)}
@@ -609,15 +614,16 @@ export function SettingsScreen({
 
       {embeddingProvider !== 'none' && (
         <div>
-          <label className="block text-xs font-medium text-[#3f3a33] mb-1.5">Provider API key (optional)</label>
+          <label htmlFor="matching-provider-key" className="block text-xs font-medium text-[#3f3a33] mb-1.5">Provider API key (optional)</label>
           <input
+            id="matching-provider-key"
             type="password"
             value={embeddingApiKey}
             onChange={e => setEmbeddingApiKey(e.target.value)}
             placeholder="Optional — blank reuses the chat key"
             className="w-full bg-[#f6f1e7] border border-[#ddd2bc] rounded-xl px-3 py-2 text-xs text-[#3f3a33] font-mono focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8a5a24]/50 focus-visible:ring-offset-2 focus-visible:ring-offset-[#f6f1e7] focus:border-[#8a5a24]"
           />
-          <p className="text-xs text-[#6f675c] mt-1">Stored in this browser. HTTPS only.</p>
+          <p className="text-xs text-[#3f3a33] mt-1">Stored in this browser. HTTPS only.</p>
         </div>
       )}
 
