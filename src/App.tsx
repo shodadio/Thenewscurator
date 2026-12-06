@@ -19,6 +19,7 @@ import { ProviderTestButton } from './components/ProviderTestButton';
 import { ModelField } from './components/ModelField';
 import { FeedbackActions } from './components/FeedbackActions';
 import { DigestEmptyState } from './components/DigestEmptyState';
+import { digestEmptyMode } from '../lib/emptyState';
 import { SavedScreen } from './screens/SavedScreen';
 import { SourcesScreen } from './screens/SourcesScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
@@ -76,6 +77,7 @@ import {
   postCalibration,
   readCalibrationOutcome,
 } from '../lib/calibrationRequest';
+import { depthRecordDue, nextReadingStat, progressPaintDue, readingProgressPercent } from '../lib/readerProgress';
 import {
   EMPTY_DIGEST_TOAST,
   buildDigestRequest,
@@ -87,6 +89,8 @@ import {
   shownHistoryAfter,
 } from '../lib/curationRequest';
 import { addReadArticle, capReadArticles } from '../lib/readArticles';
+import { mergeSavedIds, mergeSavedStories, readSavedIds, readSavedStories } from '../lib/crossTabSaved';
+import { emptyRefreshLine, refreshTraceDecision } from '../lib/refreshTrace';
 import { DEFAULT_FEEDS } from './defaultFeeds';
 import { explainFeedFailure } from '../lib/feedHealth';
 import { dedupeSources, normalizeFeedUrl } from '../lib/sourceDedupe';
@@ -1159,6 +1163,26 @@ export default function App() {
     safeSetJson('curator_saved_articles', savedArticles.map(({ fullText, ...rest }) => rest));
   }, [savedArticles]);
 
+  // The saved list is written by every open tab, so two tabs quietly replaced each other's work:
+  // the tab that wrote last won and the other's saved story was gone. A tab now takes on what the
+  // other saved, which settles both tabs on the same list instead of one overwriting the other.
+  useEffect(() => {
+    const adoptFromOtherTab = (event: StorageEvent) => {
+      if (event.storageArea && event.storageArea !== window.localStorage) return;
+      if (event.key === 'curator_saved_ids') {
+        const incoming = readSavedIds(event.newValue);
+        if (incoming) setSavedIds(prev => mergeSavedIds(prev, incoming));
+        return;
+      }
+      if (event.key === 'curator_saved_articles') {
+        const incoming = readSavedStories(event.newValue, value => readStoredStory(value as DigestItem));
+        if (incoming) setSavedArticles(prev => mergeSavedStories(prev, incoming));
+      }
+    };
+    window.addEventListener('storage', adoptFromOtherTab);
+    return () => window.removeEventListener('storage', adoptFromOtherTab);
+  }, []);
+
   // The edition on screen is also the offline copy, so a piece whose feed only began is read
   // once per edition and kept with it. The server answers those pages from the cache the digest
   // already filled, which makes this a batch of cache hits rather than a crawl. It hangs off the
@@ -1816,6 +1840,10 @@ export default function App() {
     setSources(prev => foldFeedReport(prev, report));
   };
 
+  // A refresh that found nothing says when it ran, until a build brings stories and clears it.
+  // The reading clock is the reader's own, so the line names the time they pressed the button.
+  const [emptyRefreshAt, setEmptyRefreshAt] = useState<number | null>(null);
+
   const generateDigest = async (options?: { fresh?: boolean }) => {
     if (sources.length === 0) {
       if (options?.fresh) showToast('Add or import subscriptions in Sources before building an edition');
@@ -1891,6 +1919,13 @@ export default function App() {
       }
       setDigestError(null);
       setDigestOffline(false);
+      const trace = refreshTraceDecision({
+        fresh: Boolean(options?.fresh),
+        storyCount: outcome.kind === 'edition' ? outcome.items.length : 0,
+        nowMs: Date.now(),
+      });
+      if (trace.kind === 'edition') setEmptyRefreshAt(null);
+      else if (trace.kind === 'empty') setEmptyRefreshAt(trace.atMs);
       if (outcome.kind === 'empty') {
         if (options?.fresh) showToast(EMPTY_DIGEST_TOAST);
         return;
@@ -3660,6 +3695,12 @@ export default function App() {
   };
 
   const [readerScrollProgress, setReaderScrollProgress] = useState(0);
+  // The last position a scroll tick computed, and when the profile last recorded one. Between
+  // them they keep the final point when the reader closes the piece, without writing on every
+  // tick along the way.
+  const lastReaderProgressRef = React.useRef<{ article: DigestItem; progress: number } | null>(null);
+  const depthRecordedAtRef = React.useRef(0);
+  const progressPaintedAtRef = React.useRef(0);
   const [linkRefreshProgress, setLinkRefreshProgress] = useState<{ done: number; total: number } | null>(null);
   // Stopping mid-queue aborts the request in flight and the loop that follows it; pieces already
   // written stay written, so pressing the button again picks up the rest.
@@ -4363,6 +4404,61 @@ export default function App() {
     ? Math.min(100, Math.round((speechProgress.index / speechProgress.total) * 100))
     : 0;
 
+  // One place records how far the reader got, so a scroll tick and the closing of the piece
+  // agree. A tick records at most once per gap; crossing the finish depth, and leaving the
+  // piece, record at once, because neither can wait for the next tick.
+  const recordReaderDepth = (article: DigestItem, progress: number, force: boolean) => {
+    const previousDepth = readingStats[article.id]?.maxDepth || 0;
+    const nowMs = Date.now();
+    if (!force && !depthRecordDue({
+      previousDepth,
+      progress,
+      nowMs,
+      recordedAtMs: depthRecordedAtRef.current,
+      finishDepth: READ_THROUGH_DEPTH,
+    })) return;
+    const reachedDepth = Math.max(previousDepth, Math.round(progress));
+    depthRecordedAtRef.current = nowMs;
+    setReadingStats(prev => {
+      const applied = nextReadingStat(prev[article.id], progress, READ_THROUGH_DEPTH, nowMs);
+      return applied ? { ...prev, [article.id]: applied } : prev;
+    });
+    if (reachedDepth >= READ_THROUGH_DEPTH) {
+      setReadArticleIds(prev => (prev.includes(article.id) ? prev : [...prev, article.id]));
+      const minutes = parseInt(article.readTime) || 0;
+      setWeeklyHistory(prev => {
+        if (prev.some(it => it.id === article.id)) return prev;
+        return [{
+          id: article.id,
+          title: article.title,
+          source: article.source,
+          folder: article.folder,
+          categories: article.categories,
+          readTime: article.readTime,
+          minutesSpent: minutes,
+          completedAt: Date.now(),
+          url: article.url
+        }, ...prev];
+      });
+    }
+  };
+
+  // Closing the piece keeps the point the reader reached, even when the recording gap had not
+  // passed yet: the last tick before closing is the one a reader would expect to survive. The
+  // effect watches the open piece alone, so a record made here cannot schedule itself again.
+  const readerWasOpenRef = React.useRef(false);
+  useEffect(() => {
+    if (selectedArticle) {
+      readerWasOpenRef.current = true;
+      return;
+    }
+    if (!readerWasOpenRef.current) return;
+    readerWasOpenRef.current = false;
+    const last = lastReaderProgressRef.current;
+    lastReaderProgressRef.current = null;
+    if (last) recordReaderDepth(last.article, last.progress, true);
+  }, [selectedArticle]);
+
   // Which paragraph the reader is on now: the first one still in view below the sticky header.
   const readerParagraphOnScreen = () => {
     for (let i = 0; i < articleParagraphs.length; i += 1) {
@@ -4452,43 +4548,23 @@ export default function App() {
           className="reader-surface fixed inset-0 z-50 overflow-y-auto flex flex-col"
           onScroll={(e) => {
             const target = e.currentTarget;
-            const scrollHeight = target.scrollHeight - target.clientHeight;
-            if (scrollHeight > 0 && selectedArticle) {
-              const progress = Math.min(100, Math.round((target.scrollTop / scrollHeight) * 100));
-              // The bar follows where the reader is now; the stats below keep the furthest point
-              // they reached, which is what decides whether a piece counts as read.
-              setReaderScrollProgress(prev => (prev === progress ? prev : progress));
-              const previousDepth = readingStats[selectedArticle.id]?.maxDepth || 0;
-              const wasFinished = previousDepth >= READ_THROUGH_DEPTH;
-              setReadingStats(prev => {
-                const current = prev[selectedArticle.id] || { maxDepth: 0, finished: false };
-                const newMax = Math.max(current.maxDepth || 0, progress);
-                const finished = newMax >= READ_THROUGH_DEPTH;
-                if (newMax === (current.maxDepth || 0) && finished === Boolean(current.finished)) return prev;
-                return {
-                  ...prev,
-                  [selectedArticle.id]: { maxDepth: newMax, finished, lastRead: Date.now() }
-                };
-              });
-              if (progress >= READ_THROUGH_DEPTH || wasFinished) {
-                setReadArticleIds(prev => addReadArticle(prev, selectedArticle.id));
-                const minutes = parseInt(selectedArticle.readTime) || 0;
-                setWeeklyHistory(prev => {
-                  if (prev.some(it => it.id === selectedArticle.id)) return prev;
-                  return [{
-                    id: selectedArticle.id,
-                    title: selectedArticle.title,
-                    source: selectedArticle.source,
-                    folder: selectedArticle.folder,
-                    categories: selectedArticle.categories,
-                    readTime: selectedArticle.readTime,
-                    minutesSpent: minutes,
-                    completedAt: Date.now(),
-                    url: selectedArticle.url
-                  }, ...prev];
-                });
-              }
+            if (!selectedArticle) return;
+            const progress = readingProgressPercent(target.scrollTop, target.scrollHeight, target.clientHeight);
+            // The bar follows where the reader is now; the profile keeps only the furthest point,
+            // and records it when that point has moved on and the gap has passed. Both are paced,
+            // so a scroll tick does not repaint the shell or write the profile.
+            const nowMs = Date.now();
+            if (progressPaintDue({
+              previousProgress: readerScrollProgress,
+              progress,
+              nowMs,
+              paintedAtMs: progressPaintedAtRef.current,
+            })) {
+              progressPaintedAtRef.current = nowMs;
+              setReaderScrollProgress(progress);
             }
+            lastReaderProgressRef.current = { article: selectedArticle, progress };
+            recordReaderDepth(selectedArticle, progress, false);
           }}
         >
           <header className="reader-header sticky top-0 z-30 safe-reader-header px-3 pb-2 backdrop-blur-md sm:px-5 flex items-center justify-between gap-2">
@@ -5254,6 +5330,14 @@ export default function App() {
               <p className="text-[12px] leading-relaxed text-[#6f675c]">{dayLine}</p>
             )}
 
+            {/* A quiet refresh is a fact about the run, not a passing message: it stays until a
+                build brings something and clears it. */}
+            {todayDigest.length > 0 && emptyRefreshAt && (
+              <p className="text-[12px] leading-relaxed text-[#6f675c]">
+                {emptyRefreshLine(new Date(emptyRefreshAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }))}
+              </p>
+            )}
+
             {todayDigest.length > 0 && aiCurationLine && (
               <button
                 type="button"
@@ -5373,7 +5457,12 @@ export default function App() {
               />
             ) : todayDigest.length === 0 ? (
               <DigestEmptyState
-                mode={todayView.emptyReason === 'unavailable' ? 'unavailable' : 'quiet'}
+                mode={digestEmptyMode({
+                  muted: false,
+                  unavailable: todayView.emptyReason === 'unavailable',
+                  hasSources: sources.length > 0,
+                  hasActiveSource: activeSources(sources).length > 0,
+                })}
                 mutedCount={0}
                 unreadableCount={todayView.unreadable.length}
                 onRestoreMuted={restoreAllMutedCards}
