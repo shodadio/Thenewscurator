@@ -340,6 +340,10 @@ GEMINI_API_KEY=
 # Optional: only raises GitHub's anonymous hourly limit for that check.
 # GITHUB_TOKEN=
 
+# How many outbound reads (feeds, article pages, discovery) the whole process may
+# run at once. Lower it on a small box.
+# MAX_UPSTREAM_READS=24
+
 # Set behind a proxy you control, or every visitor shares one rate-limit bucket.
 # TRUST_PROXY=1
 # TRUST_PROXY_HOPS=1
