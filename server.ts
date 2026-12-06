@@ -53,6 +53,7 @@ import { apifyCandidatesFromDataset, apifySearchInput, apifySearchUrl } from './
 import { normalizeModelCatalog } from './lib/modelCatalog';
 import { noProviderKeyMessage, providerKeySource, serverKeyUsable } from './lib/providerKey';
 import { aiCurationReport } from './lib/aiCuration';
+import { modelCandidateFor, modelCandidates } from './lib/modelCandidates';
 import { applePodcastFeedUrl, commonFeedPathCandidates, ensureHttpProtocol, extractAlternateFeedsFromHtml, podcastSeriesName, samePodcastName } from './lib/feedDiscovery';
 import { createFeedFetcher, type FeedValidators } from './lib/feedFetching';
 import {
@@ -1888,20 +1889,10 @@ async function startServer() {
 
       // 2. Curate using AI if requested and candidate pool is ready
       if (provider !== 'deterministic' && candidatePool.length >= 4) {
-        const candidatesForAi = scoredPool.slice(0, 30).map((item: any, idx: number) => ({
-          idx,
-          id: item.id,
-          title: item.title,
-          source: item.source,
-          folder: item.folder,
-          categories: item.categories,
-          summary: item.summary,
-          readTime: item.readTime,
-          isLiked: moreIds.includes(item.id),
-          matchesPreferredTopic: Boolean(item._interest),
-          matchesLessTopic: Boolean(item._less),
-          semanticScore: Number((item._semantic || 0).toFixed(3))
-        }));
+        // The engine's own order fills half the list; the rest is a spread down the pool, so the
+        // model can choose a story the local ranking put well below the top.
+        const candidatesForAi = modelCandidates(scoredPool)
+          .map(({ item, idx }) => modelCandidateFor(item, idx, moreIds));
 
         const prompt = `You are a sophisticated personal reading editor. Your task is to curate a daily reading digest of exactly ${itemCount} items by selecting the best articles from the live candidate pool below based on the user's signals and serendipity setting (${serendipityDial}%).
 
