@@ -22,6 +22,8 @@ concurrency:
 
 permissions:
   contents: read
+  # The note is the pull request's own title, which the workflow reads back from the API.
+  pull-requests: read
   packages: write
 
 jobs:
@@ -31,23 +33,61 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # The update notice can say what changed. A repository variable names that line when it is
-      # set; otherwise the commit subject is used with its conventional prefix removed, so a
-      # merge ships something readable instead of an empty note or a "fix:" prefix.
+      # The update notice says what changed, in words a reader can use. In order: a repository
+      # variable when one is set; the title of the pull request this commit landed, which says
+      # what the change does where a merge commit says only that a merge happened; the first
+      # paragraph of the commit message, for a push straight to main; the commit subject last.
+      # All four lose their conventional prefix, because "fix:" is the commit's business.
       - name: Read the release note
         id: note
         env:
           CONFIGURED_NOTE: ${{ vars.RELEASE_NOTE }}
           COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          COMMIT_SHA: ${{ github.sha }}
         run: |
-          note="$CONFIGURED_NOTE"
+          strip_prefix() {
+            printf '%s' "$1" | sed -E 's/^(feat|fix|docs|build|ci|test|refactor|chore|perf)(\([^)]*\))?: //'
+          }
+          # A note is one line: the banner shows it in two lines of small type, so a break in the
+          # middle of a sentence reads as a cut.
+          one_line() {
+            printf '%s' "$1" | tr '\n' ' ' | sed -E 's/[[:space:]]+/ /g; s/^ //; s/ $//'
+          }
+          note="$(one_line "$CONFIGURED_NOTE")"
           if [ -z "$note" ]; then
+            # The pull request's title. A direct push has no request behind it, and a refused call
+            # is no reason to fail a release, so every way this can go wrong falls through.
+            title="$(gh api "repos/$REPOSITORY/commits/$COMMIT_SHA/pulls" --jq '.[0].title // empty' 2>/dev/null || true)"
+            note="$(one_line "$(strip_prefix "$title")")"
+          fi
+          if [ -z "$note" ]; then
+            # The first paragraph that is not the merge line: what a reviewer read above the
+            # button, before any trailer. GitHub's default merge message has none, and the note
+            # then has nothing to say rather than repeating that a merge happened.
             message="$COMMIT_MESSAGE"
-            if [ -z "$message" ]; then message="$(git log -1 --pretty=%s)"; fi
-            note="${message%%$'\n'*}"
-            note="$(printf '%s' "$note" | sed -E 's/^(feat|fix|docs|build|ci|test|refactor|chore|perf)(\([^)]*\))?: //')"
+            if [ -z "$message" ]; then message="$(git log -1 --pretty=%B)"; fi
+            note="$(printf '%s\n' "$message" | awk '
+              /^Merge (pull request|branch)/ { next }
+              /^[[:space:]]*$/ { if (found) exit; next }
+              { found = 1; paragraph = paragraph (paragraph ? " " : "") $0 }
+              END { print paragraph }
+            ')"
+            note="$(one_line "$(strip_prefix "$note")")"
+          fi
+          if [ -z "$note" ]; then
+            # A push straight to main: its subject is the change, unless it is itself a merge.
+            subject="$(one_line "$(git log -1 --pretty=%s)")"
+            case "$subject" in
+              'Merge pull request'*|'Merge branch'*) subject='' ;;
+            esac
+            note="$(one_line "$(strip_prefix "$subject")")"
           fi
           printf 'Release note: %s\n' "${note:-<none>}"
+          # The note is what a reader will be shown, so the run states it here rather than leaving
+          # it to be dug out of a build argument.
+          echo "::notice title=Release note::${note:-<none>}"
           echo "note=$note" >> "$GITHUB_OUTPUT"
 
       - name: Log in to GitHub Container Registry
