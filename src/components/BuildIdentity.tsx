@@ -128,7 +128,7 @@ export function BuildIdentity({
         target="_blank"
         rel="noreferrer"
         onClick={event => onExternalClick(event, compareUrl)}
-        className="text-center text-[0.7rem] text-[#6f675c] underline underline-offset-2 hover:text-[#1c1a17]"
+        className="text-center text-[0.7rem] text-[#6f675c] underline underline-offset-2 hover:text-ink"
       >
         {info.commit ? 'Compare this commit with GitHub main' : "See main's newest commit"}
       </a>

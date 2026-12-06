@@ -49,7 +49,7 @@ export function StoryVideo({ video, title, variant = 'reader', onExternalClick }
           rel="noopener noreferrer"
           onClick={event => { onExternalClick?.(event, watchUrl); }}
           className={edition
-            ? 'relative block aspect-[16/9] w-full overflow-hidden bg-[#ece4d1] text-[#1c1a17]'
+            ? 'relative block aspect-[16/9] w-full overflow-hidden bg-[#ece4d1] text-ink'
             : 'reader-video-still'}
           title="Open the video at the publisher"
           aria-label={`${caption} — the video in ${title}`}
@@ -65,7 +65,7 @@ export function StoryVideo({ video, title, variant = 'reader', onExternalClick }
           )}
           <span
             className={edition
-              ? 'absolute left-1/2 top-1/2 flex h-12 w-12 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-[#8a5a24] pl-0.5 text-[#f6f1e7]'
+              ? 'absolute left-1/2 top-1/2 flex h-12 w-12 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-[#8a5a24] pl-0.5 text-paper'
               : 'reader-video-play'}
             aria-hidden="true"
           >
@@ -73,7 +73,7 @@ export function StoryVideo({ video, title, variant = 'reader', onExternalClick }
           </span>
           <span
             className={edition
-              ? 'absolute bottom-3 left-4 bg-[#f6f1e7]/85 px-1.5 py-0.5 text-[0.7rem] font-semibold uppercase tracking-[0.16em] text-[#1c1a17]'
+              ? 'absolute bottom-3 left-4 bg-paper/85 px-1.5 py-0.5 text-[0.7rem] font-semibold uppercase tracking-[0.16em] text-ink'
               : 'reader-video-caption'}
           >
             {caption}
@@ -95,7 +95,7 @@ export function StoryVideo({ video, title, variant = 'reader', onExternalClick }
           rel="noopener noreferrer"
           onClick={event => { onExternalClick?.(event, watchUrl); }}
           className={edition
-            ? 'inline-flex min-h-11 items-center gap-2 bg-[#ece4d1] px-4 text-sm font-semibold text-[#1c1a17] transition hover:bg-[#e3d9c3]'
+            ? 'inline-flex min-h-11 items-center gap-2 bg-[#ece4d1] px-4 text-sm font-semibold text-ink transition hover:bg-[#e3d9c3]'
             : 'reader-video-fallback'}
           title="Open the video in a new window"
         >
@@ -136,7 +136,7 @@ export function StoryVideo({ video, title, variant = 'reader', onExternalClick }
           type="button"
           onClick={() => setPlaying(true)}
           className={edition
-            ? 'relative block aspect-[16/9] w-full overflow-hidden bg-[#ece4d1] text-[#1c1a17]'
+            ? 'relative block aspect-[16/9] w-full overflow-hidden bg-[#ece4d1] text-ink'
             : 'reader-video-still'}
           title="Play the video"
           aria-label={`Play the video in ${title}`}
@@ -152,7 +152,7 @@ export function StoryVideo({ video, title, variant = 'reader', onExternalClick }
           )}
           <span
             className={edition
-              ? 'absolute left-1/2 top-1/2 flex h-12 w-12 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-[#8a5a24] pl-0.5 text-[#f6f1e7]'
+              ? 'absolute left-1/2 top-1/2 flex h-12 w-12 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-[#8a5a24] pl-0.5 text-paper'
               : 'reader-video-play'}
             aria-hidden="true"
           >
@@ -160,7 +160,7 @@ export function StoryVideo({ video, title, variant = 'reader', onExternalClick }
           </span>
           <span
             className={edition
-              ? 'absolute bottom-3 left-4 bg-[#f6f1e7]/85 px-1.5 py-0.5 text-[0.7rem] font-semibold uppercase tracking-[0.16em] text-[#1c1a17]'
+              ? 'absolute bottom-3 left-4 bg-paper/85 px-1.5 py-0.5 text-[0.7rem] font-semibold uppercase tracking-[0.16em] text-ink'
               : 'reader-video-caption'}
           >
             Play video
@@ -195,7 +195,7 @@ export function StoryVideo({ video, title, variant = 'reader', onExternalClick }
         rel="noopener noreferrer"
         onClick={event => { onExternalClick?.(event, watchUrl); }}
         className={edition
-          ? 'mt-2 inline-flex items-center gap-1.5 text-[0.72rem] text-[#6f675c] transition hover:text-[#1c1a17]'
+          ? 'mt-2 inline-flex items-center gap-1.5 text-[0.72rem] text-[#6f675c] transition hover:text-ink'
           : 'reader-video-open font-sans'}
         title="Open the video in a new window"
       >

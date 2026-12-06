@@ -37,7 +37,7 @@ export function SavedScreen({
     <div className="-mt-6 sm:-mt-8 space-y-6 animate-fade-in">
       <div className="paper-rule-bottom pb-4 flex items-start justify-between gap-3">
         <div>
-          <h2 className="font-serif text-[1.6rem] font-semibold leading-tight text-[#1c1a17]">Saved</h2>
+          <h2 className="font-serif text-[1.6rem] font-semibold leading-tight text-ink">Saved</h2>
           <p className="mt-1 text-[12px] text-[#6f675c]">{items.length} {items.length === 1 ? 'story' : 'stories'} kept</p>
         </div>
         {/* A piece saved before the cleaner kept links reads without its citations until it
@@ -48,7 +48,7 @@ export function SavedScreen({
             type="button"
             onClick={onStopRefreshLinks}
             aria-label="Stop refreshing saved pieces"
-            className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border border-[#ddd2bc] px-3 text-xs font-medium text-[#3f3a33] transition hover:border-[#1c1a17] hover:text-[#1c1a17]"
+            className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border border-[#ddd2bc] px-3 text-xs font-medium text-[#3f3a33] transition hover:border-ink hover:text-ink"
           >
             <Square className="w-3.5 h-3.5 fill-current" />
             <span>Stop</span>
@@ -57,7 +57,7 @@ export function SavedScreen({
           <button
             type="button"
             onClick={onRefreshLinks}
-            className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border border-[#ddd2bc] px-3 text-xs font-medium text-[#3f3a33] transition hover:border-[#1c1a17] hover:text-[#1c1a17]"
+            className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border border-[#ddd2bc] px-3 text-xs font-medium text-[#3f3a33] transition hover:border-ink hover:text-ink"
             title="Read these saved pieces again so their links, pictures and headings come back"
           >
             <RefreshCw className="w-3.5 h-3.5" />
@@ -75,7 +75,7 @@ export function SavedScreen({
             onChange={e => setQuery(e.target.value)}
             placeholder="Search your saved reading"
             aria-label="Search saved stories by title, writer, publication, folder, category or summary"
-            className="w-full rounded-xl bg-[#f6f1e7] border border-[#ddd2bc] pl-10 pr-3 py-3 text-sm text-[#1c1a17] placeholder:text-[#837b6d] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8a5a24]/50 focus:border-[#8a5a24]"
+            className="w-full rounded-xl bg-paper border border-[#ddd2bc] pl-10 pr-3 py-3 text-sm text-ink placeholder:text-[#837b6d] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8a5a24]/50 focus:border-[#8a5a24]"
           />
         </div>
       )}
@@ -97,7 +97,7 @@ export function SavedScreen({
             aria-valuenow={percent}
           >
             <div
-              className="h-full rounded-full bg-[#1c1a17] transition-all duration-300"
+              className="h-full rounded-full bg-ink transition-all duration-300"
               style={{ width: `${percent}%` }}
             />
           </div>
@@ -107,17 +107,17 @@ export function SavedScreen({
       {items.length === 0 ? (
         <div className="space-y-2 py-16 text-center">
           <Bookmark className="w-8 h-8 mx-auto text-[#b9ad97] mb-2" />
-          <p className="font-serif text-lg font-semibold text-[#1c1a17]">No saved stories yet</p>
+          <p className="font-serif text-lg font-semibold text-ink">No saved stories yet</p>
           <p className="text-xs leading-relaxed text-[#6f675c]">Tap the bookmark icon on any digest item to save it here.</p>
         </div>
       ) : visibleItems.length === 0 ? (
         <div className="space-y-2 py-14 text-center">
           <Search className="w-7 h-7 mx-auto text-[#b9ad97] mb-1" />
-          <p className="font-serif text-lg font-semibold text-[#1c1a17]">No saved stories match “{query.trim()}”.</p>
+          <p className="font-serif text-lg font-semibold text-ink">No saved stories match “{query.trim()}”.</p>
           <button
             type="button"
             onClick={() => setQuery('')}
-            className="text-xs font-semibold text-[#1c1a17] underline"
+            className="text-xs font-semibold text-ink underline"
           >
             Clear the search
           </button>
@@ -127,7 +127,7 @@ export function SavedScreen({
           {visibleItems.map((item) => renderStoryEntry(item, true))}
           {visibleItems.length > 0 && (
             <footer className="pt-2">
-              <div aria-hidden="true" className="h-px w-full bg-[#1c1a17]/15" />
+              <div aria-hidden="true" className="h-px w-full bg-ink/15" />
               <p className="pt-3 text-center text-xs text-[#6f675c]">
                 End of your saved queue, {visibleItems.length} {visibleItems.length === 1 ? 'story' : 'stories'}
               </p>

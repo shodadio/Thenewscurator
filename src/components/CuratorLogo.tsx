@@ -100,7 +100,7 @@ export function CuratorMark({ className = 'w-9 h-9', size }: LogoProps) {
  */
 export function CuratorFullLogo({ className = 'w-full max-w-sm', showTagline = true }: { className?: string; showTagline?: boolean }) {
   return (
-    <div className={`flex flex-col items-center justify-center p-6 rounded-3xl bg-[#efe8d6] border border-[#c9bc9f] shadow-2xl relative overflow-hidden ${className}`}>
+    <div className={`flex flex-col items-center justify-center p-6 rounded-3xl bg-[#efe8d6] border border-rule shadow-2xl relative overflow-hidden ${className}`}>
 
 
       {/* Emblem */}
@@ -109,7 +109,7 @@ export function CuratorFullLogo({ className = 'w-full max-w-sm', showTagline = t
       {/* Typography: THE NEWS CURATOR */}
       <div className="flex items-baseline gap-2.5 text-center">
         <span className="font-serif text-xl sm:text-2xl font-semibold text-[#8a5a24] tracking-[0.1em]">THE</span>
-        <span className="font-serif text-xl sm:text-2xl font-semibold text-[#1c1a17] tracking-[0.1em]">NEWS CURATOR</span>
+        <span className="font-serif text-xl sm:text-2xl font-semibold text-ink tracking-[0.1em]">NEWS CURATOR</span>
       </div>
 
       {showTagline && (

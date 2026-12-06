@@ -51,7 +51,7 @@ export function ConfirmSheet({ confirmation, onConfirm, onCancel }: ConfirmSheet
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[95] flex items-end justify-center bg-[#1c1a17]/45 backdrop-blur-md sm:items-center"
+      className="fixed inset-0 z-[95] flex items-end justify-center bg-ink/45 backdrop-blur-md sm:items-center"
       onClick={onCancel}
     >
       <div
@@ -64,7 +64,7 @@ export function ConfirmSheet({ confirmation, onConfirm, onCancel }: ConfirmSheet
         onClick={event => event.stopPropagation()}
       >
         <div className="space-y-1.5">
-          <h2 id="confirm-sheet-title" className="text-base font-semibold text-[#1c1a17]">
+          <h2 id="confirm-sheet-title" className="text-base font-semibold text-ink">
             {confirmation.title}
           </h2>
           <p id="confirm-sheet-body" className="text-sm leading-relaxed text-[#3f3a33]">
@@ -76,14 +76,14 @@ export function ConfirmSheet({ confirmation, onConfirm, onCancel }: ConfirmSheet
             ref={cancelRef}
             type="button"
             onClick={onCancel}
-            className="min-h-11 rounded-xl border border-[#c9bc9f] px-4 text-sm font-semibold text-[#1c1a17] transition hover:bg-[#1c1a17]/10"
+            className="min-h-11 rounded-xl border border-rule px-4 text-sm font-semibold text-ink transition hover:bg-ink/10"
           >
             {confirmation.cancelLabel}
           </button>
           <button
             type="button"
             onClick={onConfirm}
-            className="min-h-11 rounded-xl bg-[#1c1a17] px-4 text-sm font-semibold text-[#f6f1e7] transition hover:bg-[#3a352d]"
+            className="min-h-11 rounded-xl bg-ink px-4 text-sm font-semibold text-paper transition hover:bg-[#3a352d]"
           >
             {confirmation.confirmLabel}
           </button>

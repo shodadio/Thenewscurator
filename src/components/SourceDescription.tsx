@@ -35,7 +35,7 @@ export function SourceDescription({ description, sourceTitle, expanded, onToggle
         <button
           type="button"
           onClick={onToggle}
-          className="mt-0.5 inline-flex min-h-11 items-center gap-0.5 px-0.5 text-xs font-medium text-[#6f675c] hover:text-[#1c1a17] underline underline-offset-2 transition cursor-pointer"
+          className="mt-0.5 inline-flex min-h-11 items-center gap-0.5 px-0.5 text-xs font-medium text-[#6f675c] hover:text-ink underline underline-offset-2 transition cursor-pointer"
           aria-expanded={expanded}
           title={expanded ? 'Show less of this site description' : `Show more about ${sourceTitle}`}
         >

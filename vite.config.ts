@@ -88,7 +88,9 @@ export default defineConfig(({ command }) => {
           name: 'The News Curator — Daily Curated Reading Digest',
           short_name: 'The News Curator',
           description: 'A daily curated reading digest — your personal editor.',
-          // Keep the manifest in step with the app's own background and <meta name="theme-color">
+          // The manifest's chrome is the same paper the edition paints. src/index.css names that
+          // colour for the app; a stylesheet cannot be imported here, so this one copy is kept in
+          // step with it by tests/palette.test.ts.
           theme_color: '#f6f1e7',
           background_color: '#f6f1e7',
           display: 'standalone',
