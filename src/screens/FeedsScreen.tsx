@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
-import { CalendarDays, CheckCheck, LoaderCircle, RefreshCw } from 'lucide-react';
+import { CalendarDays, CheckCheck, ChevronLeft, ChevronRight, LoaderCircle, RefreshCw } from 'lucide-react';
 
 import type { DigestItem, SourceItem, TabId } from '../types';
+import { useCarouselEdges } from './useCarouselEdges';
 import { useFeedsScreen } from './useFeedsScreen';
 
 interface FeedsScreenProps {
@@ -62,86 +63,104 @@ export function FeedsScreen({
     hasSources: sources.length > 0,
     renderKey,
   });
+  const carousel = useCarouselEdges(sources.length);
+
   return (
       <div className="-mt-6 sm:-mt-8 space-y-6 animate-fade-in w-full max-w-full">
         {/* Top Circular Source Stories Carousel */}
-        <div className="overflow-x-auto no-scrollbar py-2 -mx-4 px-4 sm:-mx-6 sm:px-6">
-          <div className="flex items-center gap-4 min-w-max">
-            {/* "All" feeds circle */}
-            <button
-              type="button"
-              onClick={() => handleOpenFeedStream('all')}
-              className="flex flex-col items-center gap-2 group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8a5a24]/50 focus-visible:ring-offset-2 focus-visible:ring-offset-[#f6f1e7]"
-            >
-              <div className={`relative w-16 h-16 rounded-full p-0.5 transition-transform group-hover:scale-105 ${
-                !selectedFeedSource || selectedFeedSource === 'all'
-                  ? 'bg-[#1c1a17] ring-2 ring-[#1c1a17]/30'
-                  : 'bg-[#d8cdb4]'
-              }`}>
-                <div className="w-full h-full rounded-full bg-[#ece4d1] flex items-center justify-center overflow-hidden border-2 border-[#f6f1e7]">
-                  <span className="text-xs font-bold text-[#3f3a33]">ALL</span>
-                </div>
-              </div>
-              <span className={`text-xs font-medium max-w-[72px] truncate text-center ${
-                !selectedFeedSource || selectedFeedSource === 'all' ? 'text-[#1c1a17] font-semibold' : 'text-[#6f675c]'
-              }`}>
-                All Feeds
-              </span>
-            </button>
-
-            {sources.map((src) => {
-              const isSelected = selectedFeedSource === src.title;
-              const isUnread = !readSourceIds.includes(src.id);
-              const avatarUrl = getSourceAvatar(src.feedUrl);
-              return (
-                <button
-                  key={src.id}
-                  type="button"
-                  onClick={() => handleOpenFeedStream(src.title, src.id)}
-                  className="flex flex-col items-center gap-2 group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8a5a24]/50 focus-visible:ring-offset-2 focus-visible:ring-offset-[#f6f1e7]"
-                  title={isUnread ? `${src.title} (Unread)` : `${src.title} (Read)`}
-                >
-                  <div className={`relative w-16 h-16 rounded-full p-0.5 transition-transform group-hover:scale-105 ${
-                    isSelected
-                      ? 'bg-[#1c1a17] ring-2 ring-[#1c1a17]/30'
-                      : isUnread
-                      ? 'bg-[#1c1a17]'
-                      : 'bg-[#d8cdb4]'
-                  }`}>
-                    <div className="w-full h-full rounded-full bg-[#ece4d1] flex items-center justify-center overflow-hidden border-2 border-[#f6f1e7] relative">
-                      {avatarUrl ? (
-                        <img 
-                          src={avatarUrl} 
-                          alt={src.title} loading="lazy" 
-                          className="w-full h-full object-cover rounded-full"
-                          onLoad={markTinyIcon}
-                          onError={(e) => {
-                            (e.currentTarget as HTMLElement).style.display = 'none';
-                            const fallback = e.currentTarget.parentElement?.querySelector('.feed-circle-initials');
-                            if (fallback) fallback.classList.remove('hidden');
-                          }}
-                        />
-                      ) : null}
-                      <span className={`feed-circle-initials text-xs font-bold ${avatarUrl ? 'hidden' : ''} ${isUnread ? 'text-[#1c1a17]' : 'text-[#6f675c]'}`}>
-                        {src.title.slice(0, 2).toUpperCase()}
-                      </span>
-                    </div>
-                    {isUnread && !isSelected && (
-                      <div 
-                        className="absolute top-0 right-0 w-3.5 h-3.5 rounded-full bg-[#1c1a17] border-2 border-[#f6f1e7] shadow-sm z-10"
-                        title="Unread entries"
-                      />
-                    )}
+        <div className="relative -mx-4 sm:-mx-6">
+          <div
+            ref={carousel.ref}
+            onScroll={carousel.measure}
+            className="overflow-x-auto no-scrollbar py-2 px-4 sm:px-6"
+          >
+            <div className="flex items-center gap-4 min-w-max">
+              {/* "All" feeds circle */}
+              <button
+                type="button"
+                onClick={() => handleOpenFeedStream('all')}
+                className="flex flex-col items-center gap-2 group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8a5a24]/50 focus-visible:ring-offset-2 focus-visible:ring-offset-[#f6f1e7]"
+              >
+                <div className={`relative w-16 h-16 rounded-full p-0.5 transition-transform group-hover:scale-105 ${
+                  !selectedFeedSource || selectedFeedSource === 'all'
+                    ? 'bg-[#1c1a17] ring-2 ring-[#1c1a17]/30'
+                    : 'bg-[#d8cdb4]'
+                }`}>
+                  <div className="w-full h-full rounded-full bg-[#ece4d1] flex items-center justify-center overflow-hidden border-2 border-[#f6f1e7]">
+                    <span className="text-xs font-bold text-[#3f3a33]">ALL</span>
                   </div>
-                  <span className={`text-xs font-medium max-w-[76px] truncate text-center group-hover:text-[#1c1a17] transition-colors ${
-                    isSelected ? 'text-[#1c1a17] font-semibold' : isUnread ? 'text-[#3f3a33] font-semibold' : 'text-[#6f675c]'
-                  }`}>
-                    {getShortSourceTitle(src.title)}
-                  </span>
-                </button>
-              );
-            })}
+                </div>
+                <span className={`text-xs font-medium max-w-[72px] truncate text-center ${
+                  !selectedFeedSource || selectedFeedSource === 'all' ? 'text-[#1c1a17] font-semibold' : 'text-[#6f675c]'
+                }`}>
+                  All Feeds
+                </span>
+              </button>
+  
+              {sources.map((src) => {
+                const isSelected = selectedFeedSource === src.title;
+                const isUnread = !readSourceIds.includes(src.id);
+                const avatarUrl = getSourceAvatar(src.feedUrl);
+                return (
+                  <button
+                    key={src.id}
+                    type="button"
+                    onClick={() => handleOpenFeedStream(src.title, src.id)}
+                    className="flex flex-col items-center gap-2 group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8a5a24]/50 focus-visible:ring-offset-2 focus-visible:ring-offset-[#f6f1e7]"
+                    title={isUnread ? `${src.title} (Unread)` : `${src.title} (Read)`}
+                  >
+                    <div className={`relative w-16 h-16 rounded-full p-0.5 transition-transform group-hover:scale-105 ${
+                      isSelected
+                        ? 'bg-[#1c1a17] ring-2 ring-[#1c1a17]/30'
+                        : isUnread
+                        ? 'bg-[#1c1a17]'
+                        : 'bg-[#d8cdb4]'
+                    }`}>
+                      <div className="w-full h-full rounded-full bg-[#ece4d1] flex items-center justify-center overflow-hidden border-2 border-[#f6f1e7] relative">
+                        {avatarUrl ? (
+                          <img 
+                            src={avatarUrl} 
+                            alt={src.title} loading="lazy" 
+                            className="w-full h-full object-cover rounded-full"
+                            onLoad={markTinyIcon}
+                            onError={(e) => {
+                              (e.currentTarget as HTMLElement).style.display = 'none';
+                              const fallback = e.currentTarget.parentElement?.querySelector('.feed-circle-initials');
+                              if (fallback) fallback.classList.remove('hidden');
+                            }}
+                          />
+                        ) : null}
+                        <span className={`feed-circle-initials text-xs font-bold ${avatarUrl ? 'hidden' : ''} ${isUnread ? 'text-[#1c1a17]' : 'text-[#6f675c]'}`}>
+                          {src.title.slice(0, 2).toUpperCase()}
+                        </span>
+                      </div>
+                      {isUnread && !isSelected && (
+                        <div 
+                          className="absolute top-0 right-0 w-3.5 h-3.5 rounded-full bg-[#1c1a17] border-2 border-[#f6f1e7] shadow-sm z-10"
+                          title="Unread entries"
+                        />
+                      )}
+                    </div>
+                    <span className={`text-xs font-medium max-w-[76px] truncate text-center group-hover:text-[#1c1a17] transition-colors ${
+                      isSelected ? 'text-[#1c1a17] font-semibold' : isUnread ? 'text-[#3f3a33] font-semibold' : 'text-[#6f675c]'
+                    }`}>
+                      {getShortSourceTitle(src.title)}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
+          {carousel.edges.moreBefore && (
+            <div aria-hidden="true" data-carousel-cue="before" className="carousel-cue">
+              <ChevronLeft className="w-4 h-4" />
+            </div>
+          )}
+          {carousel.edges.moreAfter && (
+            <div aria-hidden="true" data-carousel-cue="after" className="carousel-cue">
+              <ChevronRight className="w-4 h-4" />
+            </div>
+          )}
         </div>
 
         {/* Stream Header */}
