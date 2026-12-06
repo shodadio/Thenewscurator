@@ -19,6 +19,7 @@ import { ProviderTestButton } from './components/ProviderTestButton';
 import { ModelField } from './components/ModelField';
 import { FeedbackActions } from './components/FeedbackActions';
 import { DigestEmptyState } from './components/DigestEmptyState';
+import { digestEmptyMode } from '../lib/emptyState';
 import { SavedScreen } from './screens/SavedScreen';
 import { SourcesScreen } from './screens/SourcesScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
@@ -5370,7 +5371,12 @@ export default function App() {
               />
             ) : todayDigest.length === 0 ? (
               <DigestEmptyState
-                mode={todayView.emptyReason === 'unavailable' ? 'unavailable' : 'quiet'}
+                mode={digestEmptyMode({
+                  muted: false,
+                  unavailable: todayView.emptyReason === 'unavailable',
+                  hasSources: sources.length > 0,
+                  hasActiveSource: activeSources(sources).length > 0,
+                })}
                 mutedCount={0}
                 unreadableCount={todayView.unreadable.length}
                 onRestoreMuted={restoreAllMutedCards}
