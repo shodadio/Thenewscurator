@@ -49,6 +49,7 @@ import { editionDayLabel, editionMinutes as editionMinutesFor, readEditions, rec
 import { otherReports, type StoryReport } from '../lib/storyAngles';
 import { hasNewerThan, msUntilNextLocalMidnight, publishDateLabel } from '../lib/feedFreshness';
 import { digestCacheEntry, editionDayLine, refreshedEditionToast, shouldRebuildOnOpen } from '../lib/digestBuild';
+import { aiCurationNotice } from '../lib/aiCuration';
 import { applyFeedReport as foldFeedReport, editionFeedCounts as countEditionFeeds, type EditionFeedCounts, type FeedReport } from '../lib/feedReport';
 import { applySourceMetadata as foldSourceMetadata } from '../lib/sourceSync';
 import { isDegenerateDescription } from '../lib/sourceMetadata';
@@ -4205,6 +4206,9 @@ export default function App() {
   // What the run did, in one sentence at the top of the edition. It comes from the run's own tally
   // and travels with the cached edition, so a reloaded page still says it.
   const dayLine = editionDayLine(editionFeedCounts);
+  // A provider that did not build the edition says so above it, rather than leaving the reader to
+  // notice that the AI-matched count was zero.
+  const aiCurationLine = aiCurationNotice(semanticSummary);
   // A short edition should say why it is short rather than look like a failure. The run's own
   // counts decide it: an edition shorter than a normal one, from a day in which few feeds had
   // anything to publish. A reader who asked for three stories an edition never sees the note.
@@ -5245,6 +5249,17 @@ export default function App() {
                 morning rather than as an app with little to show. */}
             {todayDigest.length > 0 && dayLine && (
               <p className="text-[12px] leading-relaxed text-[#6f675c]">{dayLine}</p>
+            )}
+
+            {todayDigest.length > 0 && aiCurationLine && (
+              <button
+                type="button"
+                onClick={() => setActiveTab('settings')}
+                className="w-full flex items-center gap-2 text-left text-xs text-[#3f3a33] bg-[#ece4d1] border border-[#c9bc9f] rounded-xl px-3 py-2 hover:border-[#1c1a17] transition"
+              >
+                <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                <span>{aiCurationLine} Tap to review the provider.</span>
+              </button>
             )}
 
             {feedReport && feedReport.failed.length > 0 && (

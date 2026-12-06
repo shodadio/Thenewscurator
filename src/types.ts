@@ -124,6 +124,12 @@ export interface SemanticSummary {
   providerVectors: number;
   deprioritized: number;
   localEngine?: boolean;
+  // What the build's AI pass did when a provider was configured. Absent on editions built
+  // before the app reported it, and on builds that asked no provider at all.
+  configured?: boolean;
+  ok?: boolean;
+  error?: string | null;
+  curatedBy?: 'provider' | 'built-in';
 }
 
 export interface ReadingSignals {

@@ -52,6 +52,7 @@ import { keepsEditionPlace } from './lib/editionPlacement';
 import { apifyCandidatesFromDataset, apifySearchInput, apifySearchUrl } from './lib/apifySearch';
 import { normalizeModelCatalog } from './lib/modelCatalog';
 import { noProviderKeyMessage, providerKeySource, serverKeyUsable } from './lib/providerKey';
+import { aiCurationReport } from './lib/aiCuration';
 import { applePodcastFeedUrl, commonFeedPathCandidates, ensureHttpProtocol, extractAlternateFeedsFromHtml, podcastSeriesName, samePodcastName } from './lib/feedDiscovery';
 import { createFeedFetcher, type FeedValidators } from './lib/feedFetching';
 import {
@@ -1528,6 +1529,26 @@ async function startServer() {
         model: body.embeddingModel,
       };
 
+      // An AI build was asked for only when a provider was chosen and given a key. Whether the
+      // pass could run also depends on the pool, which is checked where it runs.
+      const aiCurationConfigured = provider === 'openai-compatible'
+        ? Boolean(clientApiKey.trim() && clientBaseUrl && clientModel)
+        : provider === 'anthropic'
+          ? Boolean(clientApiKey.trim())
+          : provider === 'gemini'
+            ? Boolean(clientApiKey.trim() || ai)
+            : false;
+      // What the AI pass did, filled in below: an error when the provider failed or its reply could
+      // not be used, and the picks that reached the edition. The report is built from these at the
+      // response, so both replies tell the same story as the log.
+      let aiCurationError: string | null = null;
+      let aiResolvedSelections = 0;
+      const aiReportFor = () => aiCurationReport({
+        configured: aiCurationConfigured,
+        error: aiCurationError,
+        resolvedSelections: aiResolvedSelections,
+      });
+
       const wantsFreshDigest = body.fresh;
       const seed = body.seed;
 
@@ -1916,6 +1937,7 @@ CURATION RULES:
             const list = Array.isArray(parsed) ? parsed : (parsed?.items || parsed?.selections || parsed?.digest);
             if (Array.isArray(list) && list.length > 0) aiSelections = list;
           } catch (e: any) {
+            aiCurationError = String(e?.message || e);
             console.warn('[Curator] OpenAI-compatible curation failed, falling back:', e.message);
           }
         } else if (provider === 'anthropic' && clientApiKey.trim()) {
@@ -1924,6 +1946,7 @@ CURATION RULES:
             const list = Array.isArray(parsed) ? parsed : (parsed?.items || parsed?.selections || parsed?.digest);
             if (Array.isArray(list) && list.length > 0) aiSelections = list;
           } catch (e: any) {
+            aiCurationError = String(e?.message || e);
             console.warn('[Curator] Anthropic curation failed, falling back:', e.message);
           }
         } else if (provider === 'gemini') {
@@ -1945,6 +1968,7 @@ CURATION RULES:
                 if (Array.isArray(list) && list.length > 0) aiSelections = list;
               }
             } catch (err: any) {
+              aiCurationError = String(err?.message || err);
               console.warn('[Curator] Gemini curation failed:', err.message);
             }
           }
@@ -1970,7 +1994,14 @@ CURATION RULES:
           }
 
           const aiDigest = selectDiverse(rankedItems, itemCount, maxPerSource, chosenArticles);
-          if (aiDigest.length >= Math.min(itemCount, Math.max(1, candidatePool.length))) {
+          const requiredSelections = Math.min(itemCount, Math.max(1, candidatePool.length));
+          if (chosenArticles.length === 0) {
+            // A reply whose picks named no story in the pool built nothing; the edition below is
+            // the built-in one and says so.
+            aiCurationError = aiCurationError || 'The provider’s reply named no story the edition could use.';
+          } else if (aiDigest.length >= requiredSelections) {
+            // The AI flag is set only here, where picks from the provider are in the edition.
+            aiResolvedSelections = chosenArticles.length;
             const readableDigest = await buildReadableDigest(
               aiDigest,
               rankedItems,
@@ -1978,7 +2009,14 @@ CURATION RULES:
               maxPerSource,
               enrichSelectedArticles,
             );
-            return res.json({ digest: readableDigest, generatedByAI: true, semanticSummary, feedReport });
+            return res.json({
+              digest: readableDigest,
+              generatedByAI: true,
+              semanticSummary: { ...semanticSummary, ...aiReportFor() },
+              feedReport,
+            });
+          } else {
+            aiCurationError = aiCurationError || 'The provider’s picks did not fill the edition.';
           }
         }
       }
@@ -1997,7 +2035,12 @@ CURATION RULES:
         enrichSelectedArticles,
       );
 
-      res.json({ digest: readableDigest, generatedByAI: false, semanticSummary, feedReport });
+      res.json({
+        digest: readableDigest,
+        generatedByAI: false,
+        semanticSummary: { ...semanticSummary, ...aiReportFor() },
+        feedReport,
+      });
     } catch (err: any) {
       res.status(500).json({ error: err.message || 'Failed to generate digest' });
     }
