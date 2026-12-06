@@ -88,6 +88,7 @@ import {
   readShownHistory,
   shownHistoryAfter,
 } from '../lib/curationRequest';
+import { mergeSavedIds, mergeSavedStories, readSavedIds, readSavedStories } from '../lib/crossTabSaved';
 import { emptyRefreshLine, refreshTraceDecision } from '../lib/refreshTrace';
 import { DEFAULT_FEEDS } from './defaultFeeds';
 import { explainFeedFailure } from '../lib/feedHealth';
@@ -1158,6 +1159,26 @@ export default function App() {
     if (safeSetJson('curator_saved_articles', savedArticles)) return;
     safeSetJson('curator_saved_articles', savedArticles.map(({ fullText, ...rest }) => rest));
   }, [savedArticles]);
+
+  // The saved list is written by every open tab, so two tabs quietly replaced each other's work:
+  // the tab that wrote last won and the other's saved story was gone. A tab now takes on what the
+  // other saved, which settles both tabs on the same list instead of one overwriting the other.
+  useEffect(() => {
+    const adoptFromOtherTab = (event: StorageEvent) => {
+      if (event.storageArea && event.storageArea !== window.localStorage) return;
+      if (event.key === 'curator_saved_ids') {
+        const incoming = readSavedIds(event.newValue);
+        if (incoming) setSavedIds(prev => mergeSavedIds(prev, incoming));
+        return;
+      }
+      if (event.key === 'curator_saved_articles') {
+        const incoming = readSavedStories(event.newValue, value => readStoredStory(value as DigestItem));
+        if (incoming) setSavedArticles(prev => mergeSavedStories(prev, incoming));
+      }
+    };
+    window.addEventListener('storage', adoptFromOtherTab);
+    return () => window.removeEventListener('storage', adoptFromOtherTab);
+  }, []);
 
   // The edition on screen is also the offline copy, so a piece whose feed only began is read
   // once per edition and kept with it. The server answers those pages from the cache the digest
