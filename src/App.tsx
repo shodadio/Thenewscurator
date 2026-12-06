@@ -13,6 +13,14 @@ import { createPortal } from 'react-dom';
 import { focusableWithin, trapTabKey } from './overlayFocus';
 import { CuratorMark } from './components/CuratorLogo';
 import { WeeklyReviewModal, WeeklyReadingItem } from './components/WeeklyReviewModal';
+import { ConfirmSheet } from './components/ConfirmSheet';
+import {
+  deleteAllSourcesConfirmation,
+  factoryResetConfirmation,
+  resetPreferencesConfirmation,
+  restoreBackupConfirmation,
+  type Confirmation,
+} from '../lib/confirmActions';
 import { readWeeklyHistory, summarizeWeek } from '../lib/weeklyReview';
 import { InterestsEditor } from './components/InterestsEditor';
 import { ProviderTestButton } from './components/ProviderTestButton';
@@ -510,6 +518,17 @@ export default function App() {
     safeSetJson('curator_editions', editions);
   }, [editions]);
 
+  // A destructive action asks first, in the app's own sheet rather than the browser's pop-up:
+  // the question and its consequences come from lib/confirmActions, and the action it is asking
+  // about waits here until the answer says to go ahead.
+  const [confirmation, setConfirmation] = useState<{ ask: Confirmation; accept: () => void } | null>(null);
+  const askConfirmation = (ask: Confirmation, accept: () => void) => setConfirmation({ ask, accept });
+  const acceptConfirmation = () => {
+    const waiting = confirmation;
+    setConfirmation(null);
+    waiting?.accept();
+  };
+
   // The first manual export asks for a folder; later exports open there. A browser without both
   // pickers keeps the ordinary download, which is always available in an error screen too.
   const handleExportBackup = async () => {
@@ -537,29 +556,28 @@ export default function App() {
       showToast(read.error);
       return;
     }
-    const when = read.exportedAt ? new Date(read.exportedAt).toLocaleString() : 'an unknown date';
-    const confirmed = window.confirm(
-      `Replace everything the News Curator has stored in this browser with the backup from ${when}?\n\nThis cannot be undone.`,
-    );
-    if (!confirmed) return;
-
-    // The file may have been written before stories had ids of their own, so it is converted
-    // here rather than left to the reload: what lands in storage is already current.
-    const plan = restorePlan(readAppData(), migrateStoredMarkdown(migrateStoryIds(read.data).data).data);
-    let refused = 0;
-    plan.write.forEach(entry => {
-      if (!safeSetItem(entry.key, entry.value)) refused += 1;
-    });
-    plan.remove.forEach(key => {
-      try { localStorage.removeItem(key); } catch { /* the key is already unreadable */ }
-    });
-    if (refused > 0) {
-      const message = 'Some of the backup could not be written: this browser is out of space. Free some space, then restore again.';
-      setRestoreError(message);
-      showToast(message);
-      return;
-    }
-    window.location.reload();
+    const when = read.exportedAt ? new Date(read.exportedAt).toLocaleString() : null;
+    // The file is already in hand, so accepting the question writes it without reading it again.
+    const applyBackup = () => {
+      // The file may have been written before stories had ids of their own, so it is converted
+      // here rather than left to the reload: what lands in storage is already current.
+      const plan = restorePlan(readAppData(), migrateStoredMarkdown(migrateStoryIds(read.data).data).data);
+      let refused = 0;
+      plan.write.forEach(entry => {
+        if (!safeSetItem(entry.key, entry.value)) refused += 1;
+      });
+      plan.remove.forEach(key => {
+        try { localStorage.removeItem(key); } catch { /* the key is already unreadable */ }
+      });
+      if (refused > 0) {
+        const message = 'Some of the backup could not be written: this browser is out of space. Free some space, then restore again.';
+        setRestoreError(message);
+        showToast(message);
+        return;
+      }
+      window.location.reload();
+    };
+    askConfirmation(restoreBackupConfirmation(when), applyBackup);
   };
 
   // The bodies of saved pieces are the largest thing stored and the only part that can be
@@ -576,12 +594,7 @@ export default function App() {
     showToast(`Freed ${formatBytes(result.freedBytes)} from ${result.prunedCount} saved article${result.prunedCount === 1 ? '' : 's'}`);
   };
 
-  const resetAllSources = () => {
-    const confirmed = window.confirm(
-      `Delete all ${sources.length} subscription${sources.length === 1 ? '' : 's'} from this browser? Saved articles and preferences will remain. You can add feeds or import a fresh list afterward.`,
-    );
-    if (!confirmed) return;
-
+  const performSourceReset = () => {
     digestRequestRef.current += 1;
     digestAbortRef.current?.abort();
     freshRoundPendingRef.current = false;
@@ -606,16 +619,14 @@ export default function App() {
       : 'Subscriptions reset for this session, but browser storage could not save the change');
   };
 
+  // The question comes first, in the app's own sheet, and the deletion runs only on its answer.
+  const resetAllSources = () => askConfirmation(deleteAllSourcesConfirmation(sources.length), performSourceReset);
+
   // The reading profile is the only part of Curator that learns: the votes that teach the
   // ranking, the signal lists built from them, and the interests the reader declares by hand.
   // Clearing it returns the ranking to a cold start and leaves the library itself — feeds, saved
   // pieces, reading history — exactly where it is.
-  const resetReadingPreferences = () => {
-    const confirmed = window.confirm(
-      'Reset your reading preferences? This clears every vote that teaches the ranking, the signals built from those votes and the interests you declared. Subscriptions, saved stories and reading history are kept. This cannot be undone.',
-    );
-    if (!confirmed) return;
-
+  const performPreferenceReset = () => {
     setSemanticFeedback([]);
     setSignals({ moreTopics: [], lessTopics: [], moreIds: [], lessIds: [], more: [], less: [] });
     setInterests(emptyInterests());
@@ -628,17 +639,17 @@ export default function App() {
     showToast('Reading preferences reset');
   };
 
-  const factoryReset = () => {
-    const confirmed = window.confirm(
-      'Factory reset the News Curator? This permanently deletes everything it has saved in this browser, including subscriptions, saved articles, preferences, API keys and reading history. This cannot be undone. Starter feeds will be restored when the app restarts.',
-    );
-    if (!confirmed) return;
+  const resetReadingPreferences = () => askConfirmation(resetPreferencesConfirmation(), performPreferenceReset);
+
+  const performFactoryReset = () => {
     if (!clearAppData()) {
       showToast('Could not clear all saved data from browser storage. Check storage permissions and try again.');
       return;
     }
     window.location.reload();
   };
+
+  const factoryReset = () => askConfirmation(factoryResetConfirmation(), performFactoryReset);
 
   // The week's reading is computed away from the screen, in lib/weeklyReview.ts.
   const { recent: weeklyRecent, totalMinutes: totalWeeklyMinutes, topTopic: topWeeklyTopic } =
@@ -6964,6 +6975,15 @@ export default function App() {
           </div>
         </div>,
         document.body
+      )}
+
+      {/* The question every destructive action asks, drawn on the app's own paper */}
+      {confirmation && (
+        <ConfirmSheet
+          confirmation={confirmation.ask}
+          onConfirm={acceptConfirmation}
+          onCancel={() => setConfirmation(null)}
+        />
       )}
 
       {/* Weekly Reading Review Modal */}
