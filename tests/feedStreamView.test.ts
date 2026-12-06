@@ -61,6 +61,52 @@ test('the empty page knows whether there are no sources, no entries, or nothing 
   assert.equal(everything.empty, null);
 });
 
+test('a read that failed is never reported as an empty feed', () => {
+  // Nothing arrived because the request broke, not because the feeds were quiet.
+  const failedEmpty = buildStreamView([], {
+    todayOnly: false,
+    visibleCount: 40,
+    hasSources: true,
+    failed: true,
+    nowMs: NOON,
+  });
+  assert.equal(failedEmpty.empty, 'failed');
+  assert.equal(failedEmpty.summary, 'Could not read your feeds.');
+  assert.equal(failedEmpty.footer, null);
+
+  // An older list left in memory is not shown under a header claiming the read worked.
+  const failedWithOld = buildStreamView(stream(3), {
+    todayOnly: false,
+    visibleCount: 40,
+    hasSources: true,
+    failed: true,
+    nowMs: NOON,
+  });
+  assert.equal(failedWithOld.empty, 'failed');
+
+  // A broken request is not "no subscriptions" either: the sources are there.
+  const failedNoSources = buildStreamView([], {
+    todayOnly: false,
+    visibleCount: 40,
+    hasSources: false,
+    failed: true,
+    nowMs: NOON,
+  });
+  assert.equal(failedNoSources.empty, 'failed');
+
+  // Trying again shows the spinner, not the error it is replacing.
+  const retrying = buildStreamView([], {
+    todayOnly: false,
+    visibleCount: 40,
+    hasSources: true,
+    loading: true,
+    failed: true,
+    nowMs: NOON,
+  });
+  assert.equal(retrying.empty, null);
+  assert.equal(retrying.summary, 'Loading stream…');
+});
+
 test('the today filter keeps only entries published since local midnight', () => {
   const items = [story('today', NOON), story('yesterday', YESTERDAY)];
   const view = buildStreamView(items, { todayOnly: true, visibleCount: 40, hasSources: true, nowMs: NOON });

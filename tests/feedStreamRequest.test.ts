@@ -48,6 +48,26 @@ test('the stream posts to its route and survives a body that is not JSON', async
   assert.deepEqual(response, { status: 200, data: {} });
 });
 
+test('a request that never answers gives up, and cancels the read it was waiting for', async () => {
+  let signal: AbortSignal | undefined;
+  const fetchImpl = ((_url: string, init: RequestInit) => {
+    signal = init.signal as AbortSignal;
+    return new Promise<Response>(() => {});
+  }) as unknown as typeof fetch;
+
+  const outcome = postFeedStream(buildFeedStreamRequest('all', [feed]), { fetchImpl, timeoutMs: 25 })
+    .then(() => 'answered', (error: unknown) => (error instanceof Error ? error.message : String(error)));
+  // A watchdog, so a request that never gives up fails this test instead of hanging the run.
+  const answer = await Promise.race([
+    outcome,
+    new Promise<string>(resolve => setTimeout(() => resolve('still waiting'), 2000)),
+  ]);
+
+  assert.notEqual(answer, 'still waiting', 'the request never gave up');
+  assert.match(answer, /did not answer/i);
+  assert.equal(signal?.aborted, true, 'giving up should cancel the request, not leave it running');
+});
+
 test('a stream reply that is not a list sets nothing', () => {
   assert.deepEqual(readFeedStreamArticles({ articles: [{ id: 'a' }] }), [{ id: 'a' }]);
   assert.deepEqual(readFeedStreamArticles({ articles: [] }), []);

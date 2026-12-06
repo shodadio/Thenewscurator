@@ -298,6 +298,9 @@ export default function App() {
   const [feedArticleReturn, setFeedArticleReturn] = useState<DigestItem | null>(null);
   const [feedStreamArticles, setFeedStreamArticles] = useState<DigestItem[]>([]);
   const [loadingFeedStream, setLoadingFeedStream] = useState<boolean>(false);
+  // The stream request broke or ran out of time. Kept apart from an empty list so the page can
+  // say so, instead of reporting the reader's feeds as quiet when they were never read.
+  const [feedStreamFailed, setFeedStreamFailed] = useState<boolean>(false);
   // Server-side request tally, read whenever the Settings tab opens
   const [usageStats, setUsageStats] = useState<UsageStats | null>(null);
   // Bumped on every stream response so the list remounts cleanly when the filter changes;
@@ -576,6 +579,7 @@ export default function App() {
     setDigestError(null);
     feedStreamRequestRef.current += 1;
     setLoadingFeedStream(false);
+    setFeedStreamFailed(false);
 
     const sourcesStored = safeSetJson('curator_sources', []);
     const readSourcesStored = safeSetJson('curator_read_sources', []);
@@ -1730,17 +1734,28 @@ export default function App() {
       return;
     }
     setLoadingFeedStream(true);
+    // The previous failure belongs to the previous request, so a retry shows its spinner rather
+    // than the error it is replacing.
+    setFeedStreamFailed(false);
     try {
-      const { data } = await postFeedStream(buildFeedStreamRequest(sourceTitle, activeSources(sources)));
+      const { status, data } = await postFeedStream(buildFeedStreamRequest(sourceTitle, activeSources(sources)));
       if (requestId !== feedStreamRequestRef.current) return;
       const articles = readFeedStreamArticles<DigestItem>(data);
-      if (articles) {
-        setFeedStreamArticles(articles);
-        setFeedStreamRenderKey(prev => prev + 1);
-        applySourceMetadata(articles);
+      // A refusal or a reply that is not a list is the read failing. It used to leave the plain
+      // empty page in place, which tells the reader their feeds published nothing.
+      if (status < 200 || status >= 300 || !articles) {
+        setFeedStreamArticles([]);
+        setFeedStreamFailed(true);
+        return;
       }
-    } catch (e) {
-      // fallback
+      setFeedStreamArticles(articles);
+      setFeedStreamRenderKey(prev => prev + 1);
+      applySourceMetadata(articles);
+    } catch {
+      // A broken or abandoned read is never shown as an empty feed.
+      if (requestId !== feedStreamRequestRef.current) return;
+      setFeedStreamArticles([]);
+      setFeedStreamFailed(true);
     } finally {
       if (requestId === feedStreamRequestRef.current) setLoadingFeedStream(false);
     }
@@ -6028,6 +6043,7 @@ export default function App() {
           <FeedsScreen
             articles={feedStreamArticles}
             loading={loadingFeedStream}
+            feedStreamFailed={feedStreamFailed}
             renderKey={feedStreamRenderKey}
             sources={sources}
             selectedFeedSource={selectedFeedSource}
@@ -6039,6 +6055,7 @@ export default function App() {
             setFeedReturnToSources={setFeedReturnToSources}
             returnToArticleFromFeed={returnToArticleFromFeed}
             handleOpenFeedStream={handleOpenFeedStream}
+            handleRetryFeedStream={() => fetchFeedStream(selectedFeedSource || 'all')}
             handleRefreshAllFeeds={handleRefreshAllFeeds}
             markAllSourcesAsRead={markAllSourcesAsRead}
             markAllSourcesAsUnread={markAllSourcesAsUnread}
