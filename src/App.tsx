@@ -19,6 +19,7 @@ import { ProviderTestButton } from './components/ProviderTestButton';
 import { ModelField } from './components/ModelField';
 import { FeedbackActions } from './components/FeedbackActions';
 import { DigestEmptyState } from './components/DigestEmptyState';
+import { BUILD_FAILED, BUILD_STARTING, BUILD_STOPPED, buildFinishedAnnouncement } from '../lib/buildAnnouncement';
 import { SavedScreen } from './screens/SavedScreen';
 import { SourcesScreen } from './screens/SourcesScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
@@ -403,6 +404,9 @@ export default function App() {
     }
   });
   const [semanticSummary, setSemanticSummary] = useState<SemanticSummary | null>(null);
+  // The build's own status, for assistive tech only: the visible loading line is replaced by the
+  // edition, so a region tied to it could never announce the end of a build.
+  const [buildAnnouncement, setBuildAnnouncement] = useState('');
   const [feedReport, setFeedReport] = useState<{
     attempted: number;
     // What the run that built the edition on screen actually saw: feeds that answered, and feeds
@@ -1837,6 +1841,7 @@ export default function App() {
     digestAbortRef.current = controller;
     setLoadingDigest(true);
     setDigestError(null);
+    setBuildAnnouncement(BUILD_STARTING);
     setDigestSlow(false);
     const timeout = window.setTimeout(() => controller.abort(), DIGEST_TIMEOUT_MS);
     const slowHint = window.setTimeout(() => {
@@ -1882,6 +1887,7 @@ export default function App() {
       if (requestId !== digestRequestRef.current) return;
       const outcome = digestOutcome<DigestItem>(status, data, digest.length > 0);
       if (outcome.kind === 'error') {
+        setBuildAnnouncement(BUILD_FAILED);
         if (outcome.surface === 'card') setDigestError(outcome.message);
         else showToast(outcome.message);
         return;
@@ -1889,10 +1895,12 @@ export default function App() {
       setDigestError(null);
       setDigestOffline(false);
       if (outcome.kind === 'empty') {
+        setBuildAnnouncement(buildFinishedAnnouncement(0));
         if (options?.fresh) showToast(EMPTY_DIGEST_TOAST);
         return;
       }
       if (outcome.items.length > 0) {
+        setBuildAnnouncement(buildFinishedAnnouncement(outcome.items.length));
         const builtAt = Date.now();
         // The run's own account of the day, kept with the edition it produced.
         const counts = countEditionFeeds(outcome.feedReport);
@@ -1947,6 +1955,7 @@ export default function App() {
   // screen goes back to the edition already on it instead of reporting a failed build.
   const stopDigestBuild = () => {
     if (!digestAbortRef.current) return;
+    setBuildAnnouncement(BUILD_STOPPED);
     // A setting that changed during the run waits no longer than the run did.
     deferredRebuildRef.current = false;
     digestStoppedRef.current = true;
@@ -5208,6 +5217,10 @@ export default function App() {
 
       {/* Content Area */}
       <main inert={backgroundInert} className="flex-1 max-w-3xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 pb-32 safe-main overflow-x-clip">
+        {/* A build's status for assistive tech, mounted for the whole session: the visible loading
+            line is replaced by the edition the moment the build lands, which is why nothing tied to
+            it ever said the build had finished. */}
+        <p className="sr-only" role="status" aria-live="polite">{buildAnnouncement}</p>
         {/* A write the browser refused: say so plainly, and offer a copy while it is still here */}
         {storageFailure && (
           <div
