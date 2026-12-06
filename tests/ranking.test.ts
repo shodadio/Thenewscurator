@@ -581,6 +581,18 @@ test('matchesInterest honours whole words and exact categories', () => {
   assert.equal(matchesInterest({ title: 'anything' }, ''), false);
 });
 
+test('an interest chip in another script matches instead of normalising away', () => {
+  // The normaliser kept only Latin letters and digits, so a chip written in Chinese, Japanese,
+  // Arabic or Cyrillic became an empty needle: it looked active in Settings and matched nothing.
+  assert.equal(matchesInterest({ title: '人工智能正在改变医疗行业' }, '人工智能'), true, 'Chinese');
+  assert.equal(matchesInterest({ title: '新月の観測記録' }, '観測'), true, 'Japanese');
+  assert.equal(matchesInterest({ title: 'تقرير عن الاقتصاد العالمي' }, 'الاقتصاد'), true, 'Arabic');
+  assert.equal(matchesInterest({ title: 'Отчёт об экономике' }, 'экономике'), true, 'Cyrillic');
+  assert.equal(matchesInterest({ title: 'Nothing here' }, '人工智能'), false, 'an absent chip still matches nothing');
+  assert.equal(matchesInterest({ title: 'Economía circular en España' }, 'economía'), true, 'accented Latin keeps working');
+  assert.equal(matchesInterest({ title: 'Artificial intelligence' }, 'Art'), false, 'whole words still hold where a script has spaces');
+});
+
 test('the note leads with the reason that actually applied', () => {
   const item = { source: 'Stratechery', folder: 'Strategy', publishedAtMs: NOW };
   assert.match(whyReason(item, 0, { liked: true, semanticScore: 0 }, NOW).text, /reading interest in Strategy/);
