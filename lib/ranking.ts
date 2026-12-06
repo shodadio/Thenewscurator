@@ -194,9 +194,13 @@ const clampSemanticScore = (value: number): number =>
 //
 // Measured against the pairs, a bare headline has 0 words behind it and each full twin 44-49, so
 // the factor runs from the floor to full. Any floor up to 0.75 orders all three pairs correctly at
-// this pivot, and 0.8 does not; 0.6 says a headline is worth most of a story, and 50 words is a
-// paragraph.
-export const SEMANTIC_SUBSTANCE_FLOOR = 0.6;
+// this pivot, and 0.8 does not; 0.75 is the top of that range, and 50 words is a paragraph.
+//
+// The floor also decides whether a perfect match on a bare headline can lose to a weaker match
+// with a body. At 0.6 it did: 72 points for the perfect headline against 78 for a half match plus
+// the readability bonus. At 0.75 the same pair is 90 against 78, and the weak match only wins from
+// above 0.6 similarity, where it is no longer weak.
+export const SEMANTIC_SUBSTANCE_FLOOR = 0.75;
 export const SUBSTANCE_PARAGRAPH_WORDS = 50;
 
 // How much article stands behind the headline, from 0 for a bare headline to 1 for a paragraph or

@@ -489,6 +489,36 @@ test('a stub is discounted whichever engine scored it', () => {
   approx(byId.get('full')!._semantic, 1, 'a full article keeps the whole match');
 });
 
+test('a perfect headline-only match beats a half match with a paragraph', () => {
+  // Arithmetic, not a reproduced ranking complaint: a perfect match on a bare headline scored 72
+  // (0.6 of 120) while a 0.5 match with a paragraph scored 78 (60 plus the 18-point readability
+  // bonus). The weaker match must not win.
+  const paragraph = Array.from({ length: 60 }, (_, index) => `word${index}`).join(' ');
+  // Equal luck: the tie-break must not decide this comparison.
+  const zeroJitter = (seed: string): string[] => {
+    const ids: string[] = [];
+    for (let index = 0; index < 20_000 && ids.length < 2; index += 1) {
+      const id = `j${index}`;
+      if (stableJitter(seed, id) === 0) ids.push(id);
+    }
+    return ids;
+  };
+  const ids = zeroJitter('stub');
+  assert.equal(ids.length, 2, 'two ids with no luck should exist in the sample');
+  const thin = { id: ids[0], title: 'Ownership lessons', source: 'S', folder: 'F', publishedAtMs: NOW };
+  const full = {
+    id: ids[1],
+    title: 'A different piece',
+    source: 'T',
+    folder: 'G',
+    publishedAtMs: NOW,
+    fullText: paragraph,
+  };
+  const semanticScores = new Map([[thin.id, 1], [full.id, 0.5]]);
+  const { scored } = scoreCandidates([thin, full], { seed: 'stub', semanticScores, nowMs: NOW });
+  assert.equal(scored[0].id, thin.id, 'the perfect headline match must lead the weaker full-text match');
+});
+
 test('provider embeddings are blended 65/35 with the built-in engine', () => {
   approx(blendSemanticScores(1, 0), 0.65);
   approx(blendSemanticScores(0, 1), 0.35);
