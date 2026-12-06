@@ -40,20 +40,57 @@ export interface FeedStreamResponse {
   data: any;
 }
 
+// A stalled read used to leave the screen spinning with no way out. Twenty seconds is past the
+// point where the server's own fetch budget has given up, so waiting longer only wastes the reader's.
+export const FEED_STREAM_TIMEOUT_MS = 20_000;
+
+export class FeedStreamTimeoutError extends Error {
+  constructor() {
+    super('Your feeds did not answer.');
+    this.name = 'FeedStreamTimeoutError';
+  }
+}
+
 export async function postFeedStream(
   payload: FeedStreamPayload | SingleFeedPayload | RefreshAllPayload,
-  options: { signal?: AbortSignal; fetchImpl?: typeof fetch } = {},
+  options: { signal?: AbortSignal; fetchImpl?: typeof fetch; timeoutMs?: number } = {},
 ): Promise<FeedStreamResponse> {
   const doFetch = options.fetchImpl || fetch;
-  const response = await doFetch('/api/feed-stream', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-    signal: options.signal,
+  const timeoutMs = options.timeoutMs ?? FEED_STREAM_TIMEOUT_MS;
+  // Its own controller, so giving up cancels the read instead of leaving a stalled one running
+  // after the screen has stopped waiting for it, and so the caller can still cancel in turn.
+  const controller = new AbortController();
+  const callerSignal = options.signal;
+  const stopWithCaller = () => controller.abort();
+  if (callerSignal) {
+    if (callerSignal.aborted) controller.abort();
+    else callerSignal.addEventListener('abort', stopWithCaller, { once: true });
+  }
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const expiry = new Promise<never>((_, reject) => {
+    if (!(timeoutMs > 0)) return;
+    timer = setTimeout(() => {
+      controller.abort();
+      reject(new FeedStreamTimeoutError());
+    }, timeoutMs);
   });
-  // A proxy can answer with HTML while the server restarts; that is read as nothing, not a crash.
-  const data = await response.json().catch(() => ({}));
-  return { status: response.status, data };
+  try {
+    const response = await Promise.race([
+      doFetch('/api/feed-stream', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+        signal: controller.signal,
+      }),
+      expiry,
+    ]);
+    // A proxy can answer with HTML while the server restarts; that is read as nothing, not a crash.
+    const data = await response.json().catch(() => ({}));
+    return { status: response.status, data };
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+    callerSignal?.removeEventListener('abort', stopWithCaller);
+  }
 }
 
 // The stream sets what it got, even when that is nothing: a reply that is not a list sets

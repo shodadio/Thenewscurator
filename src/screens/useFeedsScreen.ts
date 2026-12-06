@@ -7,11 +7,13 @@ import { STREAM_PAGE_SIZE, buildStreamView } from '../../lib/feedStreamView';
 export function useFeedsScreen<T extends { publishedAtMs?: number }>({
   articles,
   loading,
+  failed,
   hasSources,
   renderKey,
 }: {
   articles: T[];
   loading: boolean;
+  failed: boolean;
   hasSources: boolean;
   renderKey: number;
 }) {
@@ -22,8 +24,8 @@ export function useFeedsScreen<T extends { publishedAtMs?: number }>({
   useEffect(() => { setVisibleCount(STREAM_PAGE_SIZE); }, [renderKey, todayOnly]);
 
   const view = useMemo(
-    () => buildStreamView<T>(articles, { todayOnly, visibleCount, loading, hasSources }),
-    [articles, todayOnly, visibleCount, loading, hasSources],
+    () => buildStreamView<T>(articles, { todayOnly, visibleCount, loading, failed, hasSources }),
+    [articles, todayOnly, visibleCount, loading, failed, hasSources],
   );
 
   return {

@@ -7,7 +7,7 @@ export const STREAM_PAGE_SIZE = 40;
 // Which empty page the reader is looking at, if any. A feed with nothing new today is a
 // different page from a feed that has never answered, and only one of them offers "show
 // every entry".
-export type StreamEmptyState = 'no-subscriptions' | 'no-entries' | 'none-today' | null;
+export type StreamEmptyState = 'no-subscriptions' | 'no-entries' | 'none-today' | 'failed' | null;
 
 export interface StreamViewOptions {
   // Narrowing to what was published since local midnight. A way of looking, not a setting.
@@ -16,6 +16,9 @@ export interface StreamViewOptions {
   visibleCount: number;
   pageSize?: number;
   loading?: boolean;
+  // The request itself broke or ran out of time, so nothing was read. An empty list here
+  // means the read failed, never that the feeds published nothing.
+  failed?: boolean;
   hasSources: boolean;
   // Pinned in tests; the page lets it default to the clock.
   nowMs?: number;
@@ -50,21 +53,29 @@ export function buildStreamView<T extends { publishedAtMs?: number }>(
   // to be replaced.
   const summary = options.loading
     ? 'Loading stream…'
-    : options.todayOnly
-      ? 'Only what was published today · newest first'
-      : `${entriesLabel(items.length)} · everything read from your feeds, newest first`;
+    : options.failed
+      ? 'Could not read your feeds.'
+      : options.todayOnly
+        ? 'Only what was published today · newest first'
+        : `${entriesLabel(items.length)} · everything read from your feeds, newest first`;
 
+  // A broken read comes before every other page, and before any list still in memory: the page
+  // must never claim the feeds were quiet when the request is what failed.
   // Nothing to show is only a dead end when there are no sources at all. A feed that has
   // entries, none of them from today, offers the way back out instead.
-  const empty: StreamEmptyState = options.loading || entries.length > 0
+  const empty: StreamEmptyState = options.loading
     ? null
-    : !options.hasSources
-      ? 'no-subscriptions'
-      : items.length > 0
-        ? 'none-today'
-        : 'no-entries';
+    : options.failed
+      ? 'failed'
+      : entries.length > 0
+        ? null
+        : !options.hasSources
+          ? 'no-subscriptions'
+          : items.length > 0
+            ? 'none-today'
+            : 'no-entries';
 
-  const footer = !options.loading && entries.length > 0 && remaining === 0
+  const footer = !options.loading && !options.failed && entries.length > 0 && remaining === 0
     ? options.todayOnly
       ? "End of today's stream"
       : `End of the stream · ${entriesLabel(entries.length)}`

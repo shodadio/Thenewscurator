@@ -7,6 +7,7 @@ import { useFeedsScreen } from './useFeedsScreen';
 interface FeedsScreenProps {
   articles: DigestItem[];
   loading: boolean;
+  feedStreamFailed: boolean;
   renderKey: number;
   sources: SourceItem[];
   selectedFeedSource: string | null;
@@ -18,6 +19,7 @@ interface FeedsScreenProps {
   setFeedReturnToSources: (value: boolean) => void;
   returnToArticleFromFeed: () => void;
   handleOpenFeedStream: (sourceTitle: string, sourceId?: string, returnTo?: 'sources') => void;
+  handleRetryFeedStream: () => void;
   handleRefreshAllFeeds: () => Promise<void>;
   markAllSourcesAsRead: () => void;
   markAllSourcesAsUnread: () => void;
@@ -32,6 +34,7 @@ interface FeedsScreenProps {
 export function FeedsScreen({
   articles,
   loading,
+  feedStreamFailed,
   renderKey,
   sources,
   selectedFeedSource,
@@ -43,6 +46,7 @@ export function FeedsScreen({
   setFeedReturnToSources,
   returnToArticleFromFeed,
   handleOpenFeedStream,
+  handleRetryFeedStream,
   handleRefreshAllFeeds,
   markAllSourcesAsRead,
   markAllSourcesAsUnread,
@@ -54,6 +58,7 @@ export function FeedsScreen({
   const { todayOnly, toggleTodayOnly, view, showMore } = useFeedsScreen({
     articles,
     loading,
+    failed: feedStreamFailed,
     hasSources: sources.length > 0,
     renderKey,
   });
@@ -237,6 +242,20 @@ export function FeedsScreen({
           <div className="py-20 text-center text-[#6f675c] space-y-3">
             <LoaderCircle className="w-6 h-6 animate-spin mx-auto text-[#6f675c]" />
             <span className="sr-only">Loading feed stream</span>
+          </div>
+        ) : view.empty === 'failed' ? (
+          // The read broke. Saying nothing was published here would be a false report about the
+          // reader's own feeds, so this page owns up and offers the one action that helps.
+          <div role="alert" className="py-20 text-center text-[#6f675c] space-y-2">
+            <p className="text-sm">Your feeds did not answer just now.</p>
+            <p className="text-xs">That is the list failing to load, not your feeds being empty.</p>
+            <button
+              type="button"
+              onClick={handleRetryFeedStream}
+              className="text-xs text-[#1c1a17] underline"
+            >
+              Try again
+            </button>
           </div>
         ) : view.empty === 'no-subscriptions' || view.empty === 'no-entries' ? (
           <div className="py-20 text-center text-[#6f675c] space-y-2">
