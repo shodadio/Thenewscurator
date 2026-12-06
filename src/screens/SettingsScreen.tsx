@@ -919,7 +919,7 @@ export function SettingsScreen({
         <p className="text-xs text-[#6f675c]">Nothing stored yet.</p>
       )}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="max-w-sm text-[11px] leading-relaxed text-[#6f675c]">
+        <p className="max-w-sm text-xs leading-relaxed text-[#6f675c]">
           Saved article text is the largest item, and the only part that can be fetched again.
         </p>
         <button

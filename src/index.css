@@ -556,11 +556,11 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  min-height: 2.5rem;
+  min-height: 2.75rem;
   padding-right: 0.1rem;
   cursor: pointer;
   list-style: none;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 600;
   color: var(--reader-accent);
 }
@@ -596,7 +596,7 @@ body {
 }
 
 .reader-why-label {
-  font-size: 0.64rem;
+  font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.07em;
   text-transform: uppercase;
@@ -685,7 +685,7 @@ body {
   position: absolute;
   bottom: 0.75rem;
   left: 0.9rem;
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.16em;
   text-transform: uppercase;

@@ -66,14 +66,14 @@ export function NewBuildPrompt() {
         <div className="min-w-0 flex-1 leading-tight">
           <span className="block">A newer build is ready.</span>
           {newer.note ? (
-            <span className="mt-0.5 line-clamp-2 block text-[11px] opacity-70">{newer.note}</span>
+            <span className="mt-0.5 line-clamp-2 block text-xs opacity-70">{newer.note}</span>
           ) : null}
         </div>
         <button
           type="button"
           onClick={applyUpdate}
           disabled={busy}
-          className="inline-flex min-h-8 shrink-0 items-center justify-center rounded-lg border border-[#f6f1e7]/40 bg-transparent px-2.5 text-[11px] font-semibold transition hover:bg-[#f6f1e7]/15 disabled:opacity-60 cursor-pointer"
+          className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-lg border border-[#f6f1e7]/40 bg-transparent px-2.5 text-xs font-semibold transition hover:bg-[#f6f1e7]/15 disabled:opacity-60 cursor-pointer"
         >
           {busy ? 'Updating…' : 'Reload'}
         </button>

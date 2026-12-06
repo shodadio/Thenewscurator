@@ -194,18 +194,18 @@ export function WeeklyReviewModal({
           <button 
             type="button"
             onClick={onClose}
-            className="absolute top-5 right-5 w-8 h-8 rounded-full bg-transparent hover:bg-[#1c1a17]/5 text-[#6f675c] hover:text-[#1c1a17] flex items-center justify-center transition border border-[#c9bc9f] cursor-pointer z-10"
+            className="absolute top-5 right-5 w-11 h-11 rounded-full bg-transparent hover:bg-[#1c1a17]/5 text-[#6f675c] hover:text-[#1c1a17] flex items-center justify-center transition border border-[#c9bc9f] cursor-pointer z-10"
             title="Close review"
           >
             <X className="w-4 h-4" />
           </button>
 
-          <div className="flex items-center gap-3.5 mb-3 pr-14">
+          <div className="flex items-center gap-3.5 mb-3 pr-16">
             <CuratorMark className="w-11 h-11" />
             <div>
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <span className="whitespace-nowrap font-serif text-sm tracking-[0.08em] font-semibold text-[#8a5a24]">THE NEWS CURATOR</span>
-                <span className="whitespace-nowrap text-[11px] font-medium px-2 py-0.5 rounded-full bg-transparent text-[#3f3a33] border border-[#c9bc9f]">
+                <span className="whitespace-nowrap text-xs font-medium px-2 py-0.5 rounded-full bg-transparent text-[#3f3a33] border border-[#c9bc9f]">
                   Weekly Review
                 </span>
               </div>
@@ -305,7 +305,7 @@ export function WeeklyReviewModal({
                 return (
                   <div key={d.day} className="flex flex-col items-center gap-1.5 h-full justify-end group">
                     <span
-                      className={`text-[10px] font-mono tabular-nums ${isPeak ? 'text-[#1c1a17] font-semibold' : 'text-[#6f675c]'}`}
+                      className={`text-xs font-mono tabular-nums ${isPeak ? 'text-[#1c1a17] font-semibold' : 'text-[#6f675c]'}`}
                     >
                       {d.minutes}m
                     </span>
@@ -317,7 +317,7 @@ export function WeeklyReviewModal({
                       }`}
                       style={{ height: `${heightPct}%` }}
                     />
-                    <span className={`whitespace-nowrap text-[10px] sm:text-xs ${isPeak ? 'text-[#1c1a17] font-bold' : 'text-[#6f675c] font-medium'}`}>
+                    <span className={`whitespace-nowrap text-xs ${isPeak ? 'text-[#1c1a17] font-bold' : 'text-[#6f675c] font-medium'}`}>
                       {d.day}
                     </span>
                   </div>
