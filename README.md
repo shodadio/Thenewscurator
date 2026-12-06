@@ -340,12 +340,25 @@ GEMINI_API_KEY=
 # Optional: only raises GitHub's anonymous hourly limit for that check.
 # GITHUB_TOKEN=
 
-# Set behind a proxy you control, or every visitor shares one rate-limit bucket.
+# How many outbound reads (feeds, article pages, discovery) the whole process may
+# run at once. Lower it on a small box.
+# MAX_UPSTREAM_READS=24
+
+# The usage report carries what this deployment spends. Unset, only the app's own
+# page sees token and cost figures; other callers get counts alone. Set it and
+# present the same value (x-usage-token header or ?token=) to see the detail
+# from anywhere.
+# USAGE_TOKEN=
+
+# Behind a proxy, this is on by default when the proxy is on a private network
+# (loopback, 10/8, 172.16/12, 192.168/16, link-local, CGNAT). Set 0 to ignore
+# X-Forwarded-For entirely, or 1 to trust it from any peer, such as a CDN that
+# reaches the origin over public addresses.
 # TRUST_PROXY=1
 # TRUST_PROXY_HOPS=1
 ```
 
-> **`TRUST_PROXY` matters on any proxied deployment.** Unset, the requesting address is the proxy's socket, so one busy client can trigger `429`s for everyone. With it set, the limiter reads the address the closest proxy appended to `X-Forwarded-For` — not the caller-controlled start of the header — so a forged prefix cannot mint a fresh bucket per request. Raise `TRUST_PROXY_HOPS` only when a CDN fronts that proxy *and* the origin cannot be reached directly; otherwise a caller who reaches the origin directly has their forged entries followed by their real address, and a two-hop count would read the forged one. The server warns at startup when more than one hop is trusted.
+> **`TRUST_PROXY` and the rate limiter.** By default a caller is identified by their own socket address. When the socket belongs to a private network — a reverse proxy on the same host or container network — the limiter reads the address that proxy appended to `X-Forwarded-For` instead, so each reader has their own bucket rather than sharing the proxy's. A caller reaching the app directly from the open internet is never trusted through the header, so a forged one cannot mint a fresh bucket per request. Set `TRUST_PROXY=1` when the proxy's address is public, as with a CDN that connects to the origin directly; set `TRUST_PROXY=0` to ignore the header even from a private peer. Raise `TRUST_PROXY_HOPS` only when a CDN fronts that proxy *and* the origin cannot be reached directly; otherwise a caller who reaches the origin directly has their forged entries followed by their real address, and a two-hop count would read the forged one. The server warns at startup when more than one hop is trusted.
 
 Provider keys and OpenAI-compatible base URLs are configured in the app's **Settings** and stored in your browser, not on the server. The server's key is never a stand-in for those: with `ALLOW_SERVER_KEY` unset, no request spends it, whichever provider is configured.
 
