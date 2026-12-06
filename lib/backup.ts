@@ -103,7 +103,9 @@ export function readBackupFile(raw: string): BackupRead {
 }
 
 // Replacing rather than merging: a restored library has to look exactly like the one that was
-// copied, or the reader keeps half of a profile they thought they had replaced.
+// copied, or the reader keeps half of a profile they thought they had replaced. Credentials are
+// the one exception — a key belongs to this browser, not to the library in the file, so a restore
+// leaves the one the reader typed exactly where it is.
 export function restorePlan(
   current: Record<string, string>,
   backup: Record<string, string>,
@@ -113,6 +115,6 @@ export function restorePlan(
     .map(([key, value]) => ({ key, value }));
   const kept = new Set(write.map(entry => entry.key));
   const remove = Object.keys(current)
-    .filter(key => key.startsWith(BACKUP_KEY_PREFIX) && !kept.has(key));
+    .filter(key => key.startsWith(BACKUP_KEY_PREFIX) && !kept.has(key) && !isSecretKey(key));
   return { write, remove };
 }

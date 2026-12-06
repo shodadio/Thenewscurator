@@ -57,6 +57,15 @@ test('restoring replaces the stored library rather than merging into it', () => 
   assert.deepEqual(plan.remove.sort(), ['curator_reader_theme', 'curator_sources']);
 });
 
+test('restoring leaves the reader\'s own key alone', () => {
+  const plan = restorePlan(
+    { curator_saved_ids: '["old"]', curator_custom_api_key: 'my-own-key', curator_embedding_api_key: 'my-embedding-key' },
+    { curator_saved_ids: '["new"]' },
+  );
+  assert.deepEqual(plan.write, [{ key: 'curator_saved_ids', value: '["new"]' }]);
+  assert.deepEqual(plan.remove, []);
+});
+
 test('a backup never carries the reader\'s keys', () => {
   const file = backupFile({
     curator_saved_ids: '["a"]',

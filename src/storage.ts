@@ -4,7 +4,7 @@
 // reasons of its own. A throw inside a commit-phase effect unmounts the tree, so every
 // write in the app goes through here instead of calling setItem directly.
 
-import { backupFile, isSecretKey } from '../lib/backup';
+import { backupFile } from '../lib/backup';
 
 export type StorageFailure = 'quota' | 'blocked';
 
@@ -98,20 +98,20 @@ export function safeSetJson(key: string, value: unknown): boolean {
   return safeSetItem(key, serialized);
 }
 
-/** Every curator_* value, for the error screen's "Export my data". Credentials stay behind. */
+/** Every curator_* value, for the error screen's "Export my data". */
 export function readAppData(): Record<string, string> {
   const data: Record<string, string> = {};
   try {
     for (let index = 0; index < localStorage.length; index += 1) {
       const key = localStorage.key(index);
-      if (!key || !key.startsWith(APP_KEY_PREFIX) || isSecretKey(key)) continue;
+      if (!key || !key.startsWith(APP_KEY_PREFIX)) continue;
       data[key] = localStorage.getItem(key) ?? '';
     }
   } catch {
     // Storage unreadable: fall through to whatever this session managed to keep.
   }
   memoryFallback.forEach((value, key) => {
-    if (key.startsWith(APP_KEY_PREFIX) && !isSecretKey(key)) data[key] = value;
+    if (key.startsWith(APP_KEY_PREFIX)) data[key] = value;
   });
   return data;
 }
