@@ -111,6 +111,9 @@ const STREAM_READ_CONCURRENCY = 6;
 // head of X-Forwarded-For. The hop arithmetic lives in lib/clientAddress.ts.
 const PROXY_TRUST: ProxyTrust = {
   trustProxy: process.env.TRUST_PROXY === '1',
+  // Unset, a proxy beside the app is trusted and everyone else keeps their own socket bucket;
+  // TRUST_PROXY=0 switches even that off for a deployment that would rather share one bucket.
+  trustPrivatePeer: process.env.TRUST_PROXY !== '0',
   trustedHops: parseTrustedHops(process.env.TRUST_PROXY_HOPS),
 };
 
@@ -530,7 +533,8 @@ async function startServer() {
   // A two-hop chain is only trustworthy when every request reaches us through both
   // proxies. A caller who reaches the origin directly has their forged entries followed
   // by their real address, so counting two from the right reads a forged one.
-  if (PROXY_TRUST.trustProxy && PROXY_TRUST.trustedHops > 1) {
+  const proxyTrusted = PROXY_TRUST.trustProxy || PROXY_TRUST.trustPrivatePeer === true;
+  if (proxyTrusted && PROXY_TRUST.trustedHops > 1) {
     console.warn(
       `[Curator] Trusting ${PROXY_TRUST.trustedHops} proxy hops in X-Forwarded-For. ` +
         'Keep that only while the origin is unreachable except through those proxies ' +
