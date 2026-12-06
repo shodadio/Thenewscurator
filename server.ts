@@ -54,6 +54,7 @@ import { normalizeModelCatalog } from './lib/modelCatalog';
 import { noProviderKeyMessage, providerKeySource, serverKeyUsable } from './lib/providerKey';
 import { aiCurationReport } from './lib/aiCuration';
 import { readModelNote } from './lib/modelNote';
+import { embeddingCacheKey } from './lib/embeddingCacheKey';
 import { applePodcastFeedUrl, commonFeedPathCandidates, ensureHttpProtocol, extractAlternateFeedsFromHtml, podcastSeriesName, samePodcastName } from './lib/feedDiscovery';
 import { createFeedFetcher, type FeedValidators } from './lib/feedFetching';
 import {
@@ -112,6 +113,9 @@ const STREAM_READ_CONCURRENCY = 6;
 // head of X-Forwarded-For. The hop arithmetic lives in lib/clientAddress.ts.
 const PROXY_TRUST: ProxyTrust = {
   trustProxy: process.env.TRUST_PROXY === '1',
+  // Unset, a proxy beside the app is trusted and everyone else keeps their own socket bucket;
+  // TRUST_PROXY=0 switches even that off for a deployment that would rather share one bucket.
+  trustPrivatePeer: process.env.TRUST_PROXY !== '0',
   trustedHops: parseTrustedHops(process.env.TRUST_PROXY_HOPS),
 };
 
@@ -531,7 +535,8 @@ async function startServer() {
   // A two-hop chain is only trustworthy when every request reaches us through both
   // proxies. A caller who reaches the origin directly has their forged entries followed
   // by their real address, so counting two from the right reads a forged one.
-  if (PROXY_TRUST.trustProxy && PROXY_TRUST.trustedHops > 1) {
+  const proxyTrusted = PROXY_TRUST.trustProxy || PROXY_TRUST.trustPrivatePeer === true;
+  if (proxyTrusted && PROXY_TRUST.trustedHops > 1) {
     console.warn(
       `[Curator] Trusting ${PROXY_TRUST.trustedHops} proxy hops in X-Forwarded-For. ` +
         'Keep that only while the origin is unreachable except through those proxies ' +
@@ -611,10 +616,9 @@ async function startServer() {
     if (!apiKey || (provider === 'openai-compatible' && !baseUrl)) return results;
     if (provider !== 'openai-compatible' && provider !== 'gemini') return results;
 
-    const cachePrefix = `${provider}|${baseUrl}|${model}|`;
     const pending: Array<{ index: number; text: string; cacheKey: string }> = [];
     texts.forEach((text, index) => {
-      const cacheKey = `${cachePrefix}${text}`;
+      const cacheKey = embeddingCacheKey({ provider, baseUrl, model, apiKey, text });
       const cached = semanticEmbeddingCache.get(cacheKey);
       if (cached) results[index] = cached;
       else pending.push({ index, text, cacheKey });
@@ -1621,22 +1625,9 @@ async function startServer() {
 
       // The body parser has already turned these into string lists and nothing else.
       const { moreTopics, lessTopics, moreIds, lessIds } = signals;
-      // Declared interests match whole-word and case-insensitively; category labels are checked
-      // exactly first, so a chip named "Art" never fires on "artificial".
-      const normalizeInterestLabel = (value: string): string =>
-        String(value || '')
-          .toLowerCase()
-          .replace(/[^a-z0-9&+]+/g, ' ')
-          .replace(/\s+/g, ' ')
-          .trim();
-
-      const matchesInterest = (item: any, label: string): boolean => {
-        const needle = normalizeInterestLabel(label);
-        if (!needle) return false;
-        if (Array.isArray(item.categories) && item.categories.some((category: unknown) => normalizeInterestLabel(String(category || '')) === needle)) return true;
-        const haystack = ` ${normalizeInterestLabel(`${item.title || ''} ${item.summary || ''}`)} `;
-        return haystack.includes(` ${needle} `);
-      };
+      // Declared interests are matched by the ranking engine (`matchesInterest`), which keeps
+      // whole words for spaced scripts and substrings for the ones written without spaces. A
+      // second copy here drifted: it stripped non-Latin letters, so those chips matched nothing.
 
       // Older votes carry ids but no stored excerpt. Recover the article text from the live
       // pool so the semantic engine has examples to learn from straight away.
