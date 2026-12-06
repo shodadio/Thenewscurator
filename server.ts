@@ -53,6 +53,7 @@ import { apifyCandidatesFromDataset, apifySearchInput, apifySearchUrl } from './
 import { normalizeModelCatalog } from './lib/modelCatalog';
 import { noProviderKeyMessage, providerKeySource, serverKeyUsable } from './lib/providerKey';
 import { aiCurationReport } from './lib/aiCuration';
+import { embeddingCacheKey } from './lib/embeddingCacheKey';
 import { applePodcastFeedUrl, commonFeedPathCandidates, ensureHttpProtocol, extractAlternateFeedsFromHtml, podcastSeriesName, samePodcastName } from './lib/feedDiscovery';
 import { createFeedFetcher, type FeedValidators } from './lib/feedFetching';
 import {
@@ -610,10 +611,9 @@ async function startServer() {
     if (!apiKey || (provider === 'openai-compatible' && !baseUrl)) return results;
     if (provider !== 'openai-compatible' && provider !== 'gemini') return results;
 
-    const cachePrefix = `${provider}|${baseUrl}|${model}|`;
     const pending: Array<{ index: number; text: string; cacheKey: string }> = [];
     texts.forEach((text, index) => {
-      const cacheKey = `${cachePrefix}${text}`;
+      const cacheKey = embeddingCacheKey({ provider, baseUrl, model, apiKey, text });
       const cached = semanticEmbeddingCache.get(cacheKey);
       if (cached) results[index] = cached;
       else pending.push({ index, text, cacheKey });
