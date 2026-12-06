@@ -78,6 +78,7 @@ import {
   type ProviderRequestConfig,
 } from './lib/providerAdapters';
 import {
+  ICON_RESPONSE_HEADERS,
   ICON_SHARP_EDGE,
   faviconHostCandidates,
   iconEdge,
@@ -85,6 +86,7 @@ import {
   parseIconLinks,
   parseManifestIconLinks,
   pickIcon,
+  sniffIconType,
   type SourceIcon,
 } from './lib/favicon';
 
@@ -796,7 +798,17 @@ async function startServer() {
             }
             chunks.push(chunk);
           });
-          res.on('end', () => finish(chunks.length ? { body: Buffer.concat(chunks), type: type || 'image/x-icon' } : null));
+          // The served type comes from the bytes, never from the reply: whatever the link
+          // pointed at, what leaves here is a picture in a format the browser can only draw.
+          res.on('end', () => {
+            if (!chunks.length) {
+              finish(null);
+              return;
+            }
+            const body = Buffer.concat(chunks);
+            const iconType = sniffIconType(body);
+            finish(iconType ? { body, type: iconType } : null);
+          });
           res.on('error', () => finish(null));
         },
       );
@@ -815,7 +827,8 @@ async function startServer() {
       if (!upstream.ok) return null;
       const body = Buffer.from(await upstream.arrayBuffer());
       if (!body.length || body.length > 512 * 1024) return null;
-      return { body, type: upstream.headers.get('content-type') || 'image/png' };
+      const iconType = sniffIconType(body);
+      return iconType ? { body, type: iconType } : null;
     } catch {
       return null;
     }
@@ -857,7 +870,7 @@ async function startServer() {
   const fetchWellKnownTouchIcon = async (host: string): Promise<{ body: Buffer; type: string } | null> => {
     for (const path of ['/apple-touch-icon.png', '/apple-touch-icon-precomposed.png']) {
       const icon = await fetchIconBytes(`https://${host}${path}`);
-      if (icon && iconEdge(icon.body, icon.type) >= ICON_SHARP_EDGE) return icon;
+      if (icon && iconEdge(icon.body) >= ICON_SHARP_EDGE) return icon;
     }
     return null;
   };
@@ -878,6 +891,7 @@ async function startServer() {
     if (cached && Date.now() - cached.at < FAVICON_TTL_MS) {
       res.setHeader('Content-Type', cached.type);
       res.setHeader('Cache-Control', `public, max-age=${Math.floor(FAVICON_TTL_MS / 1000)}`);
+      for (const [name, value] of Object.entries(ICON_RESPONSE_HEADERS)) res.setHeader(name, value);
       res.end(cached.body);
       return;
     }
@@ -910,6 +924,7 @@ async function startServer() {
       faviconFailures.delete(domain);
       res.setHeader('Content-Type', icon.type);
       res.setHeader('Cache-Control', `public, max-age=${Math.floor(FAVICON_TTL_MS / 1000)}`);
+      for (const [name, value] of Object.entries(ICON_RESPONSE_HEADERS)) res.setHeader(name, value);
       res.end(icon.body);
     } catch {
       faviconFailures.set(domain, Date.now());
