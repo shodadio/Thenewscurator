@@ -682,12 +682,20 @@ export const selectDiverse = (
   return chosen.slice(0, count);
 };
 
+// Letters and digits of any script survive; punctuation becomes a space. Keeping only Latin ones
+// turned a chip written in Chinese, Arabic or Cyrillic into an empty needle, so it looked active
+// in Settings and matched nothing at all.
 export const normalizeInterestLabel = (value: string): string =>
   String(value || '')
     .toLowerCase()
-    .replace(/[^a-z0-9&+]+/g, ' ')
+    .replace(/[^\p{L}\p{N}&+]+/gu, ' ')
     .replace(/\s+/g, ' ')
     .trim();
+
+// Chinese, Japanese and Thai write without spaces between words, so a word boundary means
+// nothing there: the chip matches where its characters run together in the text. Every script
+// that does use spaces keeps the whole-word rule.
+const UNSPACED_SCRIPT = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]/u;
 
 // Declared interests match whole-word and case-insensitively; category labels are checked
 // exactly first, so a chip named "Art" never fires on "artificial".
@@ -695,8 +703,9 @@ export const matchesInterest = (item: any, label: string): boolean => {
   const needle = normalizeInterestLabel(label);
   if (!needle) return false;
   if (Array.isArray(item.categories) && item.categories.some((category: unknown) => normalizeInterestLabel(String(category || '')) === needle)) return true;
-  const haystack = ` ${normalizeInterestLabel(`${item.title || ''} ${item.summary || ''}`)} `;
-  return haystack.includes(` ${needle} `);
+  const haystack = normalizeInterestLabel(`${item.title || ''} ${item.summary || ''}`);
+  if (UNSPACED_SCRIPT.test(needle)) return haystack.includes(needle);
+  return ` ${haystack} `.includes(` ${needle} `);
 };
 
 // Freshness: a piece the browser already showed is pushed down, hardest right after it ran.

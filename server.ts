@@ -1620,22 +1620,9 @@ async function startServer() {
 
       // The body parser has already turned these into string lists and nothing else.
       const { moreTopics, lessTopics, moreIds, lessIds } = signals;
-      // Declared interests match whole-word and case-insensitively; category labels are checked
-      // exactly first, so a chip named "Art" never fires on "artificial".
-      const normalizeInterestLabel = (value: string): string =>
-        String(value || '')
-          .toLowerCase()
-          .replace(/[^a-z0-9&+]+/g, ' ')
-          .replace(/\s+/g, ' ')
-          .trim();
-
-      const matchesInterest = (item: any, label: string): boolean => {
-        const needle = normalizeInterestLabel(label);
-        if (!needle) return false;
-        if (Array.isArray(item.categories) && item.categories.some((category: unknown) => normalizeInterestLabel(String(category || '')) === needle)) return true;
-        const haystack = ` ${normalizeInterestLabel(`${item.title || ''} ${item.summary || ''}`)} `;
-        return haystack.includes(` ${needle} `);
-      };
+      // Declared interests are matched by the ranking engine (`matchesInterest`), which keeps
+      // whole words for spaced scripts and substrings for the ones written without spaces. A
+      // second copy here drifted: it stripped non-Latin letters, so those chips matched nothing.
 
       // Older votes carry ids but no stored excerpt. Recover the article text from the live
       // pool so the semantic engine has examples to learn from straight away.
