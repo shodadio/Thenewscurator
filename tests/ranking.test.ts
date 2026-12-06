@@ -19,6 +19,7 @@ import {
   matchesInterest,
   maxPerFolderFor,
   maxPerSourceFor,
+  recencyPhrase,
   recencyWeight,
   scoreCandidates,
   selectDiverse,
@@ -504,7 +505,21 @@ test('recencyWeight decays on a twelve-hour half-life and defaults to 0.45', () 
   approx(recencyWeight({ publishedAtMs: NOW - DAY }, NOW), 0.25);
   approx(recencyWeight({}, NOW), 0.45);
   approx(recencyWeight({ publishedAtMs: 0 }, NOW), 0.45);
-  approx(recencyWeight({ publishedAtMs: NOW + 5 * DAY }, NOW), 1, 'future dates clamp to fresh');
+});
+
+test('a story dated in the future is not fresh, and does not take the top slot', () => {
+  // A feed that mislabels a date clamped to "just published", so it won every edition and, with
+  // nothing to age it, stayed there. A date ahead of the clock is no date at all.
+  approx(recencyWeight({ publishedAtMs: NOW + 700 * DAY }, NOW), 0.45, 'a wildly future date is no date');
+  approx(recencyWeight({ publishedAtMs: NOW + 5 * DAY }, NOW), 0.45, 'five days ahead is not freshness');
+  approx(recencyWeight({ publishedAtMs: NOW + 30 * 60 * 1000 }, NOW), 1, 'a little clock drift still counts as now');
+
+  const future = { id: 'future', title: 'Dated next year', source: 'S', folder: 'F', publishedAtMs: NOW + 700 * DAY };
+  const today = { id: 'today', title: 'Published this morning', source: 'T', folder: 'F', publishedAtMs: NOW - 60 * 60 * 1000 };
+  const { scored } = scoreCandidates([future, today], { seed: 's', nowMs: NOW });
+  assert.equal(scored[0].id, 'today', 'a future-dated story must not outrank one published an hour ago');
+
+  assert.equal(recencyPhrase({ publishedAtMs: NOW + 5 * DAY }, NOW), '', 'a bad date is not described as today');
 });
 
 test('buildExposurePenalty applies 65/28/8 across the 18h/72h/14-day tiers', () => {
