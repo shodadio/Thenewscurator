@@ -915,6 +915,34 @@ img[data-tiny-icon] {
   height: 0;
 }
 
+/* The source strip scrolls sideways with its scrollbar hidden, so an edge that still has circles
+   beyond it carries a soft fade from the page colour and a chevron pointing that way. The fade
+   lets a swipe and a tab press through to the circles beneath it. */
+.carousel-cue {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2.5rem;
+  display: flex;
+  align-items: center;
+  color: #6f675c;
+  pointer-events: none;
+}
+
+[data-carousel-cue='before'] {
+  left: 0;
+  justify-content: flex-start;
+  padding-left: 0.375rem;
+  background: linear-gradient(to right, #f6f1e7 60%, rgba(246, 241, 231, 0));
+}
+
+[data-carousel-cue='after'] {
+  right: 0;
+  justify-content: flex-end;
+  padding-right: 0.375rem;
+  background: linear-gradient(to left, #f6f1e7 60%, rgba(246, 241, 231, 0));
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
