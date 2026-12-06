@@ -87,6 +87,7 @@ import {
   readShownHistory,
   shownHistoryAfter,
 } from '../lib/curationRequest';
+import { emptyRefreshLine, refreshTraceDecision } from '../lib/refreshTrace';
 import { DEFAULT_FEEDS } from './defaultFeeds';
 import { explainFeedFailure } from '../lib/feedHealth';
 import { dedupeSources, normalizeFeedUrl } from '../lib/sourceDedupe';
@@ -1814,6 +1815,10 @@ export default function App() {
     setSources(prev => foldFeedReport(prev, report));
   };
 
+  // A refresh that found nothing says when it ran, until a build brings stories and clears it.
+  // The reading clock is the reader's own, so the line names the time they pressed the button.
+  const [emptyRefreshAt, setEmptyRefreshAt] = useState<number | null>(null);
+
   const generateDigest = async (options?: { fresh?: boolean }) => {
     if (sources.length === 0) {
       if (options?.fresh) showToast('Add or import subscriptions in Sources before building an edition');
@@ -1889,6 +1894,13 @@ export default function App() {
       }
       setDigestError(null);
       setDigestOffline(false);
+      const trace = refreshTraceDecision({
+        fresh: Boolean(options?.fresh),
+        storyCount: outcome.kind === 'edition' ? outcome.items.length : 0,
+        nowMs: Date.now(),
+      });
+      if (trace.kind === 'edition') setEmptyRefreshAt(null);
+      else if (trace.kind === 'empty') setEmptyRefreshAt(trace.atMs);
       if (outcome.kind === 'empty') {
         if (options?.fresh) showToast(EMPTY_DIGEST_TOAST);
         return;
@@ -5291,6 +5303,14 @@ export default function App() {
                 morning rather than as an app with little to show. */}
             {todayDigest.length > 0 && dayLine && (
               <p className="text-[12px] leading-relaxed text-[#6f675c]">{dayLine}</p>
+            )}
+
+            {/* A quiet refresh is a fact about the run, not a passing message: it stays until a
+                build brings something and clears it. */}
+            {todayDigest.length > 0 && emptyRefreshAt && (
+              <p className="text-[12px] leading-relaxed text-[#6f675c]">
+                {emptyRefreshLine(new Date(emptyRefreshAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }))}
+              </p>
             )}
 
             {todayDigest.length > 0 && aiCurationLine && (
