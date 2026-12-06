@@ -922,6 +922,45 @@ test('only a different outlet, close in time, with a headline, joins a story', (
   );
 });
 
+test('only the stories that can reach the edition are compared for sameness', () => {
+  // Every build compared the whole ranked pool report against report, which is seconds of work on
+  // a wide fetch for stories the edition can never reach. The clustering pass now looks at the top
+  // of the ranking; the rest were never candidates.
+  //
+  // The depth is written here rather than imported: this is the behaviour a reader gets (a report
+  // deep in the ranking is not compared), not the size of a constant.
+  const poolDepth = 300;
+  // One distinct word per headline, so nothing here is a duplicate of anything else.
+  const pool = Array.from({ length: poolDepth + 40 }, (_, index) => ({
+    id: `reach-${index}`,
+    title: `storyword${index}`,
+    source: `Outlet ${index}`,
+    folder: 'F',
+    publishedAtMs: NOW,
+  }));
+  const wide = buildDeterministicDigest(pool, {
+    itemCount: poolDepth + 40,
+    serendipityDial: 0,
+    maxPerSource: 5,
+    nowMs: NOW,
+  });
+  assert.ok(wide.length > 0);
+  assert.equal(
+    wide.some(item => pool.findIndex(entry => entry.id === item.id) >= poolDepth),
+    false,
+    'a story past the clustered pool is not an edition candidate',
+  );
+
+  // A second outlet reporting the lead's story is folded in as an angle only when it is inside the
+  // pool that was compared.
+  const farTwin = { id: 'far-twin', source: 'Another outlet', title: 'storyword0', publishedAtMs: NOW };
+  const stacked = [...pool.slice(0, poolDepth), farTwin, ...pool.slice(poolDepth)];
+  const edition = buildDeterministicDigest(stacked, { itemCount: 5, serendipityDial: 0, maxPerSource: 5, nowMs: NOW });
+  const lead = edition.find(item => item.id === 'reach-0');
+  assert.ok(lead, 'the lead story is still chosen');
+  assert.deepEqual(lead.otherAngles || [], [], 'a report past the clustered pool is not compared with the lead');
+});
+
 test('an edition gives one event one slot and names the other outlet as its angle', () => {
   const ranked = [
     {
