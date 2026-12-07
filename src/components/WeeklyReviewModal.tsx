@@ -1,8 +1,7 @@
 import React from 'react';
 import { 
   X, Clock, BookOpen, Compass, NotebookPen, TrendingUp,
-  Share2, CheckCheck, ArrowRight, ExternalLink, Calendar,
-  BarChart3, ThumbsUp, Layers
+  Share2, CheckCheck, BarChart3, Layers
 } from 'lucide-react';
 import { CuratorMark } from './CuratorLogo';
 import { focusableWithin, trapTabKey } from '../overlayFocus';

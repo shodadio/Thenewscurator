@@ -43,7 +43,6 @@ import {
   SEMANTIC_TITLE_WEIGHT,
   type SemanticVoteExample,
 } from '../lib/ranking.ts';
-import { WHY_RESEMBLANCE_SCORE } from '../lib/whyDetail.ts';
 
 const DAY = 24 * 60 * 60 * 1000;
 const NOW = 1_760_000_000_000;

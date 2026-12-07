@@ -2,7 +2,6 @@ import express from 'express';
 import { createServer as createViteServer } from 'vite';
 import { GoogleGenAI } from '@google/genai';
 import dotenv from 'dotenv';
-import dns from 'dns';
 import http from 'http';
 import https from 'https';
 import net from 'net';
@@ -34,20 +33,19 @@ import {
   substanceShare,
   withinDigestWindow,
   type SemanticMatch,
-  type SemanticVoteExample,
 } from './lib/ranking';
 import type { WhyDetail, WhyMatch } from './lib/whyDetail';
 import { parseOpmlText } from './lib/opml';
 import { normalizeFeedUrl } from './lib/sourceDedupe';
 import { mapWithConcurrency } from './lib/mapWithConcurrency';
-import { ARTICLE_BODY_CLEANER_VERSION, articleLooksIncomplete, cleanHtml, htmlToReadableText, trimSummaryFurniture } from './lib/markup';
-import { parseArticleAuthor, parseFeedChannelDescription, parseFeedItemAuthor, parseFeedSiteUrl, parseSitePageDescription } from './lib/sourceMetadata';
+import { articleLooksIncomplete, htmlToReadableText } from './lib/markup';
+import { parseArticleAuthor, parseFeedChannelDescription, parseFeedSiteUrl, parseSitePageDescription } from './lib/sourceMetadata';
 import { buildReadableDigest } from './lib/digestAvailability';
 import { MAX_SOURCES_PER_RUN, planSourceRun, type RunSource } from './lib/sourceRun';
-import { legacyStoryIdFor, storyIdFor } from './lib/storyId';
+import { legacyStoryIdFor } from './lib/storyId';
 import { deduplicateFeedArticles } from './lib/feedDeduplication';
 import { withBiggestLeadPicture } from './lib/pictureUrls';
-import { findStructuredVideo, findVideoEmbed, findVideoPage, videoEmbedFromUrl, type VideoEmbed } from './lib/videoEmbed';
+import { findStructuredVideo, findVideoEmbed, findVideoPage, type VideoEmbed } from './lib/videoEmbed';
 import { keepsEditionPlace } from './lib/editionPlacement';
 import { apifyCandidatesFromDataset, apifySearchInput, apifySearchUrl } from './lib/apifySearch';
 import { normalizeModelCatalog } from './lib/modelCatalog';
@@ -2933,9 +2931,6 @@ Return a JSON array (wrapped in \`\`\`json ... \`\`\`) where each object has:
       // True when the directory knew the search but every publication it matched is already in the
       // reader's library, which needs saying: it is not the same as a search that found nothing.
       let allMatchesAlreadyFollowed = false;
-
-      const isValidCandidate = (item: any) =>
-        Boolean(item && typeof item.title === 'string' && typeof item.siteUrl === 'string');
 
       if (discoveryAi) {
         try {

@@ -1,4 +1,3 @@
-import React from 'react';
 import { EyeOff, FileQuestion, Pause, RotateCcw, Rss } from 'lucide-react';
 import {
   digestEmptyCopy,
