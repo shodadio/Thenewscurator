@@ -25,9 +25,9 @@ export function SettingsSection({ id, icon, title, meta, children }: SettingsSec
           broken inside a word: the page wrapper wraps anywhere, and a heading that came
           apart as "configuratio / n" was the cost of inheriting that. */}
       <summary className="flex cursor-pointer list-none items-start gap-2.5 px-5 py-4 [&::-webkit-details-marker]:hidden">
-        <span className="mt-0.5 shrink-0 text-[#1c1a17]">{icon}</span>
+        <span className="mt-0.5 shrink-0 text-ink">{icon}</span>
         <span className="min-w-0 flex-1">
-          <span className="block font-serif text-[1.05rem] font-semibold leading-tight text-[#1c1a17] [overflow-wrap:break-word]">{title}</span>
+          <span className="block font-serif text-[1.05rem] font-semibold leading-tight text-ink [overflow-wrap:break-word]">{title}</span>
           {meta && (
             <span className="mt-1 block text-xs leading-snug text-[#6f675c] tabular-nums [overflow-wrap:break-word]">{meta}</span>
           )}

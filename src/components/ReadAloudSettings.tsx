@@ -7,7 +7,7 @@ import { SPEECH_RATE_MAX, SPEECH_RATE_MIN } from '../../lib/readAloud';
 import { SPEECH_VOICE_AUTO, SPEECH_VOICE_JAMIE_DEFAULT } from '../../lib/speech';
 
 const FIELD_CLASS =
-  'w-full bg-[#f6f1e7] border border-[#ddd2bc] rounded-xl px-3 py-2 text-xs text-[#3f3a33] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8a5a24]/50 focus-visible:ring-offset-2 focus-visible:ring-offset-[#f6f1e7] focus:border-[#8a5a24]';
+  'w-full bg-paper border border-[#ddd2bc] rounded-xl px-3 py-2 text-xs text-[#3f3a33] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8a5a24]/50 focus-visible:ring-offset-2 focus-visible:ring-offset-paper focus:border-[#8a5a24]';
 const SELECT_CLASS = `${FIELD_CLASS} cursor-pointer`;
 
 export interface ReadAloudSettingsProps {
@@ -64,7 +64,7 @@ export function ReadAloudSettings({
       <div>
         <label className="block text-xs font-medium text-[#3f3a33] mb-1.5 flex items-center justify-between">
           <span>Speed</span>
-          <span className="text-[#1c1a17] tabular-nums">{rate.toFixed(2)}×</span>
+          <span className="text-ink tabular-nums">{rate.toFixed(2)}×</span>
         </label>
         <input
           type="range"
@@ -85,7 +85,7 @@ export function ReadAloudSettings({
       <button
         type="button"
         onClick={onPreview}
-        className="px-4 py-2 text-xs font-medium rounded-xl bg-[#1c1a17]/10 border border-[#c9bc9f] text-[#1c1a17] hover:bg-[#1c1a17]/10 transition"
+        className="px-4 py-2 text-xs font-medium rounded-xl bg-ink/10 border border-rule text-ink hover:bg-ink/10 transition"
       >
         Hear this voice
       </button>

@@ -3537,7 +3537,7 @@ export default function App() {
             openArticle(item);
           }
         }}
-        className="group cursor-pointer border-t border-[#ddd2bc] pt-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8a5a24]/50 focus-visible:ring-offset-2 focus-visible:ring-offset-[#f6f1e7]"
+        className="group cursor-pointer border-t border-[#ddd2bc] pt-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8a5a24]/50 focus-visible:ring-offset-2 focus-visible:ring-offset-paper"
       >
         {storyVideoFor(item) || (item.bannerImage && (
           <div className="-mx-4 mb-6 overflow-hidden bg-[#ece4d1] sm:-mx-6">
@@ -3577,7 +3577,7 @@ export default function App() {
           <span className="shrink-0 text-[#6f675c]">{decodeEntities(publishDateLabel(item))}</span>
         </div>
 
-        <h3 className="mt-2 font-serif text-[1.4rem] font-semibold leading-[1.15] text-[#1c1a17] transition-colors group-hover:underline group-hover:underline-offset-4 sm:text-[1.55rem]">
+        <h3 className="mt-2 font-serif text-[1.4rem] font-semibold leading-[1.15] text-ink transition-colors group-hover:underline group-hover:underline-offset-4 sm:text-[1.55rem]">
           {headline(item)}
         </h3>
 
@@ -3597,7 +3597,7 @@ export default function App() {
             type="button"
             onClick={(e) => { e.stopPropagation(); openArticle(item); }}
             aria-label="Read in the News Curator"
-            className="inline-flex min-h-11 shrink-0 items-center gap-1 text-xs font-semibold text-[#1c1a17] transition hover:underline hover:underline-offset-4 sm:gap-1.5 sm:text-sm"
+            className="inline-flex min-h-11 shrink-0 items-center gap-1 text-xs font-semibold text-ink transition hover:underline hover:underline-offset-4 sm:gap-1.5 sm:text-sm"
           >
             Read<span className="hidden sm:inline"> in the News Curator</span>
             <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
@@ -3612,7 +3612,7 @@ export default function App() {
               setReadArticleIds(prev => addReadArticle(prev, item.id));
               showToast('Opening original');
             }}
-            className="inline-flex min-h-11 shrink-0 items-center gap-1 text-xs font-medium text-[#6f675c] transition hover:text-[#1c1a17] sm:gap-1.5"
+            className="inline-flex min-h-11 shrink-0 items-center gap-1 text-xs font-medium text-[#6f675c] transition hover:text-ink sm:gap-1.5"
             aria-label={`Read original on ${item.source}`}
           >
             Original <ExternalLink className="h-3.5 w-3.5" />
@@ -3620,14 +3620,14 @@ export default function App() {
           <button
             type="button"
             onClick={(e) => { e.stopPropagation(); handleSave(item); }}
-            className={`inline-flex min-h-11 shrink-0 items-center gap-1 text-xs font-medium transition hover:text-[#1c1a17] sm:gap-1.5 ${
-              isSaved ? 'text-[#1c1a17]' : 'text-[#6f675c]'
+            className={`inline-flex min-h-11 shrink-0 items-center gap-1 text-xs font-medium transition hover:text-ink sm:gap-1.5 ${
+              isSaved ? 'text-ink' : 'text-[#6f675c]'
             }`}
             title={isSaved ? 'Remove from saved' : 'Save for later'}
             aria-label={isSaved ? `Remove "${item.title}" from saved` : `Save "${item.title}" for later`}
             aria-pressed={isSaved}
           >
-            <Bookmark className={`h-3.5 w-3.5 ${isSaved ? 'fill-[#1c1a17]' : ''}`} />
+            <Bookmark className={`h-3.5 w-3.5 ${isSaved ? 'fill-ink' : ''}`} />
             {isSaved ? 'Saved' : 'Save'}
           </button>
           <div className="ml-auto flex shrink-0 items-center border-l border-[#ddd2bc] pl-3">
@@ -4515,8 +4515,8 @@ export default function App() {
           aria-current={activeTab === id ? 'page' : undefined}
           className={`inline-flex min-h-11 items-center px-2 text-[12px] transition ${
             activeTab === id
-              ? 'font-semibold text-[#1c1a17] underline decoration-2 underline-offset-4'
-              : 'font-medium text-[#6f675c] hover:text-[#1c1a17]'
+              ? 'font-semibold text-ink underline decoration-2 underline-offset-4'
+              : 'font-medium text-[#6f675c] hover:text-ink'
           }`}
         >
           {TAB_LABELS[id]}
@@ -4526,13 +4526,13 @@ export default function App() {
   );
 
   return (
-    <div className="min-h-screen bg-[#f6f1e7] text-[#1c1a17] flex flex-col font-sans selection:bg-[#1c1a17]/15 selection:text-[#1c1a17] w-full max-w-full overflow-x-clip">
+    <div className="min-h-screen bg-paper text-ink flex flex-col font-sans selection:bg-ink/15 selection:text-ink w-full max-w-full overflow-x-clip">
       {/* Toast status and Undo action, kept clear of the reading header and text */}
       {activeToast && (
         <div
           role="status"
           aria-live="polite"
-          className="fixed safe-toast left-1/2 -translate-x-1/2 z-[60] w-fit max-w-[calc(100vw-2rem)] bg-[#1c1a17] border border-[#1c1a17] text-[#f6f1e7] text-xs px-3 py-2 rounded-xl shadow-2xl flex items-center gap-2 animate-fade-in"
+          className="fixed safe-toast left-1/2 -translate-x-1/2 z-[60] w-fit max-w-[calc(100vw-2rem)] bg-ink border border-ink text-paper text-xs px-3 py-2 rounded-xl shadow-2xl flex items-center gap-2 animate-fade-in"
         >
           <Info className="w-3 h-3 shrink-0" />
           <span className="min-w-0 truncate leading-tight">{activeToast.message}</span>
@@ -4543,7 +4543,7 @@ export default function App() {
                 activeToast.onAction?.();
                 setActiveToast(null);
               }}
-              className="ml-auto shrink-0 inline-flex min-h-11 items-center justify-center gap-1 rounded-lg border border-[#f6f1e7]/40 bg-transparent px-2.5 text-xs font-semibold transition hover:bg-[#f6f1e7]/15 cursor-pointer"
+              className="ml-auto shrink-0 inline-flex min-h-11 items-center justify-center gap-1 rounded-lg border border-paper/40 bg-transparent px-2.5 text-xs font-semibold transition hover:bg-paper/15 cursor-pointer"
             >
               {activeToast.actionIcon
                 ? <activeToast.actionIcon className="w-3 h-3" />
@@ -5171,13 +5171,13 @@ export default function App() {
             <div className="mx-auto w-full max-w-3xl px-4 pb-1 pt-[max(0.5rem,env(safe-area-inset-top))] sm:px-6 sm:pt-[max(0.75rem,env(safe-area-inset-top))]">
               <h1 className="flex items-baseline justify-center gap-[0.12em] whitespace-nowrap font-serif text-[clamp(1.55rem,7vw,2.25rem)] leading-none">
                 <span className="text-[0.42em] font-semibold uppercase tracking-[0.24em] text-[#8a5a24]">The News</span>
-                <span className="font-semibold uppercase tracking-[0.015em] text-[#1c1a17]">Curator</span>
+                <span className="font-semibold uppercase tracking-[0.015em] text-ink">Curator</span>
               </h1>
 
               {/* The paired rules keep the newspaper feel without adding another header row. */}
               <div aria-hidden="true" className="mt-1.5 flex flex-col gap-[3px]">
-                <span className="h-[2px] w-full bg-[#1c1a17]/50" />
-                <span className="h-px w-full bg-[#1c1a17]/20" />
+                <span className="h-[2px] w-full bg-ink/50" />
+                <span className="h-px w-full bg-ink/20" />
               </div>
             </div>
           </header>
@@ -5189,7 +5189,7 @@ export default function App() {
           <div
             inert={backgroundInert}
             className={`sticky top-0 z-30 w-full transition-colors ${
-              folioPinned ? 'bg-[#f6f1e7]' : 'bg-transparent'
+              folioPinned ? 'bg-paper' : 'bg-transparent'
             }`}
           >
             <div
@@ -5201,12 +5201,12 @@ export default function App() {
                 {loadingDigest ? (
                   // A build in progress says which one it is instead of leaving the stamp to
                   // spin on its own: only a refresh re-reads every feed.
-                  <p role="status" className="min-w-0 truncate font-serif text-[13px] leading-none text-[#1c1a17]">
+                  <p role="status" className="min-w-0 truncate font-serif text-[13px] leading-none text-ink">
                     {editionBuildLabel}
                   </p>
                 ) : (
                   <div className="flex min-w-0 items-baseline gap-2.5">
-                    <p className="min-w-0 truncate font-serif text-[13px] leading-none text-[#1c1a17]">
+                    <p className="min-w-0 truncate font-serif text-[13px] leading-none text-ink">
                       {digestCuratedAt > 0 ? mastheadDateline : editionStatusLabel}
                     </p>
                     {/* The count is where the edition's size is described, so it is also where
@@ -5219,7 +5219,7 @@ export default function App() {
                       aria-haspopup="dialog"
                       aria-expanded={showDigestSettings}
                       title="Change the edition's size"
-                      className="-mx-1 -my-3 inline-flex shrink-0 items-baseline whitespace-nowrap px-1 py-3 text-[12px] leading-none tabular-nums text-[#6f675c] transition hover:text-[#1c1a17]"
+                      className="-mx-1 -my-3 inline-flex shrink-0 items-baseline whitespace-nowrap px-1 py-3 text-[12px] leading-none tabular-nums text-[#6f675c] transition hover:text-ink"
                     >
                       {editionCountLabel}
                       {/* A 320px phone gives the date its room back before the two stamps
@@ -5267,23 +5267,23 @@ export default function App() {
               {/* The folio closes with the wordmark's paired rules, so the dateline sits inside
                   a band — and keeps that band when the nameplate has scrolled away. */}
               <div aria-hidden="true" className="mt-1.5 flex flex-col gap-[3px]">
-                <span className="h-[2px] w-full bg-[#1c1a17]/50" />
-                <span className="h-px w-full bg-[#1c1a17]/20" />
+                <span className="h-[2px] w-full bg-ink/50" />
+                <span className="h-px w-full bg-ink/20" />
               </div>
             </div>
           </div>
         </>
       ) : (
-        <header inert={backgroundInert} className="sticky top-0 z-40 w-full safe-header bg-[#f6f1e7]/95 backdrop-blur-md pb-2 shrink-0">
+        <header inert={backgroundInert} className="sticky top-0 z-40 w-full safe-header bg-paper/95 backdrop-blur-md pb-2 shrink-0">
           <div className="mx-auto w-full max-w-3xl px-4 sm:px-6">
             <h1 className="flex items-baseline justify-center gap-[0.12em] whitespace-nowrap font-serif text-[clamp(1.55rem,7vw,2.25rem)] leading-none">
               <span className="text-[0.42em] font-semibold uppercase tracking-[0.24em] text-[#8a5a24]">The News</span>
-              <span className="font-semibold uppercase tracking-[0.015em] text-[#1c1a17]">Curator</span>
+              <span className="font-semibold uppercase tracking-[0.015em] text-ink">Curator</span>
             </h1>
 
             <div aria-hidden="true" className="mt-1.5 flex flex-col gap-[3px]">
-              <span className="h-[2px] w-full bg-[#1c1a17]/50" />
-              <span className="h-px w-full bg-[#1c1a17]/20" />
+              <span className="h-[2px] w-full bg-ink/50" />
+              <span className="h-px w-full bg-ink/20" />
             </div>
 
             <div className="flex items-center justify-between gap-2">
@@ -5315,7 +5315,7 @@ export default function App() {
         {storageFailure && (
           <div
             role="status"
-            className="mb-4 flex flex-wrap items-start gap-3 rounded-2xl border border-[#c9bc9f] bg-[#ece4d1] px-3.5 py-3 text-xs text-[#1c1a17]"
+            className="mb-4 flex flex-wrap items-start gap-3 rounded-2xl border border-rule bg-[#ece4d1] px-3.5 py-3 text-xs text-ink"
           >
             <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
             <p className="min-w-0 flex-1 leading-relaxed">
@@ -5328,7 +5328,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => void handleExportBackup()}
-                className="inline-flex min-h-11 items-center rounded-lg border border-[#1c1a17] px-3 font-semibold transition hover:bg-[#1c1a17]/5"
+                className="inline-flex min-h-11 items-center rounded-lg border border-ink px-3 font-semibold transition hover:bg-ink/5"
               >
                 Export
               </button>
@@ -5336,7 +5336,7 @@ export default function App() {
                 type="button"
                 onClick={() => setStorageFailure(null)}
                 aria-label="Dismiss the storage warning"
-                className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-[#6f675c] transition hover:text-[#1c1a17]"
+                className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-[#6f675c] transition hover:text-ink"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -5366,7 +5366,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setActiveTab('settings')}
-                className="w-full flex items-center gap-2 text-left text-xs text-[#3f3a33] bg-[#ece4d1] border border-[#c9bc9f] rounded-xl px-3 py-2 hover:border-[#1c1a17] transition"
+                className="w-full flex items-center gap-2 text-left text-xs text-[#3f3a33] bg-[#ece4d1] border border-rule rounded-xl px-3 py-2 hover:border-ink transition"
               >
                 <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                 <span>{aiCurationLine} Tap to review the provider.</span>
@@ -5377,7 +5377,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setActiveTab('sources')}
-                className="w-full flex items-center gap-2 text-left text-xs text-[#3f3a33] bg-[#ece4d1] border border-[#c9bc9f] rounded-xl px-3 py-2 hover:border-[#1c1a17] transition"
+                className="w-full flex items-center gap-2 text-left text-xs text-[#3f3a33] bg-[#ece4d1] border border-rule rounded-xl px-3 py-2 hover:border-ink transition"
               >
                 <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                 <span>
@@ -5389,7 +5389,7 @@ export default function App() {
             )}
 
             {digestOffline && todayDigest.length > 0 && (
-              <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[#c9bc9f] bg-[#ece4d1] px-3 py-2 text-xs text-[#1c1a17]">
+              <div className="flex flex-wrap items-center gap-2 rounded-xl border border-rule bg-[#ece4d1] px-3 py-2 text-xs text-ink">
                 <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                 <span className="min-w-0 flex-1">
                   Can’t reach the server, so this is your last edition{digestCuratedAt > 0 ? ` from ${formatCuratedAt(digestCuratedAt)}` : ''}.
@@ -5397,7 +5397,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => generateDigest({ fresh: true })}
-                  className="min-h-11 rounded-lg border border-[#1c1a17] px-2.5 font-semibold transition hover:bg-[#1c1a17]/5"
+                  className="min-h-11 rounded-lg border border-ink px-2.5 font-semibold transition hover:bg-ink/5"
                 >
                   Retry
                 </button>
@@ -5409,9 +5409,9 @@ export default function App() {
             {sources.length === 1 && (
               <div className="paper-rule pt-4">
                 <div className="flex items-start gap-3">
-                  <Rss className="w-5 h-5 text-[#1c1a17] shrink-0 mt-0.5" />
+                  <Rss className="w-5 h-5 text-ink shrink-0 mt-0.5" />
                   <div className="min-w-0">
-                    <h3 className="text-sm font-semibold text-[#1c1a17]">One feed makes a thin edition</h3>
+                    <h3 className="text-sm font-semibold text-ink">One feed makes a thin edition</h3>
                     <p className="mt-1 text-xs leading-relaxed text-[#6f675c]">
                       You are following <span className="text-[#3f3a33]">{sources[0]?.title || 'a single feed'}</span>.
                       Add a few more, or import the feeds you already follow, and the next edition you build is wider.
@@ -5420,7 +5420,7 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => setActiveTab('sources')}
-                        className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-[#1c1a17] px-4 text-xs font-semibold text-[#f6f1e7] transition hover:bg-[#3a352d]"
+                        className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-ink px-4 text-xs font-semibold text-paper transition hover:bg-[#3a352d]"
                       >
                         <Plus className="w-3.5 h-3.5" />
                         <span>Add sources</span>
@@ -5428,7 +5428,7 @@ export default function App() {
                       <button
                         type="button"
                         onClick={openImportModal}
-                        className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-[#d3c7ae] px-4 text-xs font-medium text-[#3f3a33] transition hover:border-[#1c1a17] hover:text-[#1c1a17]"
+                        className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-[#d3c7ae] px-4 text-xs font-medium text-[#3f3a33] transition hover:border-ink hover:text-ink"
                       >
                         <Upload className="w-3.5 h-3.5" />
                         <span>Import OPML</span>
@@ -5452,7 +5452,7 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => generateDigest({ fresh: true })}
-                      className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[#d3c7ae] px-4 text-xs font-semibold text-[#3f3a33] transition hover:border-[#1c1a17] hover:text-[#1c1a17]"
+                      className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[#d3c7ae] px-4 text-xs font-semibold text-[#3f3a33] transition hover:border-ink hover:text-ink"
                     >
                       <span>Start over</span>
                     </button>
@@ -5461,13 +5461,13 @@ export default function App() {
               </div>
             ) : digestError && todayDigest.length === 0 ? (
               <div className="py-16 text-center space-y-3">
-                <AlertCircle className="w-6 h-6 mx-auto text-[#1c1a17]" />
+                <AlertCircle className="w-6 h-6 mx-auto text-ink" />
                 <p className="text-sm font-medium text-[#3f3a33]">Couldn’t build today’s edition</p>
                 <p className="mx-auto max-w-sm text-xs leading-relaxed text-[#6f675c]">{digestError}</p>
                 <button
                   type="button"
                   onClick={() => generateDigest({ fresh: true })}
-                  className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#1c1a17] px-4 text-sm font-semibold text-[#f6f1e7] transition hover:bg-[#3a352d]"
+                  className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-ink px-4 text-sm font-semibold text-paper transition hover:bg-[#3a352d]"
                 >
                   <span>Try again</span>
                 </button>
@@ -5520,7 +5520,7 @@ export default function App() {
                       <span className="mt-0.5 block text-[#6f675c]">{sourceLabelFor(leadStory, sourceLabels)}</span>
                     </div>
 
-                    <h2 className="mt-3 font-serif text-[clamp(2rem,7.4vw,2.75rem)] font-semibold leading-[1.02] text-[#1c1a17]">
+                    <h2 className="mt-3 font-serif text-[clamp(2rem,7.4vw,2.75rem)] font-semibold leading-[1.02] text-ink">
                       <button
                         type="button"
                         onClick={() => openArticle(leadStory)}
@@ -5553,7 +5553,7 @@ export default function App() {
                         onClick={() => setOtherReportsView({ headline: headline(leadStory), rows: leadReports })}
                         aria-haspopup="dialog"
                         aria-label={`${otherAngleLine(leadReports.map(report => report.source))}. Open the other versions.`}
-                        className="mt-1 -mb-2 flex min-h-11 w-full items-center gap-1 py-2 text-left text-xs text-[#6f675c] transition hover:text-[#1c1a17]"
+                        className="mt-1 -mb-2 flex min-h-11 w-full items-center gap-1 py-2 text-left text-xs text-[#6f675c] transition hover:text-ink"
                       >
                         <span className="min-w-0 truncate">{otherAngleLine(leadReports.map(report => report.source))}</span>
                         <ArrowRight aria-hidden="true" className="h-3 w-3 shrink-0" />
@@ -5571,7 +5571,7 @@ export default function App() {
                         type="button"
                         onClick={() => openArticle(leadStory)}
                         aria-label="Read in the News Curator"
-                        className="inline-flex min-h-11 shrink-0 items-center gap-1 text-xs font-semibold text-[#1c1a17] transition hover:underline hover:underline-offset-4 sm:gap-1.5 sm:text-sm"
+                        className="inline-flex min-h-11 shrink-0 items-center gap-1 text-xs font-semibold text-ink transition hover:underline hover:underline-offset-4 sm:gap-1.5 sm:text-sm"
                       >
                         Read<span className="hidden sm:inline"> in the News Curator</span>
                         <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
@@ -5585,7 +5585,7 @@ export default function App() {
                           setReadArticleIds(prev => addReadArticle(prev, leadStory.id));
                           showToast('Opening original');
                         }}
-                        className="inline-flex min-h-11 shrink-0 items-center gap-1 text-xs font-medium text-[#6f675c] transition hover:text-[#1c1a17] sm:gap-1.5"
+                        className="inline-flex min-h-11 shrink-0 items-center gap-1 text-xs font-medium text-[#6f675c] transition hover:text-ink sm:gap-1.5"
                         aria-label={`Read original on ${leadStory.source}`}
                       >
                         Original <ExternalLink className="h-3.5 w-3.5" />
@@ -5594,11 +5594,11 @@ export default function App() {
                         type="button"
                         onClick={() => handleSave(leadStory)}
                         aria-pressed={leadSaved}
-                        className={`inline-flex min-h-11 shrink-0 items-center gap-1 text-xs font-medium transition hover:text-[#1c1a17] sm:gap-1.5 ${
-                          leadSaved ? 'text-[#1c1a17]' : 'text-[#6f675c]'
+                        className={`inline-flex min-h-11 shrink-0 items-center gap-1 text-xs font-medium transition hover:text-ink sm:gap-1.5 ${
+                          leadSaved ? 'text-ink' : 'text-[#6f675c]'
                         }`}
                       >
-                        <Bookmark className={`h-3.5 w-3.5 ${leadSaved ? 'fill-[#1c1a17]' : ''}`} />
+                        <Bookmark className={`h-3.5 w-3.5 ${leadSaved ? 'fill-ink' : ''}`} />
                         {leadSaved ? 'Saved' : 'Save'}
                       </button>
                       <div className="ml-auto flex shrink-0 items-center border-l border-[#ddd2bc] pl-3">
@@ -5642,7 +5642,7 @@ export default function App() {
                             </span>
                           </div>
 
-                          <h3 className="mt-2 font-serif text-[1.4rem] font-semibold leading-[1.15] text-[#1c1a17] sm:text-[1.55rem]">
+                          <h3 className="mt-2 font-serif text-[1.4rem] font-semibold leading-[1.15] text-ink sm:text-[1.55rem]">
                             <button
                               type="button"
                               onClick={() => openArticle(item)}
@@ -5669,7 +5669,7 @@ export default function App() {
                               onClick={() => setOtherReportsView({ headline: headline(item), rows: reports })}
                               aria-haspopup="dialog"
                               aria-label={`${otherAngleLine(reports.map(report => report.source))}. Open the other versions.`}
-                              className="mt-1 -mb-2 flex min-h-11 w-full items-center gap-1 py-2 text-left text-xs text-[#6f675c] transition hover:text-[#1c1a17]"
+                              className="mt-1 -mb-2 flex min-h-11 w-full items-center gap-1 py-2 text-left text-xs text-[#6f675c] transition hover:text-ink"
                             >
                               <span className="min-w-0 truncate">{otherAngleLine(reports.map(report => report.source))}</span>
                               <ArrowRight aria-hidden="true" className="h-3 w-3 shrink-0" />
@@ -5687,7 +5687,7 @@ export default function App() {
                               type="button"
                               onClick={() => openArticle(item)}
                               aria-label="Read in the News Curator"
-                              className="inline-flex min-h-11 shrink-0 items-center gap-1 text-xs font-semibold text-[#1c1a17] transition hover:underline hover:underline-offset-4"
+                              className="inline-flex min-h-11 shrink-0 items-center gap-1 text-xs font-semibold text-ink transition hover:underline hover:underline-offset-4"
                             >
                               Read<span className="hidden sm:inline"> in the News Curator</span>
                               <ArrowRight className="h-3.5 w-3.5" />
@@ -5701,7 +5701,7 @@ export default function App() {
                                 setReadArticleIds(prev => addReadArticle(prev, item.id));
                                 showToast('Opening original');
                               }}
-                              className="inline-flex min-h-11 shrink-0 items-center gap-1 text-xs text-[#6f675c] transition hover:text-[#1c1a17]"
+                              className="inline-flex min-h-11 shrink-0 items-center gap-1 text-xs text-[#6f675c] transition hover:text-ink"
                               aria-label={`Read original on ${item.source}`}
                             >
                               Original <ExternalLink className="h-3 w-3" />
@@ -5710,11 +5710,11 @@ export default function App() {
                               type="button"
                               onClick={() => handleSave(item)}
                               aria-pressed={isSaved}
-                              className={`inline-flex min-h-11 shrink-0 items-center gap-1 text-xs transition hover:text-[#1c1a17] ${
-                                isSaved ? 'text-[#1c1a17]' : 'text-[#6f675c]'
+                              className={`inline-flex min-h-11 shrink-0 items-center gap-1 text-xs transition hover:text-ink ${
+                                isSaved ? 'text-ink' : 'text-[#6f675c]'
                               }`}
                             >
-                              <Bookmark className={`h-3 w-3 ${isSaved ? 'fill-[#1c1a17]' : ''}`} />
+                              <Bookmark className={`h-3 w-3 ${isSaved ? 'fill-ink' : ''}`} />
                               {isSaved ? 'Saved' : 'Save'}
                             </button>
                             <div className="ml-auto flex shrink-0 items-center border-l border-[#ddd2bc] pl-3">
@@ -5741,7 +5741,7 @@ export default function App() {
                 {(stretchAsideStories.length > 0 || setAsideStretchStories.length > 0) && (
                   <aside
                     aria-labelledby="deliberate-stretch"
-                    className="animate-fade-in ml-3 max-w-[30rem] border-y border-[#c9bc9f] bg-[#ede4d2] px-5 py-5 sm:ml-12 sm:px-6"
+                    className="animate-fade-in ml-3 max-w-[30rem] border-y border-rule bg-[#ede4d2] px-5 py-5 sm:ml-12 sm:px-6"
                   >
                     <h3
                       id="deliberate-stretch"
@@ -5759,7 +5759,7 @@ export default function App() {
                         const isSaved = savedIds.includes(item.id);
                         return (
                           <li key={item.id}>
-                            <h4 className="font-serif text-[1.1rem] font-semibold leading-snug text-[#1c1a17]">
+                            <h4 className="font-serif text-[1.1rem] font-semibold leading-snug text-ink">
                               <button
                                 type="button"
                                 onClick={() => openArticle(item)}
@@ -5783,7 +5783,7 @@ export default function App() {
                               <button
                                 type="button"
                                 onClick={() => openArticle(item)}
-                                className="inline-flex min-h-11 items-center gap-1 text-xs font-semibold text-[#1c1a17] transition hover:underline hover:underline-offset-4"
+                                className="inline-flex min-h-11 items-center gap-1 text-xs font-semibold text-ink transition hover:underline hover:underline-offset-4"
                               >
                                 Read <ArrowRight className="h-3.5 w-3.5" />
                               </button>
@@ -5792,10 +5792,10 @@ export default function App() {
                                 onClick={() => handleSave(item)}
                                 aria-pressed={isSaved}
                                 className={`inline-flex min-h-11 items-center gap-1 text-xs transition ${
-                                  isSaved ? 'text-[#1c1a17]' : 'text-[#6f675c] hover:text-[#1c1a17]'
+                                  isSaved ? 'text-ink' : 'text-[#6f675c] hover:text-ink'
                                 }`}
                               >
-                                <Bookmark className={`h-3 w-3 ${isSaved ? 'fill-[#1c1a17]' : ''}`} />
+                                <Bookmark className={`h-3 w-3 ${isSaved ? 'fill-ink' : ''}`} />
                                 {isSaved ? 'Saved' : 'Save'}
                               </button>
                               <div className="ml-auto">
@@ -5820,7 +5820,7 @@ export default function App() {
                             <button
                               type="button"
                               onClick={() => undoHandleLess(item.id)}
-                              className="inline-flex min-h-11 items-center gap-1 px-1 text-xs font-semibold text-[#1c1a17] transition hover:underline hover:underline-offset-4"
+                              className="inline-flex min-h-11 items-center gap-1 px-1 text-xs font-semibold text-ink transition hover:underline hover:underline-offset-4"
                             >
                               <RotateCcw className="h-3 w-3" />
                               Undo
@@ -5845,8 +5845,8 @@ export default function App() {
                 {(indexStories.length > 0 || setAsideStories.length > 0) && (
                   <section aria-labelledby="also-in-edition">
                     <div aria-hidden="true" className="flex flex-col gap-[3px]">
-                      <span className="h-[2px] w-full bg-[#1c1a17]/50" />
-                      <span className="h-px w-full bg-[#1c1a17]/20" />
+                      <span className="h-[2px] w-full bg-ink/50" />
+                      <span className="h-px w-full bg-ink/20" />
                     </div>
                     <h3 id="also-in-edition" className="mt-2 text-[12px] font-semibold text-[#6f675c]">
                       Also in this edition
@@ -5859,7 +5859,7 @@ export default function App() {
                             <button
                               type="button"
                               onClick={() => openArticle(item)}
-                              className="block w-full text-left font-serif text-[0.95rem] font-medium leading-snug text-[#1c1a17] transition-colors hover:underline hover:underline-offset-4 sm:text-base"
+                              className="block w-full text-left font-serif text-[0.95rem] font-medium leading-snug text-ink transition-colors hover:underline hover:underline-offset-4 sm:text-base"
                             >
                               {headline(item)}
                             </button>
@@ -5884,10 +5884,10 @@ export default function App() {
                             aria-pressed={savedIds.includes(item.id)}
                             aria-label={savedIds.includes(item.id) ? `Remove "${item.title}" from saved` : `Save "${item.title}" for later`}
                             className={`inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center transition ${
-                              savedIds.includes(item.id) ? 'text-[#1c1a17]' : 'text-[#8a8175] hover:text-[#1c1a17]'
+                              savedIds.includes(item.id) ? 'text-ink' : 'text-[#8a8175] hover:text-ink'
                             }`}
                           >
-                            <Bookmark className={`h-3.5 w-3.5 ${savedIds.includes(item.id) ? 'fill-[#1c1a17]' : ''}`} />
+                            <Bookmark className={`h-3.5 w-3.5 ${savedIds.includes(item.id) ? 'fill-ink' : ''}`} />
                           </button>
                         </li>
                       ))}
@@ -5902,7 +5902,7 @@ export default function App() {
                             <button
                               type="button"
                               onClick={() => undoHandleLess(item.id)}
-                              className="inline-flex min-h-11 items-center gap-1 px-1 text-xs font-semibold text-[#1c1a17] transition hover:underline hover:underline-offset-4"
+                              className="inline-flex min-h-11 items-center gap-1 px-1 text-xs font-semibold text-ink transition hover:underline hover:underline-offset-4"
                             >
                               <RotateCcw className="h-3 w-3" />
                               Undo
@@ -5928,8 +5928,8 @@ export default function App() {
                     copy must not imply a 7am delivery. */}
                 <footer>
                   <div aria-hidden="true" className="relative h-[3px] w-full">
-                    <span className="absolute inset-x-0 top-0 h-px bg-[#1c1a17]/25" />
-                    <span className="absolute left-0 top-0 h-[3px] w-12 bg-[#1c1a17]" />
+                    <span className="absolute inset-x-0 top-0 h-px bg-ink/25" />
+                    <span className="absolute left-0 top-0 h-[3px] w-12 bg-ink" />
                   </div>
 
                   <p role="status" className="mt-5 text-sm leading-relaxed text-[#3f3a33]">
@@ -5951,7 +5951,7 @@ export default function App() {
                     type="button"
                     onClick={searchAnotherRound}
                     disabled={startingFreshRound}
-                    className="mt-1 inline-flex min-h-11 items-center gap-1.5 text-xs font-medium text-[#1c1a17] transition hover:underline hover:underline-offset-4 disabled:opacity-60"
+                    className="mt-1 inline-flex min-h-11 items-center gap-1.5 text-xs font-medium text-ink transition hover:underline hover:underline-offset-4 disabled:opacity-60"
                   >
                     <RefreshCw className={`h-3.5 w-3.5 ${startingFreshRound ? 'animate-spin' : ''}`} />
                     <span>{startingFreshRound ? 'Searching…' : 'Build a new edition'}</span>
@@ -5975,7 +5975,7 @@ export default function App() {
                                 type="button"
                                 onClick={() => setOpenEditionAt(open ? null : edition.curatedAt)}
                                 aria-expanded={open}
-                                className="flex min-h-11 w-full items-baseline justify-between gap-3 py-2 text-left text-sm text-[#3f3a33] transition hover:text-[#1c1a17]"
+                                className="flex min-h-11 w-full items-baseline justify-between gap-3 py-2 text-left text-sm text-[#3f3a33] transition hover:text-ink"
                               >
                                 <span className="min-w-0 truncate">{editionDayLabel(edition.curatedAt)}</span>
                                 <span className="flex shrink-0 items-baseline gap-2 text-xs tabular-nums text-[#6f675c]">
@@ -6000,7 +6000,7 @@ export default function App() {
                                           fullText: '',
                                           isOutOfBubble: Boolean(item.isOutOfBubble),
                                         })}
-                                        className="flex min-h-11 w-full items-baseline gap-2 rounded-lg px-1 text-left text-xs text-[#3f3a33] transition hover:text-[#1c1a17]"
+                                        className="flex min-h-11 w-full items-baseline gap-2 rounded-lg px-1 text-left text-xs text-[#3f3a33] transition hover:text-ink"
                                       >
                                         <span className="min-w-0 flex-1 truncate">{item.title}</span>
                                         <span className="publication-title shrink-0">{item.source}</span>
@@ -6200,13 +6200,13 @@ export default function App() {
 
 
       {/* Bottom Dock Navigation */}
-      <nav inert={backgroundInert} className="fixed safe-dock left-1/2 -translate-x-1/2 z-40 w-[calc(100%-2rem)] max-w-lg bg-[#f6f1e7]/95 backdrop-blur-xl border border-[#c9bc9f] rounded-2xl py-2.5 px-3 shadow-2xl md:hidden">
+      <nav inert={backgroundInert} className="fixed safe-dock left-1/2 -translate-x-1/2 z-40 w-[calc(100%-2rem)] max-w-lg bg-paper/95 backdrop-blur-xl border border-rule rounded-2xl py-2.5 px-3 shadow-2xl md:hidden">
         <div className="flex items-center justify-around">
           <button 
             type="button"
             onClick={() => setActiveTab('today')}
             aria-current={activeTab === 'today' ? 'page' : undefined}
-          className={`flex flex-col items-center justify-center gap-1 min-h-11 min-w-11 relative transition ${activeTab === 'today' ? 'text-[#1c1a17] font-bold' : 'text-[#6f675c] hover:text-[#1c1a17]'}`}
+          className={`flex flex-col items-center justify-center gap-1 min-h-11 min-w-11 relative transition ${activeTab === 'today' ? 'text-ink font-bold' : 'text-[#6f675c] hover:text-ink'}`}
           >
             <Home className="w-5 h-5" />
             <span className="text-xs tracking-tight">Today</span>
@@ -6216,7 +6216,7 @@ export default function App() {
             type="button"
             onClick={() => setActiveTab('feeds')}
             aria-current={activeTab === 'feeds' ? 'page' : undefined}
-          className={`flex flex-col items-center justify-center gap-1 min-h-11 min-w-11 relative transition ${activeTab === 'feeds' ? 'text-[#1c1a17] font-bold' : 'text-[#6f675c] hover:text-[#1c1a17]'}`}
+          className={`flex flex-col items-center justify-center gap-1 min-h-11 min-w-11 relative transition ${activeTab === 'feeds' ? 'text-ink font-bold' : 'text-[#6f675c] hover:text-ink'}`}
           >
             <Rss className="w-5 h-5" />
             <span className="text-xs tracking-tight">Feeds</span>
@@ -6227,12 +6227,12 @@ export default function App() {
             onClick={() => setActiveTab('saved')}
             aria-label={savedDigestItems.length > 0 ? `Saved, ${savedDigestItems.length} saved` : 'Saved'}
             aria-current={activeTab === 'saved' ? 'page' : undefined}
-          className={`flex flex-col items-center justify-center gap-1 min-h-11 min-w-11 relative transition ${activeTab === 'saved' ? 'text-[#1c1a17] font-bold' : 'text-[#6f675c] hover:text-[#1c1a17]'}`}
+          className={`flex flex-col items-center justify-center gap-1 min-h-11 min-w-11 relative transition ${activeTab === 'saved' ? 'text-ink font-bold' : 'text-[#6f675c] hover:text-ink'}`}
           >
             <div className="relative">
               <Bookmark className="w-5 h-5" />
               {savedDigestItems.length > 0 && (
-                <span className="absolute -top-1.5 -right-1.5 inline-flex h-[1.15rem] min-w-[1.15rem] items-center justify-center rounded-full bg-[#1c1a17] px-1 text-xs font-bold leading-none text-[#f6f1e7]">
+                <span className="absolute -top-1.5 -right-1.5 inline-flex h-[1.15rem] min-w-[1.15rem] items-center justify-center rounded-full bg-ink px-1 text-xs font-bold leading-none text-paper">
                   {savedDigestItems.length > 99 ? '99+' : savedDigestItems.length}
                 </span>
               )}
@@ -6244,7 +6244,7 @@ export default function App() {
             type="button"
             onClick={() => setActiveTab('sources')}
             aria-current={activeTab === 'sources' ? 'page' : undefined}
-          className={`flex flex-col items-center justify-center gap-1 min-h-11 min-w-11 relative transition ${activeTab === 'sources' ? 'text-[#1c1a17] font-bold' : 'text-[#6f675c] hover:text-[#1c1a17]'}`}
+          className={`flex flex-col items-center justify-center gap-1 min-h-11 min-w-11 relative transition ${activeTab === 'sources' ? 'text-ink font-bold' : 'text-[#6f675c] hover:text-ink'}`}
           >
             <Library className="w-5 h-5" />
             <span className="text-xs tracking-tight">Sources</span>
@@ -6254,19 +6254,19 @@ export default function App() {
       </nav>
 
       {showStartupApiPrompt && createPortal(
-        <div className="no-sideways fixed inset-0 z-[110] bg-[#1c1a17]/45 backdrop-blur-md flex items-center justify-center p-4 safe-modal">
+        <div className="no-sideways fixed inset-0 z-[110] bg-ink/45 backdrop-blur-md flex items-center justify-center p-4 safe-modal">
           <div
             role="alertdialog"
             aria-modal="true"
             aria-labelledby="startup-api-alert-title"
             aria-describedby="startup-api-alert-message"
-            className="w-full max-w-md rounded-3xl bg-[#ece4d1] border border-[#c9bc9f] p-5 shadow-2xl space-y-4"
+            className="w-full max-w-md rounded-3xl bg-[#ece4d1] border border-rule p-5 shadow-2xl space-y-4"
           >
             <div className="flex items-start gap-3">
-              <AlertCircle className="w-5 h-5 text-[#1c1a17] shrink-0 mt-0.5" />
+              <AlertCircle className="w-5 h-5 text-ink shrink-0 mt-0.5" />
               <div className="min-w-0">
-                <h2 id="startup-api-alert-title" className="text-base font-semibold text-[#1c1a17]">Service check needs attention</h2>
-                <p id="startup-api-alert-message" className="text-sm text-[#1c1a17] mt-1 leading-relaxed">{startupApiMessage}</p>
+                <h2 id="startup-api-alert-title" className="text-base font-semibold text-ink">Service check needs attention</h2>
+                <p id="startup-api-alert-message" className="text-sm text-ink mt-1 leading-relaxed">{startupApiMessage}</p>
               </div>
             </div>
             <p className="text-xs text-[#6f675c] leading-relaxed">
@@ -6289,14 +6289,14 @@ export default function App() {
                     }
                   }, 150);
                 }}
-                className="flex-1 px-4 py-2.5 rounded-xl bg-[#1c1a17] text-[#f6f1e7] text-xs font-semibold hover:bg-[#3a352d] transition"
+                className="flex-1 px-4 py-2.5 rounded-xl bg-ink text-paper text-xs font-semibold hover:bg-[#3a352d] transition"
               >
                 Update settings
               </button>
               <button
                 type="button"
                 onClick={() => setShowStartupApiPrompt(false)}
-                className="px-4 py-2.5 rounded-xl bg-[#f6f1e7] border border-[#d3c7ae] text-xs font-medium text-[#3f3a33] hover:text-[#1c1a17] transition"
+                className="px-4 py-2.5 rounded-xl bg-paper border border-[#d3c7ae] text-xs font-medium text-[#3f3a33] hover:text-ink transition"
               >
                 Ignore
               </button>
@@ -6308,7 +6308,7 @@ export default function App() {
 
       {/* Add Source Modal — portalled as well, so it paints above the setup wizard */}
       {showAddSourceModal && createPortal(
-        <div className="no-sideways fixed inset-0 z-[85] bg-[#1c1a17]/45 backdrop-blur-md flex items-start justify-center p-4 safe-modal overflow-y-auto overscroll-contain">
+        <div className="no-sideways fixed inset-0 z-[85] bg-ink/45 backdrop-blur-md flex items-start justify-center p-4 safe-modal overflow-y-auto overscroll-contain">
           <div
             ref={addSourceOverlayRef}
             role="dialog"
@@ -6317,8 +6317,8 @@ export default function App() {
             className="w-full max-w-md my-auto rounded-3xl bg-[#ece4d1] border border-[#ddd2bc] p-6 space-y-4"
           >
             <div className="flex items-center justify-between">
-              <h3 id="add-source-title" className="text-lg font-semibold text-[#1c1a17]">Add New Source</h3>
-              <button type="button" onClick={closeAddSourceModal} title="Close" aria-label="Close the Add Source form" className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-[#6f675c] hover:text-[#1c1a17] transition">
+              <h3 id="add-source-title" className="text-lg font-semibold text-ink">Add New Source</h3>
+              <button type="button" onClick={closeAddSourceModal} title="Close" aria-label="Close the Add Source form" className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-[#6f675c] hover:text-ink transition">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -6333,10 +6333,10 @@ export default function App() {
                   value={newSourceTitle}
                   onChange={e => { setNewSourceTitle(e.target.value); setNewSourceTitleError(null); }}
                   aria-invalid={newSourceTitleError ? true : undefined}
-                  className={`w-full rounded-xl bg-[#f6f1e7] border px-3 py-2 text-sm text-[#1c1a17] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8a5a24]/50 focus-visible:ring-offset-2 focus-visible:ring-offset-[#f6f1e7] focus:border-[#8a5a24] ${newSourceTitleError ? 'border-[#1c1a17]' : 'border-[#ddd2bc]'}`}
+                  className={`w-full rounded-xl bg-paper border px-3 py-2 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8a5a24]/50 focus-visible:ring-offset-2 focus-visible:ring-offset-paper focus:border-[#8a5a24] ${newSourceTitleError ? 'border-ink' : 'border-[#ddd2bc]'}`}
                 />
                 {newSourceTitleError && (
-                  <p role="alert" className="text-xs text-[#1c1a17] mt-1">{newSourceTitleError}</p>
+                  <p role="alert" className="text-xs text-ink mt-1">{newSourceTitleError}</p>
                 )}
               </div>
               <div>
@@ -6349,10 +6349,10 @@ export default function App() {
                   value={newSourceUrl}
                   onChange={e => { setNewSourceUrl(e.target.value); setNewSourceUrlError(null); }}
                   aria-invalid={newSourceUrlError ? true : undefined}
-                  className={`w-full rounded-xl bg-[#f6f1e7] border px-3 py-2 text-sm text-[#1c1a17] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8a5a24]/50 focus-visible:ring-offset-2 focus-visible:ring-offset-[#f6f1e7] focus:border-[#8a5a24] ${newSourceUrlError ? 'border-[#1c1a17]' : 'border-[#ddd2bc]'}`}
+                  className={`w-full rounded-xl bg-paper border px-3 py-2 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8a5a24]/50 focus-visible:ring-offset-2 focus-visible:ring-offset-paper focus:border-[#8a5a24] ${newSourceUrlError ? 'border-ink' : 'border-[#ddd2bc]'}`}
                 />
                 {newSourceUrlError && (
-                  <p role="alert" className="text-xs text-[#1c1a17] mt-1">{newSourceUrlError}</p>
+                  <p role="alert" className="text-xs text-ink mt-1">{newSourceUrlError}</p>
                 )}
                 {!newSourceUrlError && (
                   <p className="text-xs text-[#6f675c] mt-1">Paste a site address and the News Curator will find its feed.</p>
@@ -6363,7 +6363,7 @@ export default function App() {
                 {newSourceSuggestion && newSourceSuggestion.toLowerCase() !== newSourceFolder.trim().toLowerCase() && (
                   <div role="status" className="mt-2 flex flex-wrap items-center gap-2 rounded-xl bg-[#e9e1cf] border border-[#ddd2bc] px-3 py-2">
                     <span className="text-xs text-[#3f3a33]">
-                      Suggested folder: <span className="font-semibold text-[#1c1a17]">{newSourceSuggestion}</span>
+                      Suggested folder: <span className="font-semibold text-ink">{newSourceSuggestion}</span>
                       {newSourceSuggestionReason && (
                         <span className="text-[#6f675c]"> — {newSourceSuggestionReason}</span>
                       )}
@@ -6380,7 +6380,7 @@ export default function App() {
                           setNewSourceFolder(newSourceSuggestion);
                         }
                       }}
-                      className="px-3 py-1.5 text-xs font-semibold rounded-xl bg-[#1c1a17] text-[#f6f1e7] hover:bg-[#3a352d] transition"
+                      className="px-3 py-1.5 text-xs font-semibold rounded-xl bg-ink text-paper hover:bg-[#3a352d] transition"
                     >
                       Use {newSourceSuggestion}
                     </button>
@@ -6388,7 +6388,7 @@ export default function App() {
                       type="button"
                       onClick={() => { setNewSourceSuggestion(null); setNewSourceSuggestionReason(null); }}
                       aria-label="Dismiss folder suggestion"
-                      className="text-xs text-[#6f675c] hover:text-[#1c1a17] transition"
+                      className="text-xs text-[#6f675c] hover:text-ink transition"
                     >
                       Dismiss
                     </button>
@@ -6409,7 +6409,7 @@ export default function App() {
                       setNewSourceFolder(e.target.value);
                     }
                   }}
-                  className="w-full rounded-xl bg-[#f6f1e7] border border-[#ddd2bc] px-3 py-2 text-sm text-[#1c1a17] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8a5a24]/50 focus-visible:ring-offset-2 focus-visible:ring-offset-[#f6f1e7] focus:border-[#8a5a24]"
+                  className="w-full rounded-xl bg-paper border border-[#ddd2bc] px-3 py-2 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8a5a24]/50 focus-visible:ring-offset-2 focus-visible:ring-offset-paper focus:border-[#8a5a24]"
                 >
                   {sourceFolders.map(folder => <option key={folder} value={folder}>{folder}</option>)}
                   <option value="__new__">Create a new folder…</option>
@@ -6424,7 +6424,7 @@ export default function App() {
                     placeholder="New folder name"
                     value={newSourceFolder}
                     onChange={e => setNewSourceFolder(e.target.value)}
-                    className="mt-2 w-full rounded-xl bg-[#f6f1e7] border border-[#ddd2bc] px-3 py-2 text-sm text-[#1c1a17] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8a5a24]/50 focus-visible:ring-offset-2 focus-visible:ring-offset-[#f6f1e7] focus:border-[#8a5a24]"
+                    className="mt-2 w-full rounded-xl bg-paper border border-[#ddd2bc] px-3 py-2 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8a5a24]/50 focus-visible:ring-offset-2 focus-visible:ring-offset-paper focus:border-[#8a5a24]"
                   />
                 )}
               </div>
@@ -6439,7 +6439,7 @@ export default function App() {
                 <button 
                   type="submit"
                   disabled={newSourceValidating}
-                  className="px-4 py-2 text-xs font-medium rounded-xl bg-[#1c1a17] text-[#f6f1e7] font-semibold hover:bg-[#3a352d] transition disabled:opacity-50"
+                  className="px-4 py-2 text-xs font-medium rounded-xl bg-ink text-paper font-semibold hover:bg-[#3a352d] transition disabled:opacity-50"
                 >
                   {newSourceValidating ? 'Finding feed…' : 'Add Source'}
                 </button>
@@ -6453,7 +6453,7 @@ export default function App() {
       {/* First-run semantic setup — portalled to <body> so the overlay always covers
           the whole screen (header and dock included), whichever tab opened it */}
       {showSetupWizard && createPortal(
-        <div className="no-sideways fixed inset-0 z-[80] bg-[#1c1a17]/55 backdrop-blur-md flex items-start justify-center p-4 safe-modal overflow-y-auto overscroll-contain">
+        <div className="no-sideways fixed inset-0 z-[80] bg-ink/55 backdrop-blur-md flex items-start justify-center p-4 safe-modal overflow-y-auto overscroll-contain">
           <div
             ref={wizardOverlayRef}
             role="dialog"
@@ -6466,7 +6466,7 @@ export default function App() {
                 <p className="text-xs font-semibold text-[#6f675c]">
                   Setup, step {setupStep} of 3
                 </p>
-                <h3 className="text-lg font-semibold text-[#1c1a17] mt-1">
+                <h3 className="text-lg font-semibold text-ink mt-1">
                   {setupStep === 1
                     ? 'Set up your semantic curator'
                     : setupStep === 2
@@ -6488,7 +6488,7 @@ export default function App() {
               {[1, 2, 3].map(step => (
                 <span
                   key={step}
-                  className={`h-1 flex-1 rounded-full transition-colors ${step <= setupStep ? 'bg-[#1c1a17]' : 'bg-[#d8cdb4]'}`}
+                  className={`h-1 flex-1 rounded-full transition-colors ${step <= setupStep ? 'bg-ink' : 'bg-[#d8cdb4]'}`}
                 />
               ))}
             </div>
@@ -6503,16 +6503,16 @@ export default function App() {
                 <div className="p-3 rounded-xl bg-[#e9e1cf] border border-[#ddd2bc] text-xs text-[#3f3a33] space-y-1.5">
                   <div className="flex items-center justify-between">
                     <span className="text-[#6f675c]">Feeds in your library</span>
-                    <span className="font-semibold text-[#1c1a17]">{sources.length}</span>
+                    <span className="font-semibold text-ink">{sources.length}</span>
                   </div>
                   <div className="flex items-center justify-between">
                     <span className="text-[#6f675c]">Votes already in your profile</span>
-                    <span className="font-semibold text-[#1c1a17]">{semanticFeedback.length}</span>
+                    <span className="font-semibold text-ink">{semanticFeedback.length}</span>
                   </div>
                 </div>
 
                 {setupError && (
-                  <p className="text-xs text-[#1c1a17] leading-relaxed">{setupError}</p>
+                  <p className="text-xs text-ink leading-relaxed">{setupError}</p>
                 )}
 
                 <div className="space-y-2">
@@ -6520,7 +6520,7 @@ export default function App() {
                     type="button"
                     onClick={loadCalibration}
                     disabled={loadingCalibration}
-                    className="w-full px-4 py-2.5 rounded-xl bg-[#1c1a17] text-[#f6f1e7] text-xs font-semibold flex items-center justify-center gap-2 hover:bg-[#3a352d] transition disabled:opacity-60"
+                    className="w-full px-4 py-2.5 rounded-xl bg-ink text-paper text-xs font-semibold flex items-center justify-center gap-2 hover:bg-[#3a352d] transition disabled:opacity-60"
                   >
                     {loadingCalibration ? (
                       <><LoaderCircle className="w-3.5 h-3.5 animate-spin" /> Scanning your feeds…</>
@@ -6532,7 +6532,7 @@ export default function App() {
                     <button
                       type="button"
                       onClick={openImportModal}
-                      className="flex-1 px-3 py-2 rounded-xl bg-[#ece4d1] border border-[#ddd2bc] text-xs font-medium text-[#3f3a33] hover:text-[#1c1a17] transition"
+                      className="flex-1 px-3 py-2 rounded-xl bg-[#ece4d1] border border-[#ddd2bc] text-xs font-medium text-[#3f3a33] hover:text-ink transition"
                     >
                       Import OPML
                     </button>
@@ -6564,7 +6564,7 @@ export default function App() {
                     <div className="text-xs text-[#6f675c]">
                       <span className="publication-title">{currentCalibrationItem.source}</span>, {sourceLabel(currentCalibrationItem.folder, currentCalibrationItem.categories)}
                     </div>
-                    <h4 className="text-sm font-semibold text-[#1c1a17] leading-snug">
+                    <h4 className="text-sm font-semibold text-ink leading-snug">
                       {headline(currentCalibrationItem)}
                     </h4>
                     <p className="text-xs text-[#6f675c] leading-relaxed line-clamp-3">
@@ -6574,7 +6574,7 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => answerCalibration(currentCalibrationItem, 'like')}
-                        className="flex-1 min-h-11 px-3 py-2 rounded-xl bg-[#ece4d1] border border-[#c9bc9f] text-[#1c1a17] flex items-center justify-center hover:bg-[#1c1a17]/10 transition"
+                        className="flex-1 min-h-11 px-3 py-2 rounded-xl bg-[#ece4d1] border border-rule text-ink flex items-center justify-center hover:bg-ink/10 transition"
                         title="More like this"
                         aria-label="More like this"
                       >
@@ -6583,7 +6583,7 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => answerCalibration(currentCalibrationItem, 'dislike')}
-                        className="flex-1 min-h-11 px-3 py-2 rounded-xl bg-[#ece4d1] border border-[#c9bc9f] text-[#1c1a17] flex items-center justify-center hover:bg-[#1c1a17]/10 transition"
+                        className="flex-1 min-h-11 px-3 py-2 rounded-xl bg-[#ece4d1] border border-rule text-ink flex items-center justify-center hover:bg-ink/10 transition"
                         title="Not for me"
                         aria-label="Not for me"
                       >
@@ -6592,16 +6592,16 @@ export default function App() {
                     </div>
                     <div className="flex items-center justify-center gap-4 text-xs font-medium text-[#6f675c]">
                       <span className="flex items-center gap-1">
-                        <ThumbsUp className="w-3 h-3 text-[#1c1a17]" /> read it
+                        <ThumbsUp className="w-3 h-3 text-ink" /> read it
                       </span>
                       <span className="flex items-center gap-1">
-                        <ThumbsDown className="w-3 h-3 text-[#1c1a17]" /> skip it
+                        <ThumbsDown className="w-3 h-3 text-ink" /> skip it
                       </span>
                     </div>
                   </div>
                 ) : (
                   <div className="p-4 rounded-2xl bg-[#e9e1cf] border border-[#ddd2bc] text-center text-xs text-[#3f3a33]">
-                    <CircleCheck className="w-5 h-5 text-[#1c1a17] mx-auto mb-2" />
+                    <CircleCheck className="w-5 h-5 text-ink mx-auto mb-2" />
                     {calibrationVotes} verdict{calibrationVotes === 1 ? '' : 's'} recorded. That is enough to
                     rank today's digest.
                   </div>
@@ -6614,7 +6614,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => setSetupStep(3)}
-                    className="inline-flex min-h-11 items-center px-2 -mr-2 font-medium text-[#1c1a17] underline underline-offset-4 transition"
+                    className="inline-flex min-h-11 items-center px-2 -mr-2 font-medium text-ink underline underline-offset-4 transition"
                   >
                     Continue
                   </button>
@@ -6626,7 +6626,7 @@ export default function App() {
               <div className="space-y-4">
                 <div className="p-3 rounded-xl bg-[#e9e1cf] border border-[#ddd2bc] text-xs text-[#3f3a33] space-y-1.5">
                   <div className="flex items-center gap-2 font-medium">
-                    <span className="w-2 h-2 rounded-full bg-[#1c1a17]" />
+                    <span className="w-2 h-2 rounded-full bg-ink" />
                     Built-in semantic engine: on
                   </div>
                   <p className="text-xs text-[#6f675c] leading-relaxed">
@@ -6641,7 +6641,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={finishSetup}
-                    className="w-full px-4 py-2.5 rounded-xl bg-[#1c1a17] text-[#f6f1e7] text-xs font-semibold hover:bg-[#3a352d] transition"
+                    className="w-full px-4 py-2.5 rounded-xl bg-ink text-paper text-xs font-semibold hover:bg-[#3a352d] transition"
                   >
                     Build my digest
                   </button>
@@ -6651,7 +6651,7 @@ export default function App() {
                       finishSetup();
                       setActiveTab('settings');
                     }}
-                    className="w-full px-4 py-2 rounded-xl bg-[#ece4d1] border border-[#ddd2bc] text-xs font-medium text-[#3f3a33] hover:text-[#1c1a17] transition"
+                    className="w-full px-4 py-2 rounded-xl bg-[#ece4d1] border border-[#ddd2bc] text-xs font-medium text-[#3f3a33] hover:text-ink transition"
                   >
                     Connect an AI service for deeper matching (optional)
                   </button>
@@ -6672,7 +6672,7 @@ export default function App() {
 
       {/* OPML Import Modal */}
       {showImportModal && createPortal(
-        <div className="no-sideways fixed inset-0 z-[85] bg-[#1c1a17]/45 backdrop-blur-md flex items-start justify-center p-4 safe-modal overflow-y-auto overscroll-contain">
+        <div className="no-sideways fixed inset-0 z-[85] bg-ink/45 backdrop-blur-md flex items-start justify-center p-4 safe-modal overflow-y-auto overscroll-contain">
           <div
             ref={importOverlayRef}
             role="dialog"
@@ -6681,8 +6681,8 @@ export default function App() {
             className="w-full max-w-lg my-auto rounded-3xl bg-[#ece4d1] border border-[#ddd2bc] p-6 space-y-4"
           >
             <div className="flex items-center justify-between">
-              <h3 id="opml-import-title" className="text-lg font-semibold text-[#1c1a17]">Import Subscription List (OPML)</h3>
-              <button type="button" onClick={() => setShowImportModal(false)} title="Close" aria-label="Close the OPML import form" className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-[#6f675c] hover:text-[#1c1a17] transition">
+              <h3 id="opml-import-title" className="text-lg font-semibold text-ink">Import Subscription List (OPML)</h3>
+              <button type="button" onClick={() => setShowImportModal(false)} title="Close" aria-label="Close the OPML import form" className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-[#6f675c] hover:text-ink transition">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -6729,11 +6729,11 @@ export default function App() {
               }}
               className={`rounded-2xl border-2 border-dashed p-5 text-center cursor-pointer transition ${
                 isDraggingOpml
-                  ? 'border-[#1c1a17] bg-[#ece4d1]'
-                  : 'border-[#d3c7ae] bg-[#e9e1cf] hover:border-[#1c1a17] hover:bg-[#f6f1e7]'
+                  ? 'border-ink bg-[#ece4d1]'
+                  : 'border-[#d3c7ae] bg-[#e9e1cf] hover:border-ink hover:bg-paper'
               }`}
             >
-              <Upload className="w-6 h-6 text-[#1c1a17] mx-auto mb-2" />
+              <Upload className="w-6 h-6 text-ink mx-auto mb-2" />
               <div className="text-xs font-medium text-[#3f3a33]">
                 {importFileName ? `Selected: ${importFileName}` : 'Choose an OPML / XML file or drop it here'}
               </div>
@@ -6752,12 +6752,12 @@ export default function App() {
                 placeholder="<?xml version='1.0' encoding='UTF-8'?><opml>...</opml>"
                 value={importText}
                 onChange={e => setImportText(e.target.value)}
-                className="w-full rounded-xl bg-[#f6f1e7] border border-[#ddd2bc] p-3 text-xs text-[#3f3a33] font-mono focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8a5a24]/50 focus-visible:ring-offset-2 focus-visible:ring-offset-[#f6f1e7] focus:border-[#8a5a24]"
+                className="w-full rounded-xl bg-paper border border-[#ddd2bc] p-3 text-xs text-[#3f3a33] font-mono focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8a5a24]/50 focus-visible:ring-offset-2 focus-visible:ring-offset-paper focus:border-[#8a5a24]"
               />
             </div>
 
             {pendingImportText && (
-              <div className="p-3.5 rounded-xl bg-[#ece4d1] border border-[#c9bc9f] text-[#1c1a17] text-xs space-y-2.5">
+              <div className="p-3.5 rounded-xl bg-[#ece4d1] border border-rule text-ink text-xs space-y-2.5">
                 <p className="leading-relaxed">
                   You already follow {sources.length} {sources.length === 1 ? 'source' : 'sources'}. This adds only
                   the feeds in the file that are not in your list yet; nothing already here is removed.
@@ -6770,14 +6770,14 @@ export default function App() {
                       setPendingImportText(null);
                       void processOpmlText(text, { skipConfirm: true });
                     }}
-                    className="min-h-11 rounded-xl bg-[#1c1a17] px-3 font-semibold text-[#f6f1e7] transition hover:bg-[#3a352d]"
+                    className="min-h-11 rounded-xl bg-ink px-3 font-semibold text-paper transition hover:bg-[#3a352d]"
                   >
                     Add the new feeds
                   </button>
                   <button
                     type="button"
                     onClick={() => setPendingImportText(null)}
-                    className="min-h-11 rounded-xl border border-[#c9bc9f] px-3 font-medium text-[#1c1a17] transition hover:bg-[#1c1a17]/10"
+                    className="min-h-11 rounded-xl border border-rule px-3 font-medium text-ink transition hover:bg-ink/10"
                   >
                     Cancel
                   </button>
@@ -6786,23 +6786,23 @@ export default function App() {
             )}
 
             {importError && (
-              <div className="p-3 rounded-xl bg-[#ece4d1] border border-[#c9bc9f] text-[#1c1a17] text-xs flex items-start gap-2">
-                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-[#1c1a17]" />
+              <div className="p-3 rounded-xl bg-[#ece4d1] border border-rule text-ink text-xs flex items-start gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-ink" />
                 <span>{importError}</span>
               </div>
             )}
 
             {importResult && (
-              <div className="p-3.5 rounded-xl bg-[#ece4d1] border border-[#c9bc9f] text-[#1c1a17] text-xs space-y-2">
+              <div className="p-3.5 rounded-xl bg-[#ece4d1] border border-rule text-ink text-xs space-y-2">
                 <div className="font-medium">
                   Added {importResult.totalImported} {importResult.totalImported === 1 ? 'feed' : 'feeds'}
                   {importResult.duplicates ? ` · ${importResult.duplicates} already in your list` : ''}
                   {importResult.unread && importResult.unread.length > 0 ? ` · ${importResult.unread.length} could not be read` : ''}.
                 </div>
                 {importResult.unread && importResult.unread.length > 0 && (
-                  <div className="space-y-1 border-t border-[#c9bc9f] pt-2">
+                  <div className="space-y-1 border-t border-rule pt-2">
                     <div className="font-medium">Not added — the News Curator could not read these feeds</div>
-                    <ul className="space-y-1 text-xs text-[#1c1a17]">
+                    <ul className="space-y-1 text-xs text-ink">
                       {importResult.unread.map((f, idx) => (
                         <li key={idx}>
                           {f.title}: {explainFeedFailure(f.reason).summary}
@@ -6812,7 +6812,7 @@ export default function App() {
                   </div>
                 )}
                 {importResult.failures && importResult.failures.length > 0 && (
-                  <ul className="space-y-1 text-xs text-[#1c1a17] border-t border-[#c9bc9f] pt-2">
+                  <ul className="space-y-1 text-xs text-ink border-t border-rule pt-2">
                     {importResult.failures.map((f, idx) => (
                       <li key={idx}>
                         {f.title}: {f.reason}
@@ -6835,7 +6835,7 @@ export default function App() {
                 type="button"
                 disabled={isImportingOpml || !importText.trim()}
                 onClick={handleImportOPML}
-                className="px-4 py-2 text-xs font-medium rounded-xl bg-[#1c1a17] text-[#f6f1e7] font-semibold hover:bg-[#3a352d] transition disabled:opacity-50"
+                className="px-4 py-2 text-xs font-medium rounded-xl bg-ink text-paper font-semibold hover:bg-[#3a352d] transition disabled:opacity-50"
               >
                 {isImportingOpml ? 'Importing...' : 'Process Import'}
               </button>
@@ -6853,7 +6853,7 @@ export default function App() {
           role="dialog"
           aria-modal="true"
           aria-labelledby="other-reports-title"
-          className="fixed inset-0 z-[95] flex items-end justify-center bg-[#1c1a17]/45 backdrop-blur-md sm:items-center"
+          className="fixed inset-0 z-[95] flex items-end justify-center bg-ink/45 backdrop-blur-md sm:items-center"
           onClick={() => setOtherReportsView(null)}
         >
           <div
@@ -6863,7 +6863,7 @@ export default function App() {
           >
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <h3 id="other-reports-title" className="text-base font-semibold text-[#1c1a17]">
+                <h3 id="other-reports-title" className="text-base font-semibold text-ink">
                   Also reported by
                 </h3>
                 <p className="mt-0.5 line-clamp-2 text-xs text-[#6f675c]">{otherReportsView.headline}</p>
@@ -6872,7 +6872,7 @@ export default function App() {
                 type="button"
                 onClick={() => setOtherReportsView(null)}
                 aria-label="Close the other versions"
-                className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg text-[#6f675c] transition hover:text-[#1c1a17]"
+                className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg text-[#6f675c] transition hover:text-ink"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -6889,10 +6889,10 @@ export default function App() {
                       handleExternalClick(event, report.url);
                       showToast('Opening original');
                     }}
-                    className="flex min-h-11 items-start gap-2 py-2.5 transition hover:text-[#1c1a17]"
+                    className="flex min-h-11 items-start gap-2 py-2.5 transition hover:text-ink"
                   >
                     <span className="min-w-0 flex-1">
-                      <span className="block text-sm leading-snug text-[#1c1a17]">
+                      <span className="block text-sm leading-snug text-ink">
                         {report.title || 'Read their report'}
                       </span>
                       <span className="mt-0.5 block text-xs text-[#6f675c]">
@@ -6920,7 +6920,7 @@ export default function App() {
           role="dialog"
           aria-modal="true"
           aria-labelledby="digest-settings-title"
-          className="fixed inset-0 z-[90] bg-[#1c1a17]/45 backdrop-blur-md flex items-end sm:items-center justify-center"
+          className="fixed inset-0 z-[90] bg-ink/45 backdrop-blur-md flex items-end sm:items-center justify-center"
           onClick={() => setShowDigestSettings(false)}
         >
           <div
@@ -6929,14 +6929,14 @@ export default function App() {
           >
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h3 id="digest-settings-title" className="text-base font-semibold text-[#1c1a17]">{editionSheetTitle}</h3>
+                <h3 id="digest-settings-title" className="text-base font-semibold text-ink">{editionSheetTitle}</h3>
                 <p className="text-xs text-[#6f675c] mt-0.5">How long it is, and how far it wanders.</p>
               </div>
               <button
                 type="button"
                 onClick={() => setShowDigestSettings(false)}
                 aria-label="Close edition settings"
-                className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-[#6f675c] hover:text-[#1c1a17] transition"
+                className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-[#6f675c] hover:text-ink transition"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -6950,7 +6950,7 @@ export default function App() {
             <div>
               <label htmlFor="serendipity-slider" className="flex items-baseline justify-between text-xs font-medium text-[#3f3a33]">
                 <span>Serendipity</span>
-                <span className="font-semibold text-[#1c1a17] tabular-nums">{serendipityDial}%</span>
+                <span className="font-semibold text-ink tabular-nums">{serendipityDial}%</span>
               </label>
               <input
                 id="serendipity-slider"
@@ -6968,7 +6968,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => setShowDigestSettings(false)}
-              className="w-full min-h-11 rounded-xl bg-[#1c1a17] text-sm font-semibold text-[#f6f1e7] transition hover:bg-[#3a352d]"
+              className="w-full min-h-11 rounded-xl bg-ink text-sm font-semibold text-paper transition hover:bg-[#3a352d]"
             >
               Done
             </button>

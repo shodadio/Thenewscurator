@@ -44,7 +44,7 @@ export function DigestEmptyState({
       aria-labelledby={headingId}
       className="animate-fade-in paper-rule py-10 text-center"
     >
-      <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full border border-[#c9bc9f] bg-[#ece4d1]">
+      <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full border border-rule bg-[#ece4d1]">
         {isMuted ? (
           <EyeOff className="h-5 w-5 text-[#6f675c]" />
         ) : mode === 'unavailable' ? (
@@ -57,7 +57,7 @@ export function DigestEmptyState({
       </div>
 
       <div role="status">
-        <h3 id={headingId} className="font-serif text-base font-semibold tracking-tight text-[#1c1a17]">
+        <h3 id={headingId} className="font-serif text-base font-semibold tracking-tight text-ink">
           {copy.heading}
         </h3>
         <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-[#6f675c]">
@@ -70,7 +70,7 @@ export function DigestEmptyState({
           <button
             type="button"
             onClick={onRestoreMuted}
-            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#1c1a17] px-4 text-sm font-semibold text-[#f6f1e7] border border-[#1c1a17] transition hover:bg-[#3a352d]"
+            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-ink px-4 text-sm font-semibold text-paper border border-ink transition hover:bg-[#3a352d]"
           >
             <RotateCcw className="h-4 w-4" />
             <span>{copy.restoreLabel}</span>
@@ -80,7 +80,7 @@ export function DigestEmptyState({
           <button
             type="button"
             onClick={onBrowseFeeds}
-            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#c9bc9f] px-4 text-sm font-medium text-[#1c1a17] transition hover:border-[#1c1a17]"
+            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-rule px-4 text-sm font-medium text-ink transition hover:border-ink"
           >
             <Rss className="h-4 w-4" />
             <span>Browse older stories in Feeds</span>
@@ -91,7 +91,7 @@ export function DigestEmptyState({
       <button
         type="button"
         onClick={onManageSources}
-        className="mt-4 min-h-11 text-xs text-[#6f675c] underline underline-offset-2 transition hover:text-[#1c1a17]"
+        className="mt-4 min-h-11 text-xs text-[#6f675c] underline underline-offset-2 transition hover:text-ink"
       >
         {manageLabel}
       </button>
