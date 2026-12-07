@@ -202,7 +202,7 @@ Curation can also be handed to a chat provider (OpenAI-compatible, Anthropic, or
 └────────────────────────────────┴────────────────────────────────┘
 ```
 
-There is no database and no accounts. The server is stateless apart from in-memory caches (feeds 5 minutes, favicons 7 days, article text 24 hours) and an optional `usage-stats.json` spend tally.
+There is no database and no accounts. The server is stateless apart from in-memory caches (feeds and the GitHub `main` check 5 minutes, article text 24 hours, source blurbs 12 hours, bylines and favicons 7 days) and an optional `usage-stats.json` spend tally.
 
 ---
 
