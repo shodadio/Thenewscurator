@@ -17,7 +17,6 @@ export interface WeeklyReadingItem {
   minutesSpent: number;
   completedAt: number; // timestamp
   url?: string;
-  avatar?: string;
 }
 
 interface WeeklyReviewModalProps {
@@ -309,7 +308,7 @@ export function WeeklyReviewModal({
                       {d.minutes}m
                     </span>
                     <div 
-                      className={`w-full max-w-[28px] rounded-t-lg transition-all ${
+                      className={`w-full max-w-[28px] rounded-t-lg ${
                         isPeak
                           ? 'bg-ink'
                           : 'bg-ink/55'
@@ -340,7 +339,7 @@ export function WeeklyReviewModal({
                 return (
                   <div
                     key={top.topic}
-                    className={`${shadeFor(idx)} rounded-full transition-all`}
+                    className={`${shadeFor(idx)} rounded-full`}
                     style={{ width: `${top.pct}%` }}
                     title={`${top.topic}: ${top.minutes}m (${top.pct}%)`}
                   />
