@@ -497,6 +497,34 @@ test('a chart the piece carries reaches the reader as a picture', () => {
   assert.equal(isImageBlock(body.split('\n\n')[1]), true);
 });
 
+test('a responsive picture is drawn from the widest rendition the page offers', () => {
+  // A page that puts a small copy in `src` and the real sizes in `srcset` gave the reader a soft
+  // frame; the list the page itself publishes is the better answer.
+  const body = htmlToReadableText([
+    '<p>Real article text.</p>',
+    '<figure><img src="https://cdn.example.com/photo-240.jpg"',
+    ' srcset="https://cdn.example.com/photo-480.jpg 480w, https://cdn.example.com/photo-1200.jpg 1200w"',
+    ' alt="A portrait" width="240" height="160"></figure>',
+    '<p>Real article text continues.</p>',
+  ].join(''));
+  assert.equal(body, 'Real article text.\n\n![A portrait](https://cdn.example.com/photo-1200.jpg)\n\nReal article text continues.');
+});
+
+test('a src that is already the widest copy is kept, and a lazy picture reads data-srcset', () => {
+  const wide = htmlToReadableText(
+    '<p>Text.</p><img src="https://cdn.example.com/photo-2048.jpg" srcset="https://cdn.example.com/photo-976.jpg 976w" alt="Wide">',
+  );
+  assert.equal(wide, 'Text.\n\n![Wide](https://cdn.example.com/photo-2048.jpg)');
+
+  const lazy = htmlToReadableText([
+    '<p>Text.</p>',
+    '<img src="data:image/gif;base64,R0lGOD" data-src="https://cdn.example.com/chart-300.jpg"',
+    ' data-srcset="https://cdn.example.com/chart-300.jpg 300w, https://cdn.example.com/chart-1000.jpg 1000w"',
+    ' alt="Chart" width="600" height="400">',
+  ].join(''));
+  assert.equal(lazy, 'Text.\n\n![Chart](https://cdn.example.com/chart-1000.jpg)');
+});
+
 test('a heading, a list and a quotation keep their roles in a stored body', () => {
   const body = htmlToReadableText([
     '<h2>The setup</h2>',

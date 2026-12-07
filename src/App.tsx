@@ -124,7 +124,7 @@ import {
 import { ARTICLE_BODY_BATCH, readArticleBodies } from './lib/articleBodies';
 import { registerListeningCommands, setListeningPiece, type ListeningCommands } from './lib/mediaSession';
 import { ARTICLE_BODY_CLEANER_VERSION, articleLooksIncomplete, articleNeedsBodyRefresh, blockMarker, decodeEntities, leadOpeningParagraph, stripMarkdownBlocks, stripMarkdownSyntax, trimSummaryFurniture } from '../lib/markup';
-import { samePicture, withBiggestLeadPicture, withPictureDecoded } from '../lib/pictureUrls';
+import { leadPictureUrl, samePicture, withBiggestLeadPicture, withPictureDecoded } from '../lib/pictureUrls';
 import { buildArticleParagraphs, linkifyParagraph, openingParagraph, parseImageBlock, parseTableBlock, webUrlHref } from '../lib/readerProse';
 
 // One-click provider addresses: the popular OpenAI-compatible services, so a working setup
@@ -4899,7 +4899,10 @@ export default function App() {
                   return (
                     <figure key={idx} className="reader-body-figure font-sans">
                       <img
-                        src={picture.url}
+                        // A picture the page named at a thumbnail size is asked for at the column
+                        // size instead, so the piece's own photograph is drawn sharp rather than
+                        // stretched from 240 pixels.
+                        src={leadPictureUrl(picture.url)}
                         alt={picture.alt}
                         loading="lazy"
                         decoding="async"

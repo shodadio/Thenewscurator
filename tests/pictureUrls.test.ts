@@ -227,6 +227,37 @@ test('a page\u2019s 4K copy of the feed\u2019s thumbnail is the same photograph'
   assert.equal(folded.fullText, 'The first line of the piece.\n\nThe rest of the piece.');
 });
 
+test('a publisher that renders its own column widths is one photograph', () => {
+  // Taken from live BBC pages: the feed leads with the 1024-pixel copy and the page's figure
+  // names whatever width its column had — 812 for one story, 936 for the next. None of those
+  // numbers is a size a list can hold, and the reader drew the photograph twice because of it.
+  const at = (width: number) => `https://ichef.bbci.co.uk/ace/standard/${width}/cpsprodpb/0b66/live/lead.jpg`;
+  for (const width of [812, 936, 1104, 1176, 1408, 1800]) {
+    assert.equal(pictureIdentity(at(width)), pictureIdentity(at(1024)), `${width} is a rendition, not part of the identity`);
+    assert.equal(declaredPictureWidth(at(width)), width, `${width} is read back as the width it names`);
+  }
+  assert.equal(samePicture(at(812), at(1024)), true);
+
+  const folded = withBiggestLeadPicture({
+    bannerImage: at(1024),
+    fullText: `The first line of the piece.\n\n![A crowd](${at(812)})\n\nThe rest of the piece.`,
+  });
+  assert.equal(folded.fullText, 'The first line of the piece.\n\nThe rest of the piece.', 'the body no longer draws the lead');
+
+  // A year in the path is a date, not a width, and two years are two different addresses.
+  assert.notEqual(
+    pictureIdentity('https://cdn.example/news/2024/12/lead.jpg'),
+    pictureIdentity('https://cdn.example/news/2025/12/lead.jpg'),
+  );
+  assert.equal(declaredPictureWidth('https://cdn.example/news/2024/12/lead.jpg'), 0);
+
+  // A number after a word that is no size slot is an id and stays part of the picture.
+  assert.notEqual(
+    pictureIdentity('https://cdn.example/media/812/lead.jpg'),
+    pictureIdentity('https://cdn.example/media/936/lead.jpg'),
+  );
+});
+
 test('the largest renditions a page serves name a size, not part of the picture', () => {
   const at = (width: number) => `https://ichef.bbci.co.uk/ace/standard/${width}/cpsprodpb/0b66/live/lead.jpg`;
   for (const width of [240, 976, 1600, 1920, 2160, 2560, 2880, 3840, 4096, 5120]) {
