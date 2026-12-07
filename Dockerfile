@@ -20,8 +20,6 @@ ARG GIT_COMMIT=""
 ARG GITHUB_SHA=""
 ARG COMMIT_SHA=""
 ARG SOURCE_VERSION=""
-ARG RENDER_GIT_COMMIT=""
-ARG RAILWAY_GIT_COMMIT_SHA=""
 ENV SOURCE_COMMIT=$SOURCE_COMMIT
 ENV SOURCE_BUILD_ID=$SOURCE_BUILD_ID
 
@@ -38,7 +36,7 @@ COPY . .
 # argument would otherwise fall back to a snapshot id and never name the commit it is running.
 RUN set -eu; \
     commit=""; \
-    for candidate in "${SOURCE_COMMIT}" "${GIT_COMMIT}" "${GITHUB_SHA}" "${COMMIT_SHA}" "${SOURCE_VERSION}" "${RENDER_GIT_COMMIT}" "${RAILWAY_GIT_COMMIT_SHA}"; do \
+    for candidate in "${SOURCE_COMMIT}" "${GIT_COMMIT}" "${GITHUB_SHA}" "${COMMIT_SHA}" "${SOURCE_VERSION}"; do \
       if [ -z "$commit" ] && printf '%s' "$candidate" | grep -Eq '^[0-9a-fA-F]{40}$'; then commit="$candidate"; fi; \
     done; \
     if [ -z "$commit" ] && [ -e .git ]; then commit="$(bun scripts/git-commit.ts || true)"; fi; \
