@@ -1,4 +1,3 @@
-import React from 'react';
 import { ThumbsDown, ThumbsUp } from 'lucide-react';
 
 interface FeedbackActionsProps {

@@ -2,16 +2,15 @@ import { retryTransientStatus } from '../lib/serviceStatus';
 
 import React, { useState, useEffect } from 'react';
 import { 
-  Bookmark, Rss, RefreshCw, Check, CheckCheck, Plus, Trash2, 
-  Download, Upload, Sliders, ExternalLink, ArrowLeft, Sparkles,
-  AlertCircle, Info, CircleCheck, TriangleAlert, X, Home, Library,
-  ThumbsUp, ThumbsDown, Search, Globe, Volume2, Play, Pause, Square, Headphones,
-  RotateCcw, BarChart3, ArrowRight, ChevronDown, Activity, LoaderCircle, CalendarDays,
-  HardDrive, Tags, GraduationCap, ScanLine, Settings
+  Bookmark, Rss, RefreshCw, Check, Plus, 
+  Upload, Sliders, ExternalLink, ArrowLeft,
+  AlertCircle, Info, CircleCheck, X, Home, Library,
+  ThumbsUp, ThumbsDown, Play, Pause, Square, Headphones,
+  RotateCcw, ArrowRight, ChevronDown, LoaderCircle,
+  ScanLine, Settings
 } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { focusableWithin, trapTabKey } from './overlayFocus';
-import { CuratorMark } from './components/CuratorLogo';
 import { WeeklyReviewModal, WeeklyReadingItem } from './components/WeeklyReviewModal';
 import { ConfirmSheet } from './components/ConfirmSheet';
 import {
@@ -22,9 +21,6 @@ import {
   type Confirmation,
 } from '../lib/confirmActions';
 import { readWeeklyHistory, summarizeWeek } from '../lib/weeklyReview';
-import { InterestsEditor } from './components/InterestsEditor';
-import { ProviderTestButton } from './components/ProviderTestButton';
-import { ModelField } from './components/ModelField';
 import { FeedbackActions } from './components/FeedbackActions';
 import { DigestEmptyState } from './components/DigestEmptyState';
 import { BUILD_FAILED, BUILD_STARTING, BUILD_STOPPED, buildFinishedAnnouncement } from '../lib/buildAnnouncement';
@@ -34,21 +30,16 @@ import { SourcesScreen } from './screens/SourcesScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
 import { FeedsScreen } from './screens/FeedsScreen';
 import type { DigestItem, DiscoveredSource, ReadingSignals, SemanticFeedbackItem, SemanticSummary, SourceItem, UsageStats } from './types';
-import { LIST_PAGE_SIZE } from './paging';
 import { snapToDose } from '../lib/digestDose';
 import { todayEdition } from '../lib/editionPlacement';
 import { DoseRow } from './components/DoseRow';
 import { displayFolder, normalizeCategoryLabels, sourceLabel } from '../lib/sourceLabels';
 import { feedCountsByCategory, withoutCategoryEverywhere } from '../lib/categoryRemoval';
 import { sourceLabelFor, sourceLabelsFor } from '../lib/sourceLabels';
-import { SettingsSection } from './components/SettingsSection';
-import { SourceDescription } from './components/SourceDescription';
-import { SourceFeedLink } from './components/SourceFeedLink';
 import { StoryVideo } from './components/StoryVideo';
 import { StoryWhyDetail } from './components/StoryWhyDetail';
 import { NewBuildPrompt } from './components/NewBuildPrompt';
-import { BuildIdentity } from './components/BuildIdentity';
-import { readVideoEmbed, type VideoEmbed } from '../lib/videoEmbed';
+import { readVideoEmbed } from '../lib/videoEmbed';
 import { loadInterests, saveInterests, emptyInterests, suggestionsFromFolders, TAXONOMY_NOTE, type InterestSet } from './interests';
 import { clearAppData, safeGetItem, safeSetItem, safeSetJson, subscribeToStorageFailures, downloadAppData, readAppData, type StorageFailure } from './storage';
 import { useAutoBackup, exportBackupToFolder, canExportToFolder } from './useAutoBackup';
@@ -132,11 +123,9 @@ import {
 } from '../lib/readAloud';
 import { ARTICLE_BODY_BATCH, readArticleBodies } from './lib/articleBodies';
 import { registerListeningCommands, setListeningPiece, type ListeningCommands } from './lib/mediaSession';
-import { ReadAloudSettings } from './components/ReadAloudSettings';
 import { ARTICLE_BODY_CLEANER_VERSION, articleLooksIncomplete, articleNeedsBodyRefresh, blockMarker, decodeEntities, leadOpeningParagraph, stripMarkdownBlocks, stripMarkdownSyntax, trimSummaryFurniture } from '../lib/markup';
 import { samePicture, withBiggestLeadPicture, withPictureDecoded } from '../lib/pictureUrls';
 import { buildArticleParagraphs, linkifyParagraph, openingParagraph, parseImageBlock, parseTableBlock, webUrlHref } from '../lib/readerProse';
-import { bucketLine, formatGbp, formatUsd, monthTokensLine, rateNote, type UsageBucketView } from '../lib/usageView';
 
 // One-click provider addresses: the popular OpenAI-compatible services, so a working setup
 // starts with a name and a key rather than a copied URL and a guessed model ID.
@@ -1813,7 +1802,6 @@ export default function App() {
     if (sourceId) {
       if (!readSourceIds.includes(sourceId)) {
         setReadSourceIds(prev => [...prev, sourceId]);
-        const matched = sources.find(s => s.id === sourceId);
         showToast('Marked updates as read');
       }
     } else if (sourceTitle && sourceTitle !== 'all') {
@@ -4212,9 +4200,6 @@ export default function App() {
 
   // Pieces whose stored body came from an older cleaner, which the Saved header upgrades in one pass.
   const staleSavedCount = savedArticles.filter(articleNeedsBodyRefresh).length;
-  const linkRefreshPercent = linkRefreshProgress && linkRefreshProgress.total > 0
-    ? Math.round((linkRefreshProgress.done / linkRefreshProgress.total) * 100)
-    : 0;
   const savedDigestItems = [
     ...savedArticles,
     ...digest.filter(d => savedIds.includes(d.id) && !savedArticles.some(s => s.id === d.id)),

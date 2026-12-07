@@ -13,5 +13,8 @@ artifacts/
 # Server-side usage tally written at runtime
 usage-stats.json
 
+# The dev server's recorded process id, written beside its log when one is started here
+.dev.pid
+
 # The one-clip speech probe's output
 probe-gemini-tts.wav
