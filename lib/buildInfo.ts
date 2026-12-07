@@ -12,25 +12,11 @@ export const BUILD_INFO_FILE = 'build-info.json';
 export { DEFAULT_REPO };
 
 // The first non-empty value names the commit supplied by a build host. SOURCE_COMMIT remains the
-// documented override; full commit hashes are retained in build-info.json.
+// documented override; full commit hashes are retained in build-info.json. Only the hosts this
+// repository is built on are listed: GitHub Actions, the Docker build, and generic CI.
 export const commitEnvNames = [
   'SOURCE_COMMIT',         // Docker --build-arg, the documented override
   'GITHUB_SHA',            // GitHub Actions
-  'CI_COMMIT_SHA',         // GitLab CI
-  'COMMIT_SHA',            // Cloud Build
-  'SHORT_SHA',             // Cloud Build
-  'COMMIT_REF',            // Netlify
-  'VERCEL_GIT_COMMIT_SHA', // Vercel
-  'RENDER_GIT_COMMIT',     // Render
-  'RAILWAY_GIT_COMMIT_SHA',// Railway
-  'CF_PAGES_COMMIT_SHA',   // Cloudflare Pages
-  'WORKERS_CI_COMMIT_SHA', // Cloudflare Workers Builds
-  'HEROKU_SLUG_COMMIT',    // Heroku
-  'BITBUCKET_COMMIT',      // Bitbucket Pipelines
-  'CIRCLE_SHA1',           // CircleCI
-  'TRAVIS_COMMIT',         // Travis CI
-  'BUILDKITE_COMMIT',      // Buildkite
-  'DRONE_COMMIT_SHA',      // Drone
   'GIT_COMMIT',            // generic CI
   'GIT_COMMIT_SHA',        // generic CI
 ] as const;

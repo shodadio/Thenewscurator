@@ -11,10 +11,9 @@ artifacts
 usage-stats.json
 
 # Never read by the build and never served by the runtime: the repository's own documentation
-# (including the README screenshots), the test suite, the agent's skills and the standalone tools
-# page. Shipping them only grew the image and the build context.
+# (including the README screenshots), the test suite and the agent's skills. Shipping them only
+# grew the image and the build context.
 **/*.md
 tests
-tools
 .claude
 docs
