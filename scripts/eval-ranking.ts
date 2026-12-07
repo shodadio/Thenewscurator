@@ -85,7 +85,7 @@ const stubHeavyPrecision =
 // disappear — every story from any of the three is labelled relevant, so that number stays at 100%
 // while the edition quietly drops a subject. This counts how many of the three hold at least one
 // place, first in today's edition, then with the reader at the full 40-vote budget: the case
-// scripts/probe-vote-cap.ts measured, where 28 further votes on one broad subject evict nothing yet
+// a one-off probe measured, where 28 further votes on one broad subject evict nothing yet
 // cost the smallest subject its only card. That measured 2 of 3 at the budget until the edition began
 // dividing its places between the shelves the reader follows; it now holds all three, so both floors
 // are three. A change that costs any subject its place fails the run.
