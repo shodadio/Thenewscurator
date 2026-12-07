@@ -48,10 +48,16 @@ RUN set -eu; \
 FROM mirror.gcr.io/library/node:22-slim
 
 WORKDIR /app
-COPY --from=build /app ./
+# The tree belongs to the image's own unprivileged user, not to root. The app writes exactly one
+# thing while it runs — its optional spend tally, beside the code in /app — and the tally is
+# best-effort, so owning the tree is what keeps that working without a writable volume.
+COPY --from=build --chown=node:node /app ./
 
 ENV NODE_ENV=production
 ENV PORT=8080
 EXPOSE 8080
+
+# Everything above this line runs at build time as root; from here the server itself does not.
+USER node
 
 CMD ["npx", "tsx", "server.ts"]
