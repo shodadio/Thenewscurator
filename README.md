@@ -295,7 +295,7 @@ The remaining routes follow the same shape: a JSON body, a JSON answer, `200` ev
 
 ### Prerequisites
 
-- **Bun** 1.1 or newer. The committed `bun.lock` is the authoritative lockfile.
+- **Bun** 1.4.4 — the version CI and the container image pin. The committed `bun.lock` is the authoritative lockfile; there is no npm lockfile here.
 - **Node.js 22** — the runtime the container ships (`node:22-slim`). The server itself runs through `tsx`, so development needs no build step.
 - *Optional:* an AI provider key entered in Settings, a `GEMINI_API_KEY` on the server (spent only when `ALLOW_SERVER_KEY=1`), or an `APIFY_TOKEN` for web search through Apify. None are required — the deterministic engine and the built-in directory work without them.
 
