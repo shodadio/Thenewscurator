@@ -509,6 +509,13 @@ body {
   background-color: var(--reader-track);
 }
 
+/* A picture inside the piece keeps the paragraph rhythm above and below it. Without it the image
+   sat flush against the sentence it followed and against the picture below it, which reads as one
+   unbroken block. */
+.reader-body-figure {
+  margin: 1.45em 0;
+}
+
 /* A picture inside the piece is shown whole rather than cropped to a band: a chart's edges and
    labels are the point, so the image keeps its own proportion. */
 .reader-body-figure img {

@@ -616,6 +616,50 @@ const pictureIsTiny = (tag: string): boolean => {
     (Number.isFinite(height) && height > 0 && height < 64);
 };
 
+// The width an address names for one of its renditions: a query, a compound path segment or a
+// plain one. Only the choice between two addresses of the same picture hangs on it, so a wrong
+// guess costs a smaller copy, never a missing picture.
+const pictureWidthInAddress = (url: string): number => {
+  const query = url.match(/[?&](?:width|w)=(\d+)/i);
+  if (query) return Number(query[1]);
+  let width = 0;
+  for (const segment of url.split(/[/?#]/)) {
+    const named = segment.match(/^(\d{2,5})(?:x\d{2,5}!?)?$/i);
+    if (named) width = Math.max(width, Number(named[1]));
+  }
+  // A file named for its size names it too: "photo-1200.jpg", "chart_800x600.png".
+  const inName = url.match(/(?:^|[-_.])(\d{2,5})(?:x\d{2,5})?(?=\.[a-z]{2,4}(?:[?#]|$))/i);
+  if (inName) width = Math.max(width, Number(inName[1]));
+  return width;
+};
+
+// A copy narrower than this cannot fill the reader's column even on a phone, so it is no answer
+// when the address in `src` states no size at all.
+const COLUMN_PICTURE_WIDTH = 640;
+
+// A responsive page hands over a small placeholder in `src` and the real renditions in `srcset`;
+// drawn across the reader's column, the placeholder is the soft frame a reader complains about.
+// The widest rendition the tag offers is used instead, unless `src` is wider still.
+const widestSrcsetAddress = (tag: string): string => {
+  const value = ['data-srcset', 'srcset']
+    .map(name => imageAttribute(tag, name))
+    .find(candidate => candidate.length > 0) ?? '';
+  if (!value) return '';
+  let widest = '';
+  let widestWidth = 0;
+  for (const entry of value.split(',')) {
+    const [url, descriptor = ''] = entry.trim().split(/\s+/);
+    if (!url || !/^https?:\/\//i.test(url)) continue;
+    const declared = descriptor.match(/^(\d+)w$/i);
+    const width = declared ? Number(declared[1]) : pictureWidthInAddress(url);
+    if (width > widestWidth) {
+      widest = url;
+      widestWidth = width;
+    }
+  }
+  return widest;
+};
+
 /** A picture tag as a Markdown image marker, or nothing when it is not a picture to show. */
 export const imageMarkdownFromTag = (tag: string): string => {
   if (/\baria-hidden\s*=\s*["']true["']/i.test(tag)) return '';
@@ -624,7 +668,15 @@ export const imageMarkdownFromTag = (tag: string): string => {
     .map(name => imageAttribute(tag, name))
     .find(value => /^https?:\/\//i.test(value)) ?? '';
   if (!source || pictureDebris.test(source) || pictureIsTiny(tag)) return '';
-  const url = source.replace(/\(/g, '%28').replace(/\)/g, '%29');
+  // The page's own list of renditions beats the one address it put in `src`, when it is wider.
+  const sharper = widestSrcsetAddress(tag);
+  const sharperWidth = sharper ? pictureWidthInAddress(sharper) : 0;
+  const sourceWidth = pictureWidthInAddress(source);
+  const chosen = !sharperWidth || (sourceWidth ? sharperWidth <= sourceWidth : sharperWidth < COLUMN_PICTURE_WIDTH)
+    ? source
+    : sharper;
+  if (pictureDebris.test(chosen)) return '';
+  const url = chosen.replace(/\(/g, '%28').replace(/\)/g, '%29');
   const alt = imageAttribute(tag, 'alt')
     .replace(/<[^>]+>/g, ' ')
     .replace(/[[\]|]/g, ' ')

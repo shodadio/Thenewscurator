@@ -84,13 +84,36 @@ const RENDITION_WIDTHS = new Set([
 // A compound segment ("599x399!") is a rendition written with its height; no id has that shape.
 const COMPOUND_SIZE_SEGMENT = /^(\d{2,5})x\d{2,5}!?$/i;
 
-/** The width a path segment names for a rendition, or 0 when the segment is not a rendition. */
-const segmentWidth = (segment: string): number => {
+// The widest copy a page serves, for the size slot rule below.
+const WIDEST_RENDITION = 7680;
+
+// The word a publisher puts in front of a rendition's width. A page that renders its column at
+// whatever width the layout gives it names a size no list can hold — the BBC writes
+// `standard/812`, then `standard/936`, then `standard/1408` for one photograph — so the number
+// after one of these words is read as the rendition. A year, an article id or a hash sits after
+// no such word, which is what keeps it part of the picture's identity.
+const RENDITION_SLOT_WORDS = new Set([
+  'standard', 'news', 'ace', 'resize', 'resized', 'width', 'w', 'size', 'thumb', 'thumbnail',
+  'crop', 'small', 'medium', 'large',
+]);
+
+// A number in a size slot is a width, not a date: `/news/2024/12/…` names a year and a month.
+const looksLikeAYear = (number: number): boolean => number >= 1900 && number <= 2100;
+
+/**
+ * The width a path segment names for a rendition, or 0 when the segment is not a rendition.
+ *
+ * `before` is the segment in front of it: the only way to tell a size slot from an id.
+ */
+const segmentWidth = (segment: string, before = ''): number => {
   const compound = segment.match(COMPOUND_SIZE_SEGMENT);
   if (compound) return Number(compound[1]);
   if (!/^\d{1,5}$/.test(segment)) return 0;
   const width = Number(segment);
-  return RENDITION_WIDTHS.has(width) ? width : 0;
+  if (RENDITION_WIDTHS.has(width)) return width;
+  if (width >= 100 && width <= WIDEST_RENDITION && !looksLikeAYear(width) &&
+    RENDITION_SLOT_WORDS.has(before.toLowerCase())) return width;
+  return 0;
 };
 
 // A resizing proxy does not serve the file at its own address: it names the real picture inside the
@@ -132,11 +155,14 @@ export function pictureIdentity(raw: string, depth = 0): string {
     const inner = pictureIdentity(named, depth + 1);
     if (inner) return inner;
   }
-  const path = parsed.pathname
-    .split('/')
-    .filter(segment => segment.length > 0 && segmentWidth(segment) === 0)
-    .join('/');
-  return `${parsed.host.toLowerCase()}/${path}`;
+  const kept: string[] = [];
+  let before = '';
+  for (const segment of parsed.pathname.split('/')) {
+    if (!segment) continue;
+    if (segmentWidth(segment, before) === 0) kept.push(segment);
+    before = segment;
+  }
+  return `${parsed.host.toLowerCase()}/${kept.join('/')}`;
 }
 
 /**
@@ -161,9 +187,18 @@ export function declaredPictureWidth(raw: string): number {
   if (typeof raw !== 'string') return 0;
   const query = raw.match(/[?&](?:width|w)=(\d+)/i);
   if (query) return Number(query[1]);
-  for (const segment of raw.split(/[/?#]/)) {
-    const width = segmentWidth(segment);
+  let path = raw;
+  try {
+    path = new URL(raw).pathname;
+  } catch {
+    path = raw.split(/[?#]/)[0];
+  }
+  let before = '';
+  for (const segment of path.split('/')) {
+    if (!segment) continue;
+    const width = segmentWidth(segment, before);
     if (width > 0) return width;
+    before = segment;
   }
   return 0;
 }
