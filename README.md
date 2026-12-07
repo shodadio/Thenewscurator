@@ -4,7 +4,7 @@
 [![React](https://img.shields.io/badge/React-19-61dafb?logo=react&logoColor=black)](https://react.dev/)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-v4-38bdf8?logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
 [![Express](https://img.shields.io/badge/Express-4.x-000000?logo=express&logoColor=white)](https://expressjs.com/)
-[![Google GenAI SDK](https://img.shields.io/badge/@google/genai-3.3-4284f4?logo=google&logoColor=white)](https://ai.google.dev/)
+[![Google GenAI SDK](https://img.shields.io/badge/@google/genai-3.6.1-4284f4?logo=google&logoColor=white)](https://ai.google.dev/)
 [![PWA Ready](https://img.shields.io/badge/PWA-Ready-5A0FC8?logo=pwa&logoColor=white)](https://web.dev/progressive-web-apps/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-amber.svg)](LICENSE)
 
