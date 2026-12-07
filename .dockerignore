@@ -5,11 +5,10 @@ dist
 .env.*
 artifacts
 *.log
-# Not release sources: the runtime usage tally a local dev server writes, and the agent's own
-# launch config. Both differ from machine to machine, so keeping them out of the context keeps
-# the image free of a developer's tally and the source-hash build stamp tied to the sources.
+# Not a release source: the runtime usage tally a local dev server writes. It differs from
+# machine to machine, so keeping it out of the context keeps the image free of a developer's
+# tally and the source-hash build stamp tied to the sources.
 usage-stats.json
-.freemilk
 
 # Never read by the build and never served by the runtime: the repository's own documentation
 # (including the README screenshots), the test suite, the agent's skills and the standalone tools
