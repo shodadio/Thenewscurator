@@ -73,7 +73,7 @@ export function SavedScreen({
             type="search"
             value={query}
             onChange={e => setQuery(e.target.value)}
-            placeholder="Search your saved reading"
+            placeholder="Search your saved reading…"
             aria-label="Search saved stories by title, writer, publication, folder, category or summary"
             className="w-full rounded-xl bg-paper border border-[#ddd2bc] pl-10 pr-3 py-3 text-sm text-ink placeholder:text-[#837b6d] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8a5a24]/50 focus:border-[#8a5a24]"
           />
@@ -97,7 +97,7 @@ export function SavedScreen({
             aria-valuenow={percent}
           >
             <div
-              className="h-full rounded-full bg-ink transition-all duration-300"
+              className="h-full rounded-full bg-ink transition-[width] duration-300"
               style={{ width: `${percent}%` }}
             />
           </div>

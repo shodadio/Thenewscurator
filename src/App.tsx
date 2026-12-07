@@ -5092,7 +5092,7 @@ export default function App() {
                   aria-label="Read aloud progress"
                 >
                   <div
-                    className="reader-fill h-full transition-all duration-500"
+                    className="reader-fill h-full transition-[width] duration-500"
                     style={{ width: `${speechPercent}%` }}
                   />
                 </div>
@@ -5430,7 +5430,7 @@ export default function App() {
             {loadingDigest && todayDigest.length === 0 ? (
               <div className="py-20 text-center text-[#6f675c] space-y-3">
                 <LoaderCircle className="w-6 h-6 animate-spin mx-auto text-[#6f675c]" />
-                <p className="text-sm">Synthesizing your reading list...</p>
+                <p className="text-sm">Synthesizing your reading list…</p>
                 {digestSlow && (
                   <div className="mx-auto max-w-xs space-y-2 pt-2">
                     <p className="text-xs leading-relaxed text-[#6f675c]">
@@ -6409,7 +6409,7 @@ export default function App() {
                     required
                     autoFocus
                     aria-label="New folder name"
-                    placeholder="New folder name"
+                    placeholder="New folder name…"
                     value={newSourceFolder}
                     onChange={e => setNewSourceFolder(e.target.value)}
                     className="mt-2 w-full rounded-xl bg-paper border border-[#ddd2bc] px-3 py-2 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8a5a24]/50 focus-visible:ring-offset-2 focus-visible:ring-offset-paper focus:border-[#8a5a24]"
@@ -6737,7 +6737,7 @@ export default function App() {
               <textarea 
                 id="opml-text"
                 rows={5}
-                placeholder="<?xml version='1.0' encoding='UTF-8'?><opml>...</opml>"
+                placeholder="<?xml version='1.0' encoding='UTF-8'?><opml>…</opml>"
                 value={importText}
                 onChange={e => setImportText(e.target.value)}
                 className="w-full rounded-xl bg-paper border border-[#ddd2bc] p-3 text-xs text-[#3f3a33] font-mono focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8a5a24]/50 focus-visible:ring-offset-2 focus-visible:ring-offset-paper focus:border-[#8a5a24]"
@@ -6825,7 +6825,7 @@ export default function App() {
                 onClick={handleImportOPML}
                 className="px-4 py-2 text-xs font-medium rounded-xl bg-ink text-paper font-semibold hover:bg-[#3a352d] transition disabled:opacity-50"
               >
-                {isImportingOpml ? 'Importing...' : 'Process Import'}
+                {isImportingOpml ? 'Importing…' : 'Process Import'}
               </button>
             </div>
           </div>

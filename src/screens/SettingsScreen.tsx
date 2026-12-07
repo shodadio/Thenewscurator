@@ -547,7 +547,7 @@ export function SettingsScreen({
                 : false;
           const serviceName = embeddingProvider === 'gemini' ? 'Google Gemini' : 'OpenAI-compatible service';
           return (
-            <p className={`text-xs mt-1 font-medium ${embeddingActive ? 'text-ink' : 'text-ink'}`}>
+            <p className="text-xs mt-1 font-medium text-ink">
               {embeddingProvider === 'none'
                 ? 'Currently matching with: Built-in engine (no key needed).'
                 : embeddingActive
@@ -731,7 +731,7 @@ export function SettingsScreen({
 
     <div className="p-3 rounded-xl bg-[#e9e1cf] border border-[#ddd2bc] text-xs text-[#3f3a33]">
       <div className="flex items-center gap-2 font-medium">
-        <span className={`w-2 h-2 rounded-full ${embeddingProvider === 'none' || semanticServiceReady ? 'bg-ink' : 'bg-ink'}`} />
+        <span className="w-2 h-2 rounded-full bg-ink" />
         {embeddingProvider === 'none'
           ? 'Built-in topic matching is active'
           : semanticServiceReady

@@ -1,5 +1,10 @@
 @import "tailwindcss";
 
+/* Tailwind scans every file it can see, and the work notes under `.scratch/` quote class names
+   while describing them — so a note about a deleted animation put that animation back into the
+   build. Notes are not markup, so they are left out of the scan. */
+@source not "../.scratch";
+
 /* The three structural colours, named once. Tailwind builds `bg-paper`, `text-ink` and
    `border-rule` from these, and the values are the ones the app already painted, so nothing on
    screen moves. The page shell and the install manifest cannot read this file; a test keeps the
@@ -74,28 +79,34 @@ body,
 #root {
   background-color: var(--color-paper);
   color: var(--color-ink);
-  overflow-x: hidden;
   overflow-x: clip;
   width: 100%;
-  max-width: 100vw;
   margin: 0;
   padding: 0;
   -webkit-overflow-scrolling: touch;
 }
 
 :root {
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, system-ui, sans-serif;
   letter-spacing: -0.012em;
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   background-color: var(--color-paper);
   color-scheme: light;
 }
 
+/* The family comes from the theme's one declaration; the page keeps the smoothed edges the
+   document's own class asks for, so neither is restated here. */
 body {
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, system-ui, sans-serif;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+  font-family: var(--font-sans);
   text-rendering: optimizeLegibility;
+}
+
+/* A tap on a control should land at once. Without this the browser holds the first tap back to
+   see whether a second one means “zoom”, so every button on a phone feels a moment late. */
+a,
+button,
+summary,
+[role='button'] {
+  touch-action: manipulation;
 }
 
 /* iPhone safe-area handling (notch, status bar, home indicator) */
@@ -351,7 +362,6 @@ body {
 
 .reader-ink { color: var(--reader-ink); }
 .reader-dim { color: var(--reader-muted); }
-.reader-border { border-color: var(--reader-line); }
 .reader-accent { color: var(--reader-accent); }
 .reader-panel { background-color: var(--reader-panel); border-color: var(--reader-line); }
 .reader-track { background-color: var(--reader-track); }
@@ -449,12 +459,6 @@ body {
 }
 
 .reader-play:hover { opacity: 0.88; }
-
-.reader-stop { color: var(--reader-muted); }
-.reader-stop:hover {
-  color: var(--reader-negative);
-  background-color: var(--reader-track);
-}
 
 /* The article is one column: masthead, prose, end mark and footer all share a single
    62-character measure, so nothing sits indented from the text it belongs to. `ch` is
@@ -865,12 +869,6 @@ body {
   background-color: color-mix(in srgb, var(--reader-ink) 13%, transparent);
 }
 
-/* A source icon that exists only at 16 pixels has no sharper copy to fetch, so it is drawn as
-   crisp pixels instead of a blurred upscale. */
-img[data-tiny-icon] {
-  image-rendering: pixelated;
-}
-
 /* A link that lives in the prose rather than the chrome: the sentence keeps its own ink, and
    the accent marks only the words that leave the page. */
 .reader-inline-link {
@@ -976,8 +974,7 @@ img[data-tiny-icon] {
   }
 
   .animate-pulse,
-  .animate-spin,
-  .animate-bounce {
+  .animate-spin {
     animation: none !important;
   }
 

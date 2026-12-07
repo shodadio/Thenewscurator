@@ -331,7 +331,7 @@ Search for writers, publications, or topics. The News Curator checks whether eac
                   type="text"
                   value={discoverQuery}
                   onChange={e => setDiscoverQuery(e.target.value)}
-                  placeholder="Search writers, publications, or topics"
+                  placeholder="Search writers, publications, or topics…"
                   aria-label="Search writers, publications, or topics"
                   className="w-full min-h-11 rounded-xl bg-paper border border-[#ddd2bc] pl-10 pr-14 py-2.5 text-xs text-ink placeholder:text-[#a39a8c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8a5a24]/50 focus-visible:ring-offset-2 focus-visible:ring-offset-paper focus:border-[#8a5a24]"
                 />
@@ -463,15 +463,7 @@ Search for writers, publications, or topics. The News Curator checks whether eac
 
                       <div className="text-xs pt-1 border-t border-[#ddd2bc] space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span
-                            className={`font-medium ${
-                              item.rssStatus === 'native'
-                                ? 'text-ink'
-                                : item.rssStatus === 'generatable'
-                                  ? 'text-ink'
-                                  : 'text-ink'
-                            }`}
-                          >
+                          <span className="font-medium text-ink">
                             {item.feedFormat ? item.feedFormat : 'No feed'}
                           </span>
                           <span aria-hidden="true" className="text-[#6f675c]">—</span>
@@ -533,7 +525,7 @@ Search for writers, publications, or topics. The News Curator checks whether eac
               type="search"
               value={query}
               onChange={e => setQuery(e.target.value)}
-              placeholder="Search your sources"
+              placeholder="Search your sources…"
               aria-label="Search sources by name, feed URL, folder, or category"
               className="w-full rounded-xl bg-paper border border-[#ddd2bc] pl-10 pr-3 py-3 text-sm text-ink placeholder:text-[#a39a8c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8a5a24]/50 focus-visible:ring-offset-2 focus-visible:ring-offset-paper focus:border-[#8a5a24]"
             />
@@ -785,7 +777,7 @@ Search for writers, publications, or topics. The News Curator checks whether eac
                                 maxLength={40}
                                 value={categoryDraft}
                                 onChange={e => setCategoryDraft(e.target.value)}
-                                placeholder="New category"
+                                placeholder="New category…"
                                 aria-label={`Create a category for ${src.title}`}
                                 className="min-w-0 flex-1 rounded-xl bg-[#ece4d1] border border-[#ddd2bc] px-3 py-2 text-xs text-ink placeholder:text-[#a39a8c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8a5a24]/50 focus-visible:ring-offset-2 focus-visible:ring-offset-paper focus:border-[#8a5a24]"
                               />
