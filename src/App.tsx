@@ -3639,6 +3639,7 @@ export default function App() {
   const readerReturnFocusRef = React.useRef<HTMLElement | null>(null);
   const readerAppearanceRef = React.useRef<HTMLDivElement | null>(null);
   const readerAppearanceButtonRef = React.useRef<HTMLButtonElement | null>(null);
+  const readerSurfaceRef = React.useRef<HTMLDivElement | null>(null);
 
   // One refresh attempt per article per session: a failed fetch leaves the stored body alone and
   // is retried when the piece is next opened, not on every render.
@@ -4043,8 +4044,8 @@ export default function App() {
     setSelectedArticle(null);
   };
 
-  // Browser back while the reader is open closes the article; Escape closes it too, and
-  // focus moves into the dialog on open and back to the trigger on close.
+  // Browser back while the reader is open closes the article; Escape closes it too, Tab stays
+  // inside it, and focus moves into the dialog on open and back to the trigger on close.
   React.useEffect(() => {
     const onPopState = () => {
       if (suppressOverlayPopRef.current) {
@@ -4074,7 +4075,13 @@ export default function App() {
       }
     };
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') closeArticle();
+      if (event.key === 'Escape') {
+        closeArticle();
+        return;
+      }
+      // The page behind the article is covered, so Tab has to cycle inside it instead of
+      // walking off onto controls the reader can neither see nor reach with a finger.
+      trapTabKey(event, readerSurfaceRef.current);
     };
     window.addEventListener('popstate', onPopState);
     window.addEventListener('keydown', onKeyDown);
@@ -4546,6 +4553,7 @@ export default function App() {
       {/* Reading View Modal */}
       {selectedArticle && (
         <div
+          ref={readerSurfaceRef}
           role="dialog"
           aria-modal="true"
           aria-label={selectedArticle.title}
