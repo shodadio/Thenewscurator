@@ -212,7 +212,7 @@ export function SourcesScreen({
               </div>
 
               {pendingDeadDelete && deadFailedSources.length > 0 && (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rule bg-[#ece4d1] p-2.5">
+                <div role="status" aria-live="polite" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rule bg-[#ece4d1] p-2.5">
                   <span className="text-xs text-ink">
                     Remove {deadFailedSources.length} {deadFailedSources.length === 1 ? 'feed that looks' : 'feeds that look'} closed or inactive?
                   </span>
@@ -519,17 +519,23 @@ Search for writers, publications, or topics. The News Curator checks whether eac
             )}
           </section>
 
-          <div className="relative">
-            <Search className="w-4 h-4 text-[#6f675c] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="search"
-              value={query}
-              onChange={e => setQuery(e.target.value)}
-              placeholder="Search your sources…"
-              aria-label="Search sources by name, feed URL, folder, or category"
-              className="w-full rounded-xl bg-paper border border-[#ddd2bc] pl-10 pr-3 py-3 text-sm text-ink placeholder:text-[#a39a8c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8a5a24]/50 focus-visible:ring-offset-2 focus-visible:ring-offset-paper focus:border-[#8a5a24]"
-            />
-          </div>
+          {/* A library with nothing in it has nothing to search: the box over blank space was a
+              search for rows that were never there. */}
+          {sources.length > 0 && (
+            <div className="relative">
+              <Search className="w-4 h-4 text-[#6f675c] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="search"
+                name="source-search"
+                autoComplete="off"
+                value={query}
+                onChange={e => setQuery(e.target.value)}
+                placeholder="Search your sources…"
+                aria-label="Search sources by name, feed URL, folder, or category"
+                className="w-full rounded-xl bg-paper border border-[#ddd2bc] pl-10 pr-3 py-3 text-sm text-ink placeholder:text-[#a39a8c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8a5a24]/50 focus-visible:ring-offset-2 focus-visible:ring-offset-paper focus:border-[#8a5a24]"
+              />
+            </div>
+          )}
 
           <div className="space-y-6">
             {(() => {

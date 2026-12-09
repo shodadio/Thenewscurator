@@ -108,6 +108,7 @@ export function FeedsScreen({
                     onClick={() => handleOpenFeedStream(src.title, src.id)}
                     className="flex flex-col items-center gap-2 group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8a5a24]/50 focus-visible:ring-offset-2 focus-visible:ring-offset-paper"
                     title={isUnread ? `${src.title} (Unread)` : `${src.title} (Read)`}
+                    aria-label={isUnread ? `${src.title}, unread` : `${src.title}, read`}
                   >
                     <div className={`relative w-16 h-16 rounded-full p-0.5 transition-transform group-hover:scale-105 ${
                       isSelected
@@ -121,6 +122,8 @@ export function FeedsScreen({
                           <img 
                             src={avatarUrl} 
                             alt={src.title} loading="lazy" 
+                            width={64}
+                            height={64}
                             className="w-full h-full object-cover rounded-full"
                             onLoad={markTinyIcon}
                             onError={(e) => {
@@ -258,9 +261,10 @@ export function FeedsScreen({
 
         {/* Article Stream */}
         {loading ? (
-          <div className="py-20 text-center text-[#6f675c] space-y-3">
-            <LoaderCircle className="w-6 h-6 animate-spin mx-auto text-[#6f675c]" />
-            <span className="sr-only">Loading feed stream</span>
+          <div role="status" aria-live="polite" className="py-20 text-center text-[#6f675c] space-y-3">
+            <LoaderCircle aria-hidden="true" className="w-6 h-6 animate-spin mx-auto text-[#6f675c]" />
+            {/* A spinner alone says nothing, so the wait is a sentence a screen reader can read. */}
+            <span className="text-xs">Loading feed stream…</span>
           </div>
         ) : view.empty === 'failed' ? (
           // The read broke. Saying nothing was published here would be a false report about the
