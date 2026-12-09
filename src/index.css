@@ -58,7 +58,14 @@
    Settings) are a printed page — ink #1c1a17 on #f6f1e7 — so they read in black and white.
    The single amber accent (#8a5a24, shared with the reader's light theme) marks publication
    credits, the editor's outside-the-bubble flag, and focus rings. Other states (saved, read,
-   synced, failed, unread) are weight, a mark, or a word. */
+   synced, failed, unread) are weight, a mark, or a word.
+
+   The greys are four roles, not a gradient of accidents: ink #1c1a17 for what is read, soft ink
+   #3f3a33 for a standfirst, muted ink #5f5648 for metadata and fine print, faint ink #7b7263 for
+   placeholders and marks that are not words. Muted ink is the one to keep in mind: it clears
+   4.5:1 on the page and on the cream panels, where a lighter grey did not. Hairlines are two,
+   each with a job — #ddd2bc on paper, #d3c7ae on a cream panel, where the paper line would
+   disappear. Panels are #efe8d6 outside and #ece4d1 inside, and that is the whole ramp. */
 html,
 body,
 #root {

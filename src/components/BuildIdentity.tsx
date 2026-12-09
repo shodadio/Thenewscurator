@@ -101,25 +101,25 @@ export function BuildIdentity({
 
   return (
     <div className="flex flex-col items-center gap-1 px-1 pt-1">
-      <p className="text-center text-[0.7rem] text-[#6f675c]" title={title}>
+      <p className="text-center text-[11px] text-[#5f5648]" title={title}>
         {formatBuildStamp(info)}
       </p>
       {info.commit ? (
-        <p className="max-w-full break-all text-center font-mono text-[0.65rem] text-[#6f675c] select-all">
+        <p className="max-w-full break-all text-center font-mono text-[11px] text-[#5f5648] select-all">
           {info.commit}
         </p>
       ) : (
-        <p className="text-center text-[0.65rem] text-[#6f675c]">
+        <p className="text-center text-[11px] text-[#5f5648]">
           Compare this build with main by its built time.
         </p>
       )}
       {builtAt ? (
-        <p className="text-center text-[0.7rem] text-[#6f675c]">Built {builtAt}</p>
+        <p className="text-center text-[11px] text-[#5f5648]">Built {builtAt}</p>
       ) : null}
       <p
         role="status"
         aria-live="polite"
-        className="text-center text-[0.7rem] text-[#6f675c]"
+        className="text-center text-[11px] text-[#5f5648]"
       >
         {statusText(info, report, answered)}
       </p>
@@ -128,7 +128,7 @@ export function BuildIdentity({
         target="_blank"
         rel="noreferrer"
         onClick={event => onExternalClick(event, compareUrl)}
-        className="text-center text-[0.7rem] text-[#6f675c] underline underline-offset-2 hover:text-[#1c1a17]"
+        className="text-center text-[11px] text-[#5f5648] underline underline-offset-2 hover:text-[#1c1a17]"
       >
         {info.commit ? 'Compare this commit with GitHub main' : "See main's newest commit"}
       </a>

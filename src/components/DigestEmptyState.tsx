@@ -29,9 +29,9 @@ export function DigestEmptyState({
     >
       <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full border border-[#c9bc9f] bg-[#ece4d1]">
         {isMuted ? (
-          <EyeOff className="h-5 w-5 text-[#6f675c]" />
+          <EyeOff className="h-5 w-5 text-[#5f5648]" />
         ) : (
-          <Rss className="h-5 w-5 text-[#6f675c]" />
+          <Rss className="h-5 w-5 text-[#5f5648]" />
         )}
       </div>
 
@@ -39,7 +39,7 @@ export function DigestEmptyState({
         <h3 id={headingId} className="font-serif text-base font-semibold tracking-tight text-[#1c1a17]">
           {isMuted ? "Nothing left in today's digest" : 'A quiet day for your feeds'}
         </h3>
-        <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-[#6f675c]">
+        <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-[#5f5648]">
           {isMuted
             ? "You marked every story here \u201cLess like this\u201d, so there is nothing left to read. Restore them to pick up where you left off, or choose Refresh at the top for a new mix."
             : 'Nothing new from the feeds you follow in the last 24 hours. Choose Refresh at the top to look again, or read what they published earlier.'}
@@ -72,7 +72,7 @@ export function DigestEmptyState({
       <button
         type="button"
         onClick={onManageSources}
-        className="mt-4 min-h-11 text-xs text-[#6f675c] underline underline-offset-2 transition hover:text-[#1c1a17]"
+        className="mt-4 min-h-11 text-xs text-[#5f5648] underline underline-offset-2 transition hover:text-[#1c1a17]"
       >
         Manage sources
       </button>

@@ -100,7 +100,7 @@ export function CuratorMark({ className = 'w-9 h-9', size }: LogoProps) {
  */
 export function CuratorFullLogo({ className = 'w-full max-w-sm', showTagline = true }: { className?: string; showTagline?: boolean }) {
   return (
-    <div className={`flex flex-col items-center justify-center p-6 rounded-3xl bg-[#efe8d6] border border-[#c9bc9f] shadow-2xl relative overflow-hidden ${className}`}>
+    <div className={`flex flex-col items-center justify-center p-6 rounded-[2px] bg-[#efe8d6] border border-[#c9bc9f] relative overflow-hidden ${className}`}>
 
 
       {/* Emblem */}
@@ -113,7 +113,7 @@ export function CuratorFullLogo({ className = 'w-full max-w-sm', showTagline = t
       </div>
 
       {showTagline && (
-        <p className="text-xs text-[#6f675c] font-sans tracking-wide mt-2">
+        <p className="text-xs text-[#5f5648] font-sans tracking-wide mt-2">
           Your Daily Curated Reading Digest
         </p>
       )}

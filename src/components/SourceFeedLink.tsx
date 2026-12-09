@@ -55,7 +55,7 @@ export function SourceFeedLink({
 
       <span className="min-w-0 flex-1">
         <span className="block text-sm font-medium text-[#1c1a17] truncate leading-snug">{title}</span>
-        <span className="mt-0.5 flex max-w-full items-center gap-1 text-xs text-[#6f675c] transition group-hover:text-[#1c1a17]">
+        <span className="mt-0.5 flex max-w-full items-center gap-1 text-xs text-[#5f5648] transition group-hover:text-[#1c1a17]">
           <span className="truncate">{address}</span>
           <ExternalLink className="w-3 h-3 shrink-0" />
         </span>

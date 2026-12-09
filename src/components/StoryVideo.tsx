@@ -108,7 +108,7 @@ export function StoryVideo({ video, title, variant = 'reader', onExternalClick }
           </span>
           <span
             className={edition
-              ? 'absolute bottom-3 left-4 bg-[#f6f1e7]/85 px-1.5 py-0.5 text-[0.7rem] font-semibold uppercase tracking-[0.16em] text-[#1c1a17]'
+              ? 'absolute bottom-3 left-4 bg-[#f6f1e7]/85 px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#1c1a17]'
               : 'reader-video-caption'}
           >
             Play video
@@ -143,7 +143,7 @@ export function StoryVideo({ video, title, variant = 'reader', onExternalClick }
         rel="noopener noreferrer"
         onClick={event => { onExternalClick?.(event, watchUrl); }}
         className={edition
-          ? 'mt-2 inline-flex items-center gap-1.5 text-[0.72rem] text-[#6f675c] transition hover:text-[#1c1a17]'
+          ? 'mt-2 inline-flex items-center gap-1.5 text-[0.72rem] text-[#5f5648] transition hover:text-[#1c1a17]'
           : 'reader-video-open font-sans'}
         title="Open the video in a new window"
       >

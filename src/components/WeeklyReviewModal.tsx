@@ -187,14 +187,14 @@ export function WeeklyReviewModal({
         role="dialog"
         aria-modal="true"
         aria-label="Weekly Reading Review"
-        className="no-sideways w-full max-w-2xl max-h-[calc(100dvh-1.5rem)] overflow-y-auto overscroll-contain bg-[#f6f1e7] border border-[#c9bc9f] rounded-3xl shadow-2xl my-auto relative text-[#1c1a17]"
+        className="no-sideways paper-panels w-full max-w-2xl max-h-[calc(100dvh-1.5rem)] overflow-y-auto overscroll-contain bg-[#f6f1e7] border border-[#c9bc9f] rounded-[2px] my-auto relative text-[#1c1a17]"
         onClick={e => e.stopPropagation()}
       >
         <div className="relative sticky top-0 z-10 p-6 sm:p-8 bg-[#f6f1e7] border-b border-[#ddd2bc]">
           <button 
             type="button"
             onClick={onClose}
-            className="absolute top-5 right-5 w-8 h-8 rounded-full bg-transparent hover:bg-[#1c1a17]/5 text-[#6f675c] hover:text-[#1c1a17] flex items-center justify-center transition border border-[#c9bc9f] cursor-pointer z-10"
+            className="absolute top-5 right-5 w-8 h-8 rounded-full bg-transparent hover:bg-[#1c1a17]/5 text-[#5f5648] hover:text-[#1c1a17] flex items-center justify-center transition border border-[#c9bc9f] cursor-pointer z-10"
             title="Close review"
           >
             <X className="w-4 h-4" />
@@ -215,7 +215,7 @@ export function WeeklyReviewModal({
             </div>
           </div>
 
-          <p className="text-xs sm:text-sm text-[#6f675c] max-w-lg">
+          <p className="text-xs sm:text-sm text-[#5f5648] max-w-lg">
             A calm retrospective of your intellectual diet over the past 7 days ({weekRangeLabel}) — time spent, topic breadth, and reading discipline.
           </p>
         </div>
@@ -223,7 +223,7 @@ export function WeeklyReviewModal({
         {/* Modal Body */}
         <div className="p-6 sm:p-8 space-y-8">
           {totalArticles === 0 && (
-            <div className="p-5 rounded-2xl bg-[#ece4d1] border border-[#ddd2bc] text-xs text-[#6f675c] leading-relaxed">
+            <div className="p-5 rounded-2xl bg-[#ece4d1] border border-[#ddd2bc] text-xs text-[#5f5648] leading-relaxed">
               No reading has been recorded in the last 7 days yet. Finish an article and the time you spend will appear here.
             </div>
           )}
@@ -231,12 +231,12 @@ export function WeeklyReviewModal({
           {/* Key Stat Cards Grid */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
             <div className="p-4 rounded-2xl bg-[#ece4d1] border border-[#ddd2bc]">
-              <div className="flex items-center gap-1.5 text-xs text-[#6f675c] font-medium mb-1">
+              <div className="flex items-center gap-1.5 text-xs text-[#5f5648] font-medium mb-1">
                 <Clock className="w-3.5 h-3.5" />
                 <span>Total Time</span>
               </div>
               <div className="text-2xl font-bold text-[#1c1a17] tabular-nums">
-                {totalMinutes} <span className="text-xs font-sans text-[#6f675c] font-normal">mins</span>
+                {totalMinutes} <span className="text-xs font-sans text-[#5f5648] font-normal">mins</span>
               </div>
               <div className="text-xs mt-1 flex items-center gap-1 text-[#3f3a33]">
                 <TrendingUp className="w-3 h-3" />
@@ -249,40 +249,40 @@ export function WeeklyReviewModal({
             </div>
 
             <div className="p-4 rounded-2xl bg-[#ece4d1] border border-[#ddd2bc]">
-              <div className="flex items-center gap-1.5 text-xs text-[#6f675c] font-medium mb-1">
+              <div className="flex items-center gap-1.5 text-xs text-[#5f5648] font-medium mb-1">
                 <BookOpen className="w-3.5 h-3.5" />
                 <span>Articles Read</span>
               </div>
               <div className="text-2xl font-bold text-[#1c1a17] tabular-nums">
-                {totalArticles} <span className="text-xs font-sans text-[#6f675c] font-normal">items</span>
+                {totalArticles} <span className="text-xs font-sans text-[#5f5648] font-normal">items</span>
               </div>
-              <div className="text-xs text-[#6f675c] mt-1">
+              <div className="text-xs text-[#5f5648] mt-1">
                 {avgMinutesPerArticle} min average per article
               </div>
             </div>
 
             <div className="p-4 rounded-2xl bg-[#ece4d1] border border-[#ddd2bc]">
-              <div className="flex items-center gap-1.5 text-xs text-[#6f675c] font-medium mb-1">
+              <div className="flex items-center gap-1.5 text-xs text-[#5f5648] font-medium mb-1">
                 <Layers className="w-3.5 h-3.5" />
                 <span>Top Topic</span>
               </div>
               <div className="text-base sm:text-lg font-bold text-[#1c1a17] truncate">
                 {topTopic || 'No reading yet'}
               </div>
-              <div className="text-xs text-[#6f675c] mt-1">
+              <div className="text-xs text-[#5f5648] mt-1">
                 {totalMinutes > 0 ? `${sortedTopics[0]?.pct ?? 0}% of reading time` : 'Nothing recorded yet'}
               </div>
             </div>
 
             <div className="p-4 rounded-2xl bg-[#ece4d1] border border-[#ddd2bc]">
-              <div className="flex items-center gap-1.5 text-xs text-[#6f675c] font-medium mb-1">
+              <div className="flex items-center gap-1.5 text-xs text-[#5f5648] font-medium mb-1">
                 <Compass className="w-3.5 h-3.5" />
                 <span>Serendipity</span>
               </div>
               <div className="text-2xl font-bold text-[#1c1a17] tabular-nums">
-                {stretchCount} <span className="text-xs font-sans text-[#6f675c] font-normal">stretch</span>
+                {stretchCount} <span className="text-xs font-sans text-[#5f5648] font-normal">stretch</span>
               </div>
-              <div className="text-xs text-[#6f675c] mt-1">
+              <div className="text-xs text-[#5f5648] mt-1">
                 Outside routine
               </div>
             </div>
@@ -295,7 +295,7 @@ export function WeeklyReviewModal({
                 <BarChart3 className="w-4 h-4" />
                 <span>Daily Reading Rhythm (Minutes per Day)</span>
               </div>
-              <span className="text-[#6f675c] text-xs">Past 7 Days</span>
+              <span className="text-[#5f5648] text-xs">Past 7 Days</span>
             </div>
 
             <div className="pt-4 pb-1 grid grid-cols-7 gap-1 sm:gap-2 items-end h-32">
@@ -305,7 +305,7 @@ export function WeeklyReviewModal({
                 return (
                   <div key={d.day} className="flex flex-col items-center gap-1.5 h-full justify-end group">
                     <span
-                      className={`text-[10px] font-mono tabular-nums ${isPeak ? 'text-[#1c1a17] font-semibold' : 'text-[#6f675c]'}`}
+                      className={`text-[11px] font-mono tabular-nums ${isPeak ? 'text-[#1c1a17] font-semibold' : 'text-[#5f5648]'}`}
                     >
                       {d.minutes}m
                     </span>
@@ -317,7 +317,7 @@ export function WeeklyReviewModal({
                       }`}
                       style={{ height: `${heightPct}%` }}
                     />
-                    <span className={`whitespace-nowrap text-[10px] sm:text-xs ${isPeak ? 'text-[#1c1a17] font-bold' : 'text-[#6f675c] font-medium'}`}>
+                    <span className={`whitespace-nowrap text-[11px] sm:text-xs ${isPeak ? 'text-[#1c1a17] font-bold' : 'text-[#5f5648] font-medium'}`}>
                       {d.day}
                     </span>
                   </div>
@@ -332,7 +332,7 @@ export function WeeklyReviewModal({
               <h3 className="text-sm font-semibold text-[#1c1a17] flex items-center gap-2">
                 <span>Most-Read Topics & Intellectual Focus</span>
               </h3>
-              <span className="text-xs text-[#6f675c]">{sortedTopics.length} topics explored</span>
+              <span className="text-xs text-[#5f5648]">{sortedTopics.length} topics explored</span>
             </div>
 
             {/* Proportional Segmented Bar */}
@@ -361,9 +361,9 @@ export function WeeklyReviewModal({
                       <div className={`w-2 h-2 rounded-full ${shadeFor(idx)}`} />
                       <span className="font-medium text-[#1c1a17] truncate">{top.topic}</span>
                     </div>
-                    <div className="flex items-center gap-2 text-[#6f675c] shrink-0">
+                    <div className="flex items-center gap-2 text-[#5f5648] shrink-0">
                       <span className="font-mono text-[#1c1a17] font-semibold">{top.minutes} min</span>
-                      <span className="text-xs text-[#6f675c]">({top.pct}%)</span>
+                      <span className="text-xs text-[#5f5648]">({top.pct}%)</span>
                     </div>
                   </div>
                 );
@@ -382,7 +382,7 @@ export function WeeklyReviewModal({
                 >
                   <span className="w-1.5 h-1.5 rounded-full bg-[#1c1a17]" />
                   <span className="publication-title">{s.source}</span>
-                  <span className="text-[#6f675c] font-mono text-xs">{s.minutes} min</span>
+                  <span className="text-[#5f5648] font-mono text-xs">{s.minutes} min</span>
                 </div>
               ))}
             </div>
@@ -392,7 +392,7 @@ export function WeeklyReviewModal({
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-semibold text-[#1c1a17]">Completed Articles Log</h3>
-              <span className="text-xs text-[#6f675c]">{recentItems.length} articles</span>
+              <span className="text-xs text-[#5f5648]">{recentItems.length} articles</span>
             </div>
 
             <div className="no-sideways space-y-2 max-h-56 overflow-y-auto pr-1">
@@ -409,7 +409,7 @@ export function WeeklyReviewModal({
                     <h4 className="font-medium text-[#1c1a17] group-hover:underline transition-colors line-clamp-1">
                       {item.title}
                     </h4>
-                    <div className="flex items-center gap-2 text-[#6f675c] text-xs mt-0.5">
+                    <div className="flex items-center gap-2 text-[#5f5648] text-xs mt-0.5">
                       <span className="publication-title">{item.source}</span>
                       <span>, {sourceLabel(item.folder, item.categories)}</span>
                     </div>

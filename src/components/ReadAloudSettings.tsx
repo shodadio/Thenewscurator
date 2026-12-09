@@ -177,7 +177,7 @@ export function ReadAloudSettings({
             </button>
           ))}
         </div>
-        <p className="text-xs text-[#6f675c] mt-1 leading-relaxed">
+        <p className="text-xs text-[#5f5648] mt-1 leading-relaxed">
           {ENGINE_OPTIONS.find(option => option.id === engine)?.note}
         </p>
       </div>
@@ -200,7 +200,7 @@ export function ReadAloudSettings({
                 </option>
               ))}
           </select>
-          <p className="text-xs text-[#6f675c] mt-1">
+          <p className="text-xs text-[#5f5648] mt-1">
             {deviceVoices.length > 0
               ? `${deviceVoices.length} ${deviceVoices.length === 1 ? 'voice' : 'voices'} on this device`
               : 'Start Read aloud once to load this device’s voices.'}
@@ -230,12 +230,12 @@ export function ReadAloudSettings({
             </select>
           </div>
 
-          <p className="text-xs text-[#6f675c] leading-relaxed">
+          <p className="text-xs text-[#5f5648] leading-relaxed">
             {piperVoice.label} is about {piperDownloadMb(piperVoice)} MB once: {piperVoice.sizeMb} MB of voice and roughly{' '}
             {PIPER_RUNTIME_DOWNLOAD_MB} MB of speech engine the browser keeps afterwards. Expect a few seconds on a good
             connection, and it stays on this device — after that, reading aloud needs no connection at all.
           </p>
-          <p className="text-xs text-[#6f675c] leading-relaxed">
+          <p className="text-xs text-[#5f5648] leading-relaxed">
             On a phone the first download is slower, and a low-memory phone can take a second or two per sentence or
             give up: when it does, this device’s voice reads that passage instead. Voice licence: {piperVoice.licence}.
           </p>
@@ -263,7 +263,7 @@ export function ReadAloudSettings({
             </select>
           </div>
 
-          <p className="text-xs text-[#6f675c] leading-relaxed">
+          <p className="text-xs text-[#5f5648] leading-relaxed">
             {kokoroVoice.label} is Kokoro-82M, the voice measured on the benchmark page: about{' '}
             {kokoroDownloadMb(kokoroDevice)} MB the first time, kept by the browser after that. With a graphics card it
             reads at full speed; without one it runs on the processor, where a sentence can take a second or two.
@@ -286,7 +286,7 @@ export function ReadAloudSettings({
           className="w-full accent-[#8a5a24]"
           aria-label="Read aloud speed"
         />
-        <div className="flex justify-between text-xs text-[#6f675c]">
+        <div className="flex justify-between text-xs text-[#5f5648]">
           <span>Slower</span>
           <span>Faster</span>
         </div>

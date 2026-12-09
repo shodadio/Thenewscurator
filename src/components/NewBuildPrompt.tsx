@@ -61,7 +61,7 @@ export function NewBuildPrompt() {
       aria-live="polite"
       className="fixed safe-update left-1/2 z-[60] w-[calc(100%-2rem)] max-w-sm -translate-x-1/2"
     >
-      <div className="flex items-center gap-2 rounded-xl border border-[#1c1a17]/30 bg-[#1c1a17] px-3 py-2 text-xs text-[#f6f1e7] shadow-2xl animate-fade-in">
+      <div className="flex items-center gap-2 rounded-xl border border-[#1c1a17]/30 bg-[#1c1a17] px-3 py-2 text-xs text-[#f6f1e7] animate-fade-in">
         <RefreshCw className="h-3.5 w-3.5 shrink-0" />
         <div className="min-w-0 flex-1 leading-tight">
           <span className="block">A newer build is ready.</span>

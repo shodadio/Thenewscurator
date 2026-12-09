@@ -68,7 +68,7 @@ export function FeedsScreen({
               onClick={() => handleOpenFeedStream('all')}
               className="flex flex-col items-center gap-2 group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8a5a24]/50 focus-visible:ring-offset-2 focus-visible:ring-offset-[#f6f1e7]"
             >
-              <div className={`relative w-16 h-16 rounded-full p-0.5 transition-transform group-hover:scale-105 ${
+              <div className={`relative w-16 h-16 rounded-full p-0.5 ${
                 !selectedFeedSource || selectedFeedSource === 'all'
                   ? 'bg-[#1c1a17] ring-2 ring-[#1c1a17]/30'
                   : 'bg-[#d8cdb4]'
@@ -78,7 +78,7 @@ export function FeedsScreen({
                 </div>
               </div>
               <span className={`text-xs font-medium max-w-[72px] truncate text-center ${
-                !selectedFeedSource || selectedFeedSource === 'all' ? 'text-[#1c1a17] font-semibold' : 'text-[#6f675c]'
+                !selectedFeedSource || selectedFeedSource === 'all' ? 'text-[#1c1a17] font-semibold' : 'text-[#5f5648]'
               }`}>
                 All Feeds
               </span>
@@ -96,11 +96,11 @@ export function FeedsScreen({
                   className="flex flex-col items-center gap-2 group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8a5a24]/50 focus-visible:ring-offset-2 focus-visible:ring-offset-[#f6f1e7]"
                   title={isUnread ? `${src.title} (Unread)` : `${src.title} (Read)`}
                 >
-                  <div className={`relative w-16 h-16 rounded-full p-0.5 transition-transform group-hover:scale-105 ${
+                  {/* The ring is the selected source; the corner dot is the only unread mark,
+                      so one state no longer draws both a dark ring and a dot. */}
+                  <div className={`relative w-16 h-16 rounded-full p-0.5 ${
                     isSelected
                       ? 'bg-[#1c1a17] ring-2 ring-[#1c1a17]/30'
-                      : isUnread
-                      ? 'bg-[#1c1a17]'
                       : 'bg-[#d8cdb4]'
                   }`}>
                     <div className="w-full h-full rounded-full bg-[#ece4d1] flex items-center justify-center overflow-hidden border-2 border-[#f6f1e7] relative">
@@ -117,7 +117,7 @@ export function FeedsScreen({
                           }}
                         />
                       ) : null}
-                      <span className={`feed-circle-initials text-xs font-bold ${avatarUrl ? 'hidden' : ''} ${isUnread ? 'text-[#1c1a17]' : 'text-[#6f675c]'}`}>
+                      <span className={`feed-circle-initials text-xs font-bold ${avatarUrl ? 'hidden' : ''} ${isUnread ? 'text-[#1c1a17]' : 'text-[#5f5648]'}`}>
                         {src.title.slice(0, 2).toUpperCase()}
                       </span>
                     </div>
@@ -129,7 +129,7 @@ export function FeedsScreen({
                     )}
                   </div>
                   <span className={`text-xs font-medium max-w-[76px] truncate text-center group-hover:text-[#1c1a17] transition-colors ${
-                    isSelected ? 'text-[#1c1a17] font-semibold' : isUnread ? 'text-[#3f3a33] font-semibold' : 'text-[#6f675c]'
+                    isSelected ? 'text-[#1c1a17] font-semibold' : isUnread ? 'text-[#3f3a33] font-semibold' : 'text-[#5f5648]'
                   }`}>
                     {getShortSourceTitle(src.title)}
                   </span>
@@ -145,20 +145,23 @@ export function FeedsScreen({
             <h2 className="min-w-0 break-words font-serif text-[1.6rem] font-semibold leading-tight text-[#1c1a17]">
               {selectedFeedSource && selectedFeedSource !== 'all' ? selectedFeedSource : 'All feeds'}
             </h2>
-            <p className="mt-1 text-[12px] text-[#6f675c]">
+            <p className="mt-1 text-[12px] text-[#5f5648]">
               {view.summary}
             </p>
           </div>
 
           {/* The rule closes the heading, and the actions follow it, as on the three
-              other pages: the pair no longer falls below the button row here. */}
+              other pages: the pair no longer falls below the button row here.
+              Only the Today filter is a pill, because it is a state that stays set. The
+              rest are quiet text buttons: one weight where there used to be five equal
+              boxes, so the row reads as a line of options rather than a panel of actions. */}
           <div aria-hidden="true" className="paper-rule w-full" />
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             {feedArticleReturn ? (
               <button
                 type="button"
                 onClick={returnToArticleFromFeed}
-                className="px-3 py-1.5 text-xs font-semibold rounded-xl bg-[#1c1a17] text-[#f6f1e7] hover:bg-[#3a352d] transition"
+                className="inline-flex min-h-11 items-center px-1.5 text-xs font-medium text-[#5f5648] transition hover:text-[#1c1a17]"
               >
                 Back to article
               </button>
@@ -169,7 +172,7 @@ export function FeedsScreen({
                   setFeedReturnToSources(false);
                   setActiveTab('sources');
                 }}
-                className="px-3 py-1.5 text-xs font-medium rounded-xl bg-[#ece4d1] border border-[#ddd2bc] text-[#3f3a33] hover:text-[#1c1a17] transition"
+                className="inline-flex min-h-11 items-center px-1.5 text-xs font-medium text-[#5f5648] transition hover:text-[#1c1a17]"
               >
                 Back to Sources
               </button>
@@ -178,7 +181,7 @@ export function FeedsScreen({
               type="button"
               onClick={() => handleRefreshAllFeeds()}
               disabled={refreshingAllFeeds}
-              className="px-3 py-1.5 text-xs font-medium rounded-xl bg-[#ece4d1] border border-[#ddd2bc] text-[#3f3a33] hover:text-[#1c1a17] hover:border-[#1c1a17] transition flex items-center gap-1.5 disabled:opacity-50"
+              className="inline-flex min-h-11 items-center gap-1.5 px-1.5 text-xs font-medium text-[#5f5648] transition hover:text-[#1c1a17] disabled:opacity-50"
               title="Re-read every feed in your library"
               aria-label="Refresh all feeds"
             >
@@ -203,7 +206,7 @@ export function FeedsScreen({
               <button
                 type="button"
                 onClick={markAllSourcesAsRead}
-                className="px-3 py-1.5 text-xs font-medium rounded-xl bg-[#ece4d1] border border-[#ddd2bc] text-[#3f3a33] hover:text-[#1c1a17] hover:border-[#1c1a17] transition flex items-center gap-1.5"
+                className="inline-flex min-h-11 items-center gap-1.5 px-1.5 text-xs font-medium text-[#5f5648] transition hover:text-[#1c1a17]"
                 title="Dismiss all unread marks"
               >
                 <CheckCheck className="w-3.5 h-3.5 text-[#1c1a17]" />
@@ -213,20 +216,10 @@ export function FeedsScreen({
               <button
                 type="button"
                 onClick={markAllSourcesAsUnread}
-                className="px-3 py-1.5 text-xs font-medium rounded-xl bg-[#ece4d1] border border-[#ddd2bc] text-[#6f675c] hover:text-[#3f3a33] transition"
+                className="inline-flex min-h-11 items-center px-1.5 text-xs font-medium text-[#5f5648] transition hover:text-[#1c1a17]"
                 title="Reset unread dots"
               >
                 Reset unread dots
-              </button>
-            )}
-
-            {selectedFeedSource && selectedFeedSource !== 'all' && (
-              <button
-                type="button"
-                onClick={() => handleOpenFeedStream('all')}
-                className="px-3 py-1.5 text-xs font-medium rounded-xl bg-[#ece4d1] border border-[#ddd2bc] text-[#3f3a33] hover:text-[#1c1a17] transition"
-              >
-                View all feeds
               </button>
             )}
           </div>
@@ -234,12 +227,12 @@ export function FeedsScreen({
 
         {/* Article Stream */}
         {loading ? (
-          <div className="py-20 text-center text-[#6f675c] space-y-3">
-            <LoaderCircle className="w-6 h-6 animate-spin mx-auto text-[#6f675c]" />
+          <div className="py-20 text-center text-[#5f5648] space-y-3">
+            <LoaderCircle className="w-6 h-6 animate-spin mx-auto text-[#5f5648]" />
             <span className="sr-only">Loading feed stream</span>
           </div>
         ) : view.empty === 'no-subscriptions' || view.empty === 'no-entries' ? (
-          <div className="py-20 text-center text-[#6f675c] space-y-2">
+          <div className="py-20 text-center text-[#5f5648] space-y-2">
             <p className="text-sm">
               {view.empty === 'no-subscriptions' ? 'No subscriptions yet. Add or import sources to see stories here.' : 'No entries found for this feed.'}
             </p>
@@ -252,7 +245,7 @@ export function FeedsScreen({
             </button>
           </div>
         ) : view.empty === 'none-today' ? (
-          <div className="py-20 text-center text-[#6f675c] space-y-2">
+          <div className="py-20 text-center text-[#5f5648] space-y-2">
             <p className="text-sm">No entries dated today.</p>
             <button
               type="button"
@@ -272,13 +265,13 @@ export function FeedsScreen({
                 className="w-full min-h-11 rounded-xl border border-[#ddd2bc] px-3 text-xs font-medium text-[#3f3a33] transition hover:border-[#1c1a17] hover:text-[#1c1a17]"
               >
                 Show {view.nextPageSize} more entries
-                <span className="text-[#6f675c]">, {view.remaining} left</span>
+                <span className="text-[#5f5648]">, {view.remaining} left</span>
               </button>
             )}
             {view.footer && (
               <footer className="pt-2">
                 <div aria-hidden="true" className="h-px w-full bg-[#1c1a17]/15" />
-                <p className="pt-3 text-center text-[11px] text-[#6f675c]">
+                <p className="pt-3 text-center text-[11px] text-[#5f5648]">
                   {view.footer}
                 </p>
               </footer>
