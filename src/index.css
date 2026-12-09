@@ -355,6 +355,13 @@ summary,
   outline-offset: 2px;
 }
 
+/* The weekly review is read top to bottom like a page, and its rows are buttons. A keyboard
+   reader gets the app's accent ring on every one of them, not the browser's default box. */
+.weekly-review :focus-visible {
+  outline: 2px solid #8a5a24;
+  outline-offset: 2px;
+}
+
 .reader-header {
   background-color: color-mix(in srgb, var(--reader-bg) 94%, transparent);
   border-color: var(--reader-line);
