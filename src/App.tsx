@@ -3635,7 +3635,7 @@ export default function App() {
           <button
             type="button"
             onClick={(e) => { e.stopPropagation(); openArticle(item); }}
-            aria-label="Read in the News Curator"
+            aria-label={`Read “${item.title}” in the News Curator`}
             className="inline-flex min-h-11 shrink-0 items-center gap-1 text-xs font-semibold text-ink transition hover:underline hover:underline-offset-4 sm:gap-1.5 sm:text-sm"
           >
             Read<span className="hidden sm:inline"> in the News Curator</span>
@@ -4570,6 +4570,14 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-paper text-ink flex flex-col font-sans selection:bg-ink/15 selection:text-ink w-full max-w-full overflow-x-clip">
+      {/* The dock, the masthead and the tabs come before the edition in reading order, so a
+          keyboard reader gets one jump past them to the stories. */}
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-[200] focus:rounded-lg focus:bg-ink focus:px-3 focus:py-2 focus:text-xs focus:font-semibold focus:text-paper"
+      >
+        Skip to the stories
+      </a>
       {/* Toast status and Undo action, kept clear of the reading header and text */}
       {activeToast && (
         <div
@@ -5359,7 +5367,7 @@ export default function App() {
       )}
 
       {/* Content Area */}
-      <main inert={backgroundInert} className="flex-1 max-w-3xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 pb-32 safe-main overflow-x-clip">
+      <main id="main-content" tabIndex={-1} inert={backgroundInert} className="flex-1 max-w-3xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 pb-32 safe-main overflow-x-clip">
         {/* A build's status for assistive tech, mounted for the whole session: the visible loading
             line is replaced by the edition the moment the build lands, which is why nothing tied to
             it ever said the build had finished. */}
@@ -5623,7 +5631,7 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => openArticle(leadStory)}
-                        aria-label="Read in the News Curator"
+                        aria-label={`Read “${leadStory.title}” in the News Curator`}
                         className="inline-flex min-h-11 shrink-0 items-center gap-1 text-xs font-semibold text-ink transition hover:underline hover:underline-offset-4 sm:gap-1.5 sm:text-sm"
                       >
                         Read<span className="hidden sm:inline"> in the News Curator</span>
@@ -5739,7 +5747,7 @@ export default function App() {
                             <button
                               type="button"
                               onClick={() => openArticle(item)}
-                              aria-label="Read in the News Curator"
+                              aria-label={`Read “${item.title}” in the News Curator`}
                               className="inline-flex min-h-11 shrink-0 items-center gap-1 text-xs font-semibold text-ink transition hover:underline hover:underline-offset-4"
                             >
                               Read<span className="hidden sm:inline"> in the News Curator</span>
@@ -6253,7 +6261,7 @@ export default function App() {
 
 
       {/* Bottom Dock Navigation */}
-      <nav inert={backgroundInert} className="fixed safe-dock left-1/2 -translate-x-1/2 z-40 w-[calc(100%-2rem)] max-w-lg bg-paper/95 backdrop-blur-xl border border-rule rounded-2xl py-2.5 px-3 shadow-2xl md:hidden">
+      <nav aria-label="Sections" inert={backgroundInert} className="fixed safe-dock left-1/2 -translate-x-1/2 z-40 w-[calc(100%-2rem)] max-w-lg bg-paper/95 backdrop-blur-xl border border-rule rounded-2xl py-2.5 px-3 shadow-2xl md:hidden">
         <div className="flex items-center justify-around">
           <button 
             type="button"
