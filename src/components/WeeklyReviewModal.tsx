@@ -395,30 +395,31 @@ export function WeeklyReviewModal({
 
             <div className="no-sideways space-y-2 max-h-56 overflow-y-auto pr-1">
               {recentItems.map(item => (
-                <div 
+                <button
                   key={item.id}
+                  type="button"
                   onClick={() => {
                     if (onOpenArticle) onOpenArticle(item.id);
                     onClose();
                   }}
-                  className="p-3 rounded-xl bg-[#ece4d1] border border-[#ddd2bc] hover:border-ink transition flex items-center justify-between gap-3 text-xs cursor-pointer group"
+                  className="w-full p-3 rounded-xl bg-[#ece4d1] border border-[#ddd2bc] hover:border-ink transition flex items-center justify-between gap-3 text-xs cursor-pointer group text-left"
                 >
-                  <div className="min-w-0">
-                    <h4 className="font-medium text-ink group-hover:underline transition-colors line-clamp-1">
+                  <span className="block min-w-0">
+                    <span className="block font-medium text-ink group-hover:underline transition-colors line-clamp-1">
                       {item.title}
-                    </h4>
-                    <div className="flex items-center gap-2 text-[#6f675c] text-xs mt-0.5">
+                    </span>
+                    <span className="flex items-center gap-2 text-[#6f675c] text-xs mt-0.5">
                       <span className="publication-title">{item.source}</span>
                       <span>, {sourceLabel(item.folder, item.categories)}</span>
-                    </div>
-                  </div>
+                    </span>
+                  </span>
                   <div className="flex items-center gap-2 shrink-0">
                     <span className="font-mono text-[#3f3a33] text-xs bg-paper px-2 py-0.5 rounded border border-rule">
                       {item.readTime || `${item.minutesSpent ?? 0} min read`}
                     </span>
                     <CheckCheck className="w-4 h-4 text-ink" strokeWidth={3} />
                   </div>
-                </div>
+                </button>
               ))}
             </div>
           </div>
