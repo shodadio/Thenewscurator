@@ -1027,6 +1027,7 @@ export default function App() {
   // The other versions of a story, opened from the card's "also reported by" line. It travels as
   // the rows themselves rather than as the card, so closing a card cannot leave it stale.
   const otherReportsOverlayRef = React.useRef<HTMLDivElement | null>(null);
+  const digestSettingsOverlayRef = React.useRef<HTMLDivElement | null>(null);
   const [otherReportsView, setOtherReportsView] = useState<{ headline: string; rows: StoryReport[] } | null>(null);
 
   // Google Search & RSS investigation state
@@ -1572,13 +1573,27 @@ export default function App() {
     };
   }, [showSetupWizard, showImportModal, showAddSourceModal, otherReportsView]);
 
+  // The edition sheet is a dialog too: Escape closes it, Tab stays inside it, and focus moves
+  // to its first control instead of staying on the stamp that opened it.
   useEffect(() => {
     if (!showDigestSettings) return;
+    const overlay = digestSettingsOverlayRef.current;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setShowDigestSettings(false);
+      if (event.key === 'Escape') {
+        event.stopPropagation();
+        setShowDigestSettings(false);
+        return;
+      }
+      trapTabKey(event, overlay);
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    window.addEventListener('keydown', onKeyDown, true);
+    const focusTimer = window.setTimeout(() => {
+      if (overlay && !overlay.contains(document.activeElement)) focusableWithin(overlay)[0]?.focus();
+    }, 30);
+    return () => {
+      window.clearTimeout(focusTimer);
+      window.removeEventListener('keydown', onKeyDown, true);
+    };
   }, [showDigestSettings]);
 
   // The other-versions sheet is a dialog too: Escape closes it, Tab stays inside it, and focus
@@ -6920,6 +6935,7 @@ export default function App() {
           onClick={() => setShowDigestSettings(false)}
         >
           <div
+            ref={digestSettingsOverlayRef}
             className="no-sideways w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl border border-[#ddd2bc] bg-[#ece4d1] p-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] space-y-5 shadow-2xl"
             onClick={event => event.stopPropagation()}
           >
