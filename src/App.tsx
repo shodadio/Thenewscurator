@@ -1028,6 +1028,7 @@ export default function App() {
   // the rows themselves rather than as the card, so closing a card cannot leave it stale.
   const otherReportsOverlayRef = React.useRef<HTMLDivElement | null>(null);
   const digestSettingsOverlayRef = React.useRef<HTMLDivElement | null>(null);
+  const startupApiOverlayRef = React.useRef<HTMLDivElement | null>(null);
   const [otherReportsView, setOtherReportsView] = useState<{ headline: string; rows: StoryReport[] } | null>(null);
 
   // Google Search & RSS investigation state
@@ -1595,6 +1596,29 @@ export default function App() {
       window.removeEventListener('keydown', onKeyDown, true);
     };
   }, [showDigestSettings]);
+
+  // The service-check prompt is a dialog too: Escape answers it the way "Ignore" does, Tab stays
+  // inside it, and focus moves to its first control when it opens.
+  useEffect(() => {
+    if (!showStartupApiPrompt) return;
+    const overlay = startupApiOverlayRef.current;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.stopPropagation();
+        setShowStartupApiPrompt(false);
+        return;
+      }
+      trapTabKey(event, overlay);
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    const focusTimer = window.setTimeout(() => {
+      if (overlay && !overlay.contains(document.activeElement)) focusableWithin(overlay)[0]?.focus();
+    }, 30);
+    return () => {
+      window.clearTimeout(focusTimer);
+      window.removeEventListener('keydown', onKeyDown, true);
+    };
+  }, [showStartupApiPrompt]);
 
   // The other-versions sheet is a dialog too: Escape closes it, Tab stays inside it, and focus
   // moves to its first control instead of staying on the line that opened it.
@@ -6267,6 +6291,7 @@ export default function App() {
       {showStartupApiPrompt && createPortal(
         <div className="no-sideways fixed inset-0 z-[110] bg-ink/45 backdrop-blur-md flex items-center justify-center p-4 safe-modal">
           <div
+            ref={startupApiOverlayRef}
             role="alertdialog"
             aria-modal="true"
             aria-labelledby="startup-api-alert-title"
