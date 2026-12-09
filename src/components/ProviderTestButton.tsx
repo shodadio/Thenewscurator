@@ -80,19 +80,23 @@ export function ProviderTestButton({
         <span>{running ? 'Testing…' : 'Test API'}</span>
       </button>
 
-      {status.state === 'ok' && (
-        <p className="text-xs text-ink font-medium flex items-start gap-1.5">
-          <CircleCheck className="w-3 h-3 mt-0.5 shrink-0" />
-          <span>Passed — {status.message}</span>
-        </p>
-      )}
+      {/* The result is the reason the button was pressed, so it speaks: the region is on screen
+          before the answer arrives, which is what makes a screen reader read it out. */}
+      <div role="status" aria-live="polite">
+        {status.state === 'ok' && (
+          <p className="text-xs text-ink font-medium flex items-start gap-1.5">
+            <CircleCheck className="w-3 h-3 mt-0.5 shrink-0" />
+            <span>Passed — {status.message}</span>
+          </p>
+        )}
 
-      {status.state === 'failed' && (
-        <p className="text-xs text-ink font-medium flex items-start gap-1.5">
-          <AlertCircle className="w-3 h-3 mt-0.5 shrink-0" />
-          <span>Failed — {status.message}</span>
-        </p>
-      )}
+        {status.state === 'failed' && (
+          <p className="text-xs text-ink font-medium flex items-start gap-1.5">
+            <AlertCircle className="w-3 h-3 mt-0.5 shrink-0" />
+            <span>Failed — {status.message}</span>
+          </p>
+        )}
+      </div>
     </div>
   );
 }

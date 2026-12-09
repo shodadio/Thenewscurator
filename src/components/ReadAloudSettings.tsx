@@ -38,8 +38,8 @@ export function ReadAloudSettings({
       meta={`${rate.toFixed(2)}×`}
     >
       <div>
-        <label className="block text-xs font-medium text-[#3f3a33] mb-1.5">Voice</label>
-        <select value={deviceVoiceUri} onChange={event => onDeviceVoiceChange(event.target.value)} className={SELECT_CLASS}>
+        <label htmlFor="read-aloud-voice" className="block text-xs font-medium text-[#3f3a33] mb-1.5">Voice</label>
+        <select id="read-aloud-voice" value={deviceVoiceUri} onChange={event => onDeviceVoiceChange(event.target.value)} className={SELECT_CLASS}>
           <option value={SPEECH_VOICE_JAMIE_DEFAULT}>
             Jamie (Premium){jamieVoice?.lang ? `, ${jamieVoice.lang}` : ''} — default
           </option>
@@ -62,11 +62,12 @@ export function ReadAloudSettings({
       </div>
 
       <div>
-        <label className="block text-xs font-medium text-[#3f3a33] mb-1.5 flex items-center justify-between">
+        <label htmlFor="read-aloud-speed" className="block text-xs font-medium text-[#3f3a33] mb-1.5 flex items-center justify-between">
           <span>Speed</span>
           <span className="text-ink tabular-nums">{rate.toFixed(2)}×</span>
         </label>
         <input
+          id="read-aloud-speed"
           type="range"
           min={SPEECH_RATE_MIN}
           max={SPEECH_RATE_MAX}

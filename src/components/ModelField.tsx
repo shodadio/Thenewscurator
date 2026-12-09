@@ -181,11 +181,14 @@ export function ModelField({
         </select>
       )}
 
-      {status.message && (
-        <p className={`text-xs mt-1 ${status.tone === 'failed' ? 'text-ink font-semibold' : 'text-[#6f675c]'}`}>
-          {status.message}
-        </p>
-      )}
+      {/* The fetched count lands under the field without moving focus, so it says itself. */}
+      <div role="status" aria-live="polite">
+        {status.message && (
+          <p className={`text-xs mt-1 ${status.tone === 'failed' ? 'text-ink font-semibold' : 'text-[#6f675c]'}`}>
+            {status.message}
+          </p>
+        )}
+      </div>
     </div>
   );
 }
