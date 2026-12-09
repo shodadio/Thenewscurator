@@ -88,9 +88,10 @@ function InterestRow({
             }
           }}
           placeholder={hint}
+          aria-label={`Add a subject to ${title.toLowerCase()}`}
           disabled={atCap}
           maxLength={40}
-          className="flex-1 min-w-0 rounded-xl bg-[#fffdf7] border border-rule px-3 py-2.5 text-xs text-ink placeholder:text-[#6f675c] focus:outline-none focus:border-[#8a5a24] disabled:opacity-50"
+          className="flex-1 min-w-0 rounded-xl bg-[#fffdf7] border border-rule px-3 py-2.5 text-xs text-ink placeholder:text-[#6f675c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8a5a24]/50 focus-visible:ring-offset-2 focus-visible:ring-offset-paper focus:border-[#8a5a24] disabled:opacity-50"
         />
         <button
           type="button"
