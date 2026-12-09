@@ -4560,13 +4560,13 @@ export default function App() {
     <div className="min-h-screen bg-paper text-ink flex flex-col font-sans selection:bg-ink/15 selection:text-ink w-full max-w-full overflow-x-clip">
       {/* Toast status and Undo action, kept clear of the reading header and text */}
       {activeToast && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="fixed safe-toast left-1/2 -translate-x-1/2 z-[60] w-fit max-w-[calc(100vw-2rem)] bg-ink border border-ink text-paper text-xs px-3 py-2 rounded-xl shadow-2xl flex items-center gap-2 animate-fade-in"
-        >
-          <Info className="w-3 h-3 shrink-0" />
-          <span className="min-w-0 truncate leading-tight">{activeToast.message}</span>
+        <div className="fixed safe-toast left-1/2 -translate-x-1/2 z-[60] w-fit max-w-[calc(100vw-2rem)] bg-ink border border-ink text-paper text-xs px-3 py-2 rounded-xl shadow-2xl flex items-center gap-2 animate-fade-in">
+          {/* Only the message speaks: the Undo button beside it expires on the timer, and a
+              control inside the region that announces would be read out as part of the news. */}
+          <span role="status" aria-live="polite" className="flex min-w-0 items-center gap-2">
+            <Info className="w-3 h-3 shrink-0" />
+            <span className="min-w-0 truncate leading-tight">{activeToast.message}</span>
+          </span>
           {activeToast.actionLabel && activeToast.onAction && (
             <button
               type="button"
