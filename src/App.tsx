@@ -3582,7 +3582,7 @@ export default function App() {
           <div className="-mx-4 mb-6 overflow-hidden bg-[#ece4d1] sm:-mx-6">
             <img
               src={item.bannerImage}
-              alt={item.title}
+              alt=""
               loading="lazy"
               className="aspect-[16/9] w-full object-cover"
             />
@@ -3598,6 +3598,8 @@ export default function App() {
                     src={sourceIcon}
                     alt=""
                     loading="lazy"
+                    width={16}
+                    height={16}
                     className="h-4 w-4 shrink-0 rounded-[2px] object-cover"
                     onError={(e) => { (e.currentTarget as HTMLElement).style.display = 'none'; }}
                   />
@@ -4821,6 +4823,8 @@ export default function App() {
                     <img
                       src={readerAvatar}
                       alt=""
+                      width={44}
+                      height={44}
                       decoding="async"
                       onLoad={markTinyIcon}
                       onError={(event) => { (event.currentTarget as HTMLElement).style.display = 'none'; }}
@@ -4922,7 +4926,7 @@ export default function App() {
                 <img
                   src={readingArticle.bannerImage}
                   alt=""
-                  loading="lazy"
+                  loading="eager"
                   decoding="async"
                   onError={(event) => { (event.currentTarget.parentElement as HTMLElement).style.display = 'none'; }}
                 />
