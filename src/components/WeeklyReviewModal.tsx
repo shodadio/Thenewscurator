@@ -185,7 +185,7 @@ export function WeeklyReviewModal({
         role="dialog"
         aria-modal="true"
         aria-label="Weekly Reading Review"
-        className="no-sideways w-full max-w-2xl max-h-[calc(100dvh-1.5rem)] overflow-y-auto overscroll-contain bg-paper border border-rule rounded-3xl shadow-2xl my-auto relative text-ink"
+        className="weekly-review no-sideways w-full max-w-2xl max-h-[calc(100dvh-1.5rem)] overflow-y-auto overscroll-contain bg-paper border border-rule rounded-3xl shadow-2xl my-auto relative text-ink"
         onClick={e => e.stopPropagation()}
       >
         <div className="relative sticky top-0 z-10 p-6 sm:p-8 bg-paper border-b border-[#ddd2bc]">
