@@ -1,4 +1,4 @@
-import type { SyntheticEvent } from 'react';
+import { useState, type SyntheticEvent } from 'react';
 import { ExternalLink } from 'lucide-react';
 
 interface SourceFeedLinkProps {
@@ -26,29 +26,32 @@ export function SourceFeedLink({
   onAvatarLoad,
   className = '',
 }: SourceFeedLinkProps) {
+  // A picture that fails stays failed: hiding it with a style left the browser showing a broken
+  // mark on the next render, so the row remembers and shows the initials instead.
+  const [brokenAvatar, setBrokenAvatar] = useState(false);
+  const showPicture = Boolean(avatarUrl) && !brokenAvatar;
+
   return (
     <button
       type="button"
       onClick={onOpen}
-      title={`${feedUrl} (opens in Feeds)`}
+      title={feedUrl ? `${feedUrl} (opens in Feeds)` : 'Opens in Feeds'}
       className={`group w-full min-w-0 cursor-pointer text-left flex items-start gap-2.5 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8a5a24]/50 ${className}`}
     >
       <span className="w-9 h-9 rounded-full bg-[#ece4d1] border border-rule flex items-center justify-center overflow-hidden shrink-0 relative transition group-hover:border-ink">
-        {avatarUrl ? (
+        {showPicture ? (
           <img
             src={avatarUrl}
             alt=""
+            width={36}
+            height={36}
             loading="lazy"
             className="w-full h-full object-cover rounded-full"
             onLoad={onAvatarLoad}
-            onError={(e) => {
-              (e.currentTarget as HTMLElement).style.display = 'none';
-              const fallback = e.currentTarget.parentElement?.querySelector('.src-list-initials');
-              if (fallback) fallback.classList.remove('hidden');
-            }}
+            onError={() => setBrokenAvatar(true)}
           />
         ) : null}
-        <span className={`src-list-initials text-xs font-bold text-ink ${avatarUrl ? 'hidden' : ''}`}>
+        <span className={`src-list-initials text-xs font-bold text-ink ${showPicture ? 'hidden' : ''}`}>
           {title.slice(0, 2).toUpperCase()}
         </span>
       </span>
@@ -56,7 +59,7 @@ export function SourceFeedLink({
       <span className="min-w-0 flex-1">
         <span className="block text-sm font-medium text-ink truncate leading-snug">{title}</span>
         <span className="mt-0.5 flex max-w-full items-center gap-1 text-xs text-[#6f675c] transition group-hover:text-ink">
-          <span className="truncate">{address}</span>
+          {address ? <span className="truncate">{address}</span> : null}
           <ExternalLink className="w-3 h-3 shrink-0" />
         </span>
       </span>
