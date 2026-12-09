@@ -60,6 +60,8 @@ export function StoryVideo({ video, title, variant = 'reader', onExternalClick }
               alt=""
               loading="lazy"
               decoding="async"
+              width={1280}
+              height={720}
               className={edition ? 'absolute inset-0 h-full w-full object-cover opacity-80' : undefined}
             />
           )}
@@ -147,6 +149,8 @@ export function StoryVideo({ video, title, variant = 'reader', onExternalClick }
               alt=""
               loading="lazy"
               decoding="async"
+              width={1280}
+              height={720}
               className={edition ? 'absolute inset-0 h-full w-full object-cover opacity-80' : undefined}
             />
           )}
