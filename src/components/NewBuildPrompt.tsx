@@ -56,14 +56,12 @@ export function NewBuildPrompt() {
   if (!newer) return null;
 
   return (
-    <div
-      role="status"
-      aria-live="polite"
-      className="fixed safe-update left-1/2 z-[60] w-[calc(100%-2rem)] max-w-sm -translate-x-1/2"
-    >
+    <div className="fixed safe-update left-1/2 z-[60] w-[calc(100%-2rem)] max-w-sm -translate-x-1/2">
       <div className="flex items-center gap-2 rounded-xl border border-ink/30 bg-ink px-3 py-2 text-xs text-paper shadow-2xl animate-fade-in">
         <RefreshCw className="h-3.5 w-3.5 shrink-0" />
-        <div className="min-w-0 flex-1 leading-tight">
+        {/* Only the news speaks; Reload and Dismiss sit outside the region so they are not read
+            out as part of it. */}
+        <div role="status" aria-live="polite" className="min-w-0 flex-1 leading-tight">
           <span className="block">A newer build is ready.</span>
           {newer.note ? (
             <span className="mt-0.5 line-clamp-2 block text-xs opacity-70">{newer.note}</span>
@@ -81,7 +79,7 @@ export function NewBuildPrompt() {
           type="button"
           onClick={dismiss}
           aria-label="Dismiss update notice"
-          className="shrink-0 rounded-md p-1 opacity-60 transition hover:opacity-100 cursor-pointer"
+          className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-md opacity-60 transition hover:opacity-100 cursor-pointer"
         >
           <X className="h-3.5 w-3.5" />
         </button>
