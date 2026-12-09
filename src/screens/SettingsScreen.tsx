@@ -434,6 +434,9 @@ export function SettingsScreen({
           <label htmlFor="digest-provider-url" className="block text-xs font-medium text-[#3f3a33] mb-1.5">Provider URL</label>
           <input
             id="digest-provider-url"
+            name="digest-provider-url"
+            autoComplete="off"
+            spellCheck={false}
             type="url"
             value={aiBaseUrl}
             onChange={e => setAiBaseUrl(e.target.value)}
@@ -473,6 +476,9 @@ export function SettingsScreen({
             <label htmlFor="digest-provider-key" className="block text-xs font-medium text-[#3f3a33] mb-1.5">Provider API key</label>
             <input
               id="digest-provider-key"
+              name="digest-provider-key"
+              autoComplete="off"
+              spellCheck={false}
               type="password"
               value={customApiKey}
               onChange={e => setCustomApiKey(e.target.value)}
@@ -564,6 +570,9 @@ export function SettingsScreen({
             <label htmlFor="matching-provider-url" className="block text-xs font-medium text-[#3f3a33] mb-1.5">Provider URL</label>
             <input
               id="matching-provider-url"
+              name="matching-provider-url"
+              autoComplete="off"
+              spellCheck={false}
               type="url"
               value={embeddingBaseUrl}
               onChange={e => setEmbeddingBaseUrl(e.target.value)}
@@ -603,6 +612,9 @@ export function SettingsScreen({
           <label htmlFor="matching-model-name" className="block text-xs font-medium text-[#3f3a33] mb-1.5">Matching model name</label>
           <input
             id="matching-model-name"
+            name="matching-model-name"
+            autoComplete="off"
+            spellCheck={false}
             type="text"
             value={embeddingModel}
             onChange={e => setEmbeddingModel(e.target.value)}
@@ -617,6 +629,9 @@ export function SettingsScreen({
           <label htmlFor="matching-provider-key" className="block text-xs font-medium text-[#3f3a33] mb-1.5">Provider API key (optional)</label>
           <input
             id="matching-provider-key"
+            name="matching-provider-key"
+            autoComplete="off"
+            spellCheck={false}
             type="password"
             value={embeddingApiKey}
             onChange={e => setEmbeddingApiKey(e.target.value)}

@@ -2326,6 +2326,13 @@ export default function App() {
     }
   };
 
+  // The form refuses in place, so the field that refused takes focus: the message sits under a
+  // field a reader would otherwise have to go looking for.
+  const focusField = (id: string) => {
+    const field = document.getElementById(id);
+    if (field instanceof HTMLElement) field.focus();
+  };
+
   const handleAddSource = async (e: React.FormEvent) => {
     e.preventDefault();
     if (newSourceValidating) return;
@@ -2339,15 +2346,18 @@ export default function App() {
     // type="url" value, still reaches this handler and gets the inline error below.
     if (!trimmedTitle) {
       setNewSourceTitleError('Give the source a name, e.g. "Marginal Revolution".');
+      focusField('new-source-title');
       return;
     }
     setNewSourceTitleError(null);
     if (!trimmedUrl) {
       setNewSourceUrlError('A website or feed address is required — it is where the News Curator fetches new stories.');
+      focusField('new-source-url');
       return;
     }
     if (!/^https?:\/\/(localhost(:\d+)?|127\.0\.0\.1(:\d+)?|\S+\.\S+)/i.test(trimmedUrl)) {
       setNewSourceUrlError(`"${trimmedUrl}" does not look like a web address. Try https://example.com or https://example.com/feed.xml.`);
+      focusField('new-source-url');
       return;
     }
     setNewSourceUrlError(null);
@@ -2371,6 +2381,7 @@ export default function App() {
         setNewSourceUrlError(
           'No RSS or Atom feed was found at that address. Try the feed\u2019s own link, e.g. https://example.com/feed.xml.'
         );
+        focusField('new-source-url');
         return;
       }
       provenFeedUrl = found.feedUrl;
@@ -2379,11 +2390,13 @@ export default function App() {
       // judged against: the page address a reader typed never matches a feed.
       if (sources.some(source => normalizeFeedUrl(source.feedUrl) === normalizeFeedUrl(provenFeedUrl))) {
         setNewSourceUrlError('That feed is already in your sources.');
+        focusField('new-source-url');
         return;
       }
     } catch {
       if (!validationController.signal.aborted) {
         setNewSourceUrlError('Could not reach the server to look up that address. Try again in a moment.');
+        focusField('new-source-url');
       }
       return;
     } finally {
@@ -6393,6 +6406,9 @@ export default function App() {
                 <label htmlFor="new-source-title" className="block text-xs font-medium text-[#6f675c] mb-1">Source Title</label>
                 <input
                   id="new-source-title"
+                  name="source-title"
+                  autoComplete="off"
+                  spellCheck={false}
                   type="text"
                   required
                   placeholder="e.g. Marginal Revolution"
@@ -6409,6 +6425,9 @@ export default function App() {
                 <label htmlFor="new-source-url" className="block text-xs font-medium text-[#6f675c] mb-1">Website or feed URL</label>
                 <input
                   id="new-source-url"
+                  name="source-url"
+                  autoComplete="off"
+                  spellCheck={false}
                   type="url"
                   required
                   placeholder="https://example.com or https://example.com/feed.xml"
@@ -6483,9 +6502,11 @@ export default function App() {
                 <p className="mt-1 text-xs leading-relaxed text-[#6f675c]">{TAXONOMY_NOTE}</p>
                 {newSourceFolderCustom && (
                   <input
+                    name="source-folder"
                     type="text"
                     required
                     autoFocus
+                    autoComplete="off"
                     aria-label="New folder name"
                     placeholder="New folder name…"
                     value={newSourceFolder}
