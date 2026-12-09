@@ -806,7 +806,9 @@ export default function App() {
     onAction?: () => void;
     actionIcon?: React.ComponentType<{ className?: string }>;
   } | null>(null);
-  const toastTimeoutRef = React.useRef<any>(null);
+  // True while the reader is on the toast's Undo button, or resting a pointer on the toast: the
+  // window is for passing news, not for a control someone is using.
+  const [toastHeld, setToastHeld] = useState(false);
   // Screen Wake Lock held while read-aloud is playing so the phone does not sleep mid-article
   const wakeLockRef = React.useRef<any>(null);
   const wakeLockWantedRef = React.useRef(false);
@@ -2045,9 +2047,11 @@ export default function App() {
 
   useEffect(() => {
     if (!pendingDeleteId && !pendingReset) return;
+    // A reader on the Undo button keeps the action it restores, not just the message above it.
+    if (toastHeld) return;
     const t = setTimeout(() => { setPendingDeleteId(null); setPendingReset(false); }, UNDO_WINDOW_MS);
     return () => clearTimeout(t);
-  }, [pendingDeleteId, pendingReset]);
+  }, [pendingDeleteId, pendingReset, toastHeld]);
 
   const showToast = (
     msg: string,
@@ -2055,19 +2059,27 @@ export default function App() {
     onAction?: () => void,
     actionIcon?: React.ComponentType<{ className?: string }>
   ) => {
-    if (toastTimeoutRef.current) clearTimeout(toastTimeoutRef.current);
-    const item = {
+    setActiveToast({
       id: Math.random().toString(36).substring(2, 9),
       message: msg,
       actionLabel,
       onAction,
       actionIcon
-    };
-    setActiveToast(item);
-    toastTimeoutRef.current = setTimeout(() => {
-      setActiveToast(prev => (prev?.id === item.id ? null : prev));
-    }, onAction ? UNDO_WINDOW_MS : NOTICE_MS);
+    });
+    setToastHeld(false);
   };
+
+  // The toast clears on its own, unless the reader is on it. Holding the toast holds the pending
+  // undo above too, so a keyboard or pointer reader gets the same seven seconds as everyone else,
+  // and the window restarts when they leave rather than running out under their hands.
+  useEffect(() => {
+    if (!activeToast || toastHeld) return;
+    const id = activeToast.id;
+    const t = setTimeout(() => {
+      setActiveToast(prev => (prev?.id === id ? null : prev));
+    }, activeToast.onAction ? UNDO_WINDOW_MS : NOTICE_MS);
+    return () => clearTimeout(t);
+  }, [activeToast, toastHeld]);
 
   // A home-screen app carries no browser chrome to come back with, so a plain link can take the
   // reader off Curator with no way home. A new window leaves the reading page exactly where it
@@ -4560,7 +4572,13 @@ export default function App() {
     <div className="min-h-screen bg-paper text-ink flex flex-col font-sans selection:bg-ink/15 selection:text-ink w-full max-w-full overflow-x-clip">
       {/* Toast status and Undo action, kept clear of the reading header and text */}
       {activeToast && (
-        <div className="fixed safe-toast left-1/2 -translate-x-1/2 z-[60] w-fit max-w-[calc(100vw-2rem)] bg-ink border border-ink text-paper text-xs px-3 py-2 rounded-xl shadow-2xl flex items-center gap-2 animate-fade-in">
+        <div
+          onPointerEnter={() => setToastHeld(true)}
+          onPointerLeave={() => setToastHeld(false)}
+          onFocus={() => setToastHeld(true)}
+          onBlur={() => setToastHeld(false)}
+          className="fixed safe-toast left-1/2 -translate-x-1/2 z-[60] w-fit max-w-[calc(100vw-2rem)] bg-ink border border-ink text-paper text-xs px-3 py-2 rounded-xl shadow-2xl flex items-center gap-2 animate-fade-in"
+        >
           {/* Only the message speaks: the Undo button beside it expires on the timer, and a
               control inside the region that announces would be read out as part of the news. */}
           <span role="status" aria-live="polite" className="flex min-w-0 items-center gap-2">
