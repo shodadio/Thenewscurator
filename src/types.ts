@@ -106,7 +106,7 @@ export interface SourceItem {
   descriptionFetchFailed?: boolean;
 }
 
-export type TabId = 'today' | 'saved' | 'sources' | 'settings' | 'feeds';
+export type TabId = 'today' | 'saved' | 'sources' | 'settings' | 'feeds' | 'desk';
 
 export interface UsageStats {
   today?: import('../lib/usageView').UsageBucketView;

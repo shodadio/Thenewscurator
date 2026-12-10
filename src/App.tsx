@@ -4,7 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { 
   Bookmark, Rss, RefreshCw, Check, Plus, 
   Upload, Sliders, ExternalLink, ArrowLeft,
-  AlertCircle, Info, CircleCheck, X, Home, Library,
+  AlertCircle, Info, CircleCheck, X, Home, Library, BookOpen,
   ThumbsUp, ThumbsDown, Play, Pause, Square, Headphones,
   RotateCcw, ArrowRight, ChevronDown, LoaderCircle,
   ScanLine, Settings
@@ -29,6 +29,7 @@ import { SavedScreen } from './screens/SavedScreen';
 import { SourcesScreen } from './screens/SourcesScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
 import { FeedsScreen } from './screens/FeedsScreen';
+import { DeskScreen } from './screens/DeskScreen';
 import type { DigestItem, DiscoveredSource, ReadingSignals, SemanticFeedbackItem, SemanticSummary, SourceItem, UsageStats } from './types';
 import { snapToDose } from '../lib/digestDose';
 import { todayEdition } from '../lib/editionPlacement';
@@ -273,7 +274,7 @@ function readStoredStory(item: DigestItem): DigestItem {
 // How many rows a long list builds before offering the rest. The stream can hold several hundred
 // entries and the library scores of sources, and rendering them all made a page nobody could scroll.
 
-const TAB_LABELS = { today: 'Today', feeds: 'Feeds', saved: 'Saved', sources: 'Sources' } as const;
+const TAB_LABELS = { today: 'Today', desk: 'Desk', feeds: 'Feeds', saved: 'Saved', sources: 'Sources' } as const;
 
 // The other outlets that carried this event, as one short line. A phone already truncates the
 // headline, so the line names the first other outlet and counts the rest rather than wrapping to
@@ -288,10 +289,10 @@ const otherAngleLine = (sources: string[]): string => {
 
 export default function App() {
   // Navigation & View state
-  const [activeTab, setActiveTab] = useState<'today' | 'saved' | 'sources' | 'settings' | 'feeds'>('today');
+  const [activeTab, setActiveTab] = useState<'today' | 'saved' | 'sources' | 'settings' | 'feeds' | 'desk'>('today');
   // Settings has no dock tab of its own, so it remembers which screen opened it and offers the
   // way back, instead of leaving the reader with no active tab and no exit.
-  const lastTabBeforeSettingsRef = React.useRef<'today' | 'saved' | 'sources' | 'feeds'>('today');
+  const lastTabBeforeSettingsRef = React.useRef<'today' | 'saved' | 'sources' | 'feeds' | 'desk'>('today');
   // The Feeds stream can be narrowed to what was published since the reader's own midnight. It is
   // a way of looking rather than a setting, so it never survives leaving the tab or the feed.
   const [selectedArticle, setSelectedArticle] = useState<DigestItem | null>(null);
@@ -4016,9 +4017,11 @@ export default function App() {
     ? 'Back to Feeds'
     : activeTab === 'saved'
       ? 'Back to Saved'
-      : activeTab === 'settings'
-        ? 'Back to Settings'
-        : 'Back to Digest';
+      : activeTab === 'desk'
+            ? 'Back to Desk'
+            : activeTab === 'settings'
+              ? 'Back to Settings'
+              : 'Back to Digest';
 
   const backgroundInert = Boolean(selectedArticle)
     || showAddSourceModal
@@ -4565,7 +4568,7 @@ export default function App() {
   // Above md the four sections sit in the masthead, so the dock no longer covers the column.
   const desktopNav = (
     <nav aria-label="Sections" className="hidden shrink-0 items-center gap-2 md:flex">
-      {(['today', 'feeds', 'saved', 'sources'] as const).map(id => (
+      {(['today', 'desk', 'feeds', 'saved', 'sources'] as const).map(id => (
         <button
           key={id}
           type="button"
@@ -5384,7 +5387,7 @@ export default function App() {
       )}
 
       {/* Content Area */}
-      <main id="main-content" tabIndex={-1} inert={backgroundInert} className="flex-1 max-w-3xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 pb-32 safe-main overflow-x-clip">
+      <main id="main-content" tabIndex={-1} inert={backgroundInert} className={`flex-1 w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 pb-32 safe-main overflow-x-clip ${activeTab === 'desk' ? 'max-w-5xl' : 'max-w-3xl'}`}>
         {/* A build's status for assistive tech, mounted for the whole session: the visible loading
             line is replaced by the edition the moment the build lands, which is why nothing tied to
             it ever said the build had finished. */}
@@ -6099,6 +6102,11 @@ export default function App() {
           </div>
         )}
 
+        {/* TAB 1b: DESK */}
+        {activeTab === 'desk' && (
+          <DeskScreen />
+        )}
+
         {/* TAB 2: SAVED */}
         {activeTab === 'saved' && (
           <SavedScreen
@@ -6288,6 +6296,16 @@ export default function App() {
           >
             <Home className="w-5 h-5" />
             <span className="text-xs tracking-tight">Today</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('desk')}
+            aria-current={activeTab === 'desk' ? 'page' : undefined}
+          className={`flex flex-col items-center justify-center gap-1 min-h-11 min-w-11 relative transition ${activeTab === 'desk' ? 'text-ink font-bold' : 'text-[#6f675c] hover:text-ink'}`}
+          >
+            <BookOpen className="w-5 h-5" />
+            <span className="text-xs tracking-tight">Desk</span>
           </button>
 
           <button 
