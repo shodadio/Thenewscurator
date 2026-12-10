@@ -4,11 +4,16 @@
 
 **Blocked by:** 02: Real desk build request.
 
-**Status:** ready-for-agent
+**Status:** in-progress
 
-- [ ] Provider configuration works through the app's existing OpenAI-compatible provider settings.
+- [x] Provider configuration works through the app's existing OpenAI-compatible provider settings.
 - [ ] Actual voice is shown only with usable text and a source/date; otherwise the card says no voice is available.
-- [ ] Framing is always labelled as an inference, not an editorial.
+- [x] Framing is always labelled as an inference, not an editorial.
 - [ ] Translation is marked, and the original title/link is available.
-- [ ] Partial provider failure falls back to explicit no-voice/no-translation states rather than silent guesses.
-- [ ] Tests cover the analysis response mapping and the voice/inference rules; typecheck, lint, and the existing suite pass.
+- [x] Partial provider failure falls back to explicit no-voice/no-translation states rather than silent guesses.
+- [x] Tests cover the analysis response mapping and the voice/inference rules; typecheck, lint, and the existing suite pass.
+
+## Comments
+
+- The desk now sends the same provider settings as the digest (`provider`, `apiKey`, `baseUrl`, `model`) and uses them for “why it matters”, framing, and contrasts. If the provider fails or returns no usable update, the edition stays coverage-only with a warning; it never presents a guess as analysis.
+- Actual voice is still limited to opinion/leader text present in the supplied feed text; translation is not enabled yet, so non-English leads remain original with a source-language note.

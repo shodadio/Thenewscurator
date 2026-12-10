@@ -7,18 +7,31 @@ import type { DeskEdition } from './deskTypes';
 export interface DeskRequestInput {
   sources: unknown[];
   fresh?: boolean;
+  provider?: string;
+  apiKey?: string;
+  baseUrl?: string;
+  model?: string;
 }
 
 export interface DeskRequestPayload {
   sources: unknown[];
   fresh: boolean;
+  provider?: string;
+  apiKey?: string;
+  baseUrl?: string;
+  model?: string;
 }
 
 export function buildDeskRequest(input: DeskRequestInput): DeskRequestPayload {
-  return {
+  const payload: DeskRequestPayload = {
     sources: input.sources,
     fresh: Boolean(input.fresh),
   };
+  if (input.provider) payload.provider = input.provider;
+  if (input.apiKey) payload.apiKey = input.apiKey;
+  if (input.baseUrl) payload.baseUrl = input.baseUrl;
+  if (input.model) payload.model = input.model;
+  return payload;
 }
 
 export interface DeskResponse {

@@ -6103,7 +6103,15 @@ export default function App() {
         )}
 
         {/* TAB 1b: DESK */}
-        {activeTab === 'desk' && <DeskScreen sources={activeSources(sources)} />}
+        {activeTab === 'desk' && (
+                  <DeskScreen
+                    sources={activeSources(sources)}
+                    provider={aiProvider}
+                    apiKey={customApiKey}
+                    baseUrl={aiBaseUrl}
+                    model={aiModel}
+                  />
+                )}
 
         {/* TAB 2: SAVED */}
         {activeTab === 'saved' && (

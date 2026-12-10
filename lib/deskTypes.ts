@@ -16,7 +16,7 @@ export interface DeskStory {
   id: string;
   title: string;
   summary: string;
-  // Real builds have no provider pass yet, so this is a coverage count, not an assessment.
+  // Coverage count unless a provider pass has replaced it with an assessment.
   whyItMatters: string;
   whyStatus: 'analysed' | 'coverage';
   regions: string[];

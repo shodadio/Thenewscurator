@@ -42,7 +42,9 @@ import { articleLooksIncomplete, htmlToReadableText } from './lib/markup';
 import { parseArticleAuthor, parseFeedChannelDescription, parseFeedSiteUrl, parseSitePageDescription } from './lib/sourceMetadata';
 import { buildReadableDigest } from './lib/digestAvailability';
 import { buildDeskEdition } from './lib/deskBuild';
-import type { DeskFeedStatus } from './lib/deskTypes';
+import { runDeskAnalysis } from './lib/deskAnalysis';
+import type { DeskAnalysisConfig } from './lib/deskAnalysis';
+import type { DeskFeedStatus, DeskEdition } from './lib/deskTypes';
 import { DESK_SLATE } from './lib/deskSlate';
 import { MAX_SOURCES_PER_RUN, planSourceRun, type RunSource } from './lib/sourceRun';
 import { legacyStoryIdFor } from './lib/storyId';
@@ -276,6 +278,101 @@ async function callAnthropic(apiKey: string, prompt: string, model: string): Pro
   const { text, usage } = await postAnthropicMessage(apiKey, prompt, model, 4096);
   recordModelUsage(usage);
   return parseModelJson(text);
+}
+
+// The desk uses the same provider configuration as the digest: the caller's OpenAI-compatible,
+// Anthropic or Gemini settings, or the deployment's Gemini key when the route is allowed to use
+// it. A missing or unusable configuration is not an error — the desk stays a coverage map and
+// says so, rather than spending a key to produce a partial page.
+async function callDeskModel(
+  config: DeskAnalysisConfig,
+  prompt: string,
+  geminiClient: GoogleGenAI | null,
+): Promise<any> {
+  const provider = config.provider === 'openai' ? 'openai-compatible' : config.provider;
+
+  if (provider === 'openai-compatible') {
+    if (!config.apiKey.trim() || !config.baseUrl.trim() || !config.model.trim()) {
+      throw new Error('The provider URL and model are missing.');
+    }
+    const data = await postProviderJson(
+      providerEndpoint(config.baseUrl, 'chat/completions'),
+      { Authorization: `Bearer ${config.apiKey}` },
+      { model: config.model, messages: [{ role: 'user', content: prompt }], max_tokens: 4096 },
+      45_000,
+    );
+    recordModelUsage({
+      input: data?.usage?.prompt_tokens,
+      cachedInput: data?.usage?.prompt_tokens_details?.cached_tokens,
+      output: data?.usage?.completion_tokens,
+    });
+    const text = readOpenAIChatText(data);
+    if (!text) throw new Error('AI provider returned no message content.');
+    return parseModelJson(text);
+  }
+
+  if (provider === 'anthropic') {
+    if (!config.apiKey.trim()) throw new Error('The provider API key is missing.');
+    const { text, usage } = await postAnthropicMessage(
+      config.apiKey.trim(),
+      prompt,
+      config.model.trim() || 'claude-3-5-sonnet-20241022',
+      4096,
+    );
+    recordModelUsage(usage);
+    return parseModelJson(text);
+  }
+
+  if (provider === 'gemini') {
+    const client = config.apiKey.trim()
+      ? new GoogleGenAI({
+          apiKey: config.apiKey.trim(),
+          httpOptions: { headers: { 'User-Agent': 'the-news-curator' } },
+        })
+      : geminiClient;
+    if (!client) throw new Error('No Gemini API key is available.');
+    const response = await client.models.generateContent({
+      model: config.model.trim() || 'gemini-2.5-flash',
+      contents: prompt,
+      config: { responseMimeType: 'application/json' },
+    });
+    recordGeminiUsage(response);
+    if (!response.text) throw new Error('AI provider returned no message content.');
+    return parseModelJson(response.text);
+  }
+
+  throw new Error(`Unknown provider “${provider}”.`);
+}
+
+interface DeskAnalysisOutcome {
+  edition: DeskEdition;
+  warnings: string[];
+  analyzed: boolean;
+}
+
+async function analyzeDeskEdition(
+  edition: DeskEdition,
+  items: any[],
+  config: DeskAnalysisConfig,
+  geminiClient: GoogleGenAI | null,
+): Promise<DeskAnalysisOutcome> {
+  if (edition.stories.length === 0) return { edition, warnings: [], analyzed: false };
+
+  const provider = config.provider === 'openai' ? 'openai-compatible' : config.provider;
+  const configured =
+    (provider === 'openai-compatible' &&
+      Boolean(config.apiKey.trim() && config.baseUrl.trim() && config.model.trim())) ||
+    (provider === 'anthropic' && Boolean(config.apiKey.trim())) ||
+    (provider === 'gemini' && Boolean(config.apiKey.trim() || geminiClient));
+
+  if (!configured) return { edition, warnings: [], analyzed: false };
+
+  return runDeskAnalysis({
+    edition,
+    items,
+    config,
+    callModel: (cfg, prompt) => callDeskModel(cfg, prompt, geminiClient),
+  });
 }
 
 interface PageResponse {
@@ -2120,7 +2217,28 @@ async function startServer() {
         storyCount: 6,
       });
 
-      res.json({ success: true, edition: built.edition, meta: built.meta });
+      const analysis = await analyzeDeskEdition(
+        built.edition,
+        items,
+        {
+          provider: body.provider,
+          apiKey: body.apiKey,
+          baseUrl: body.baseUrl,
+          model: body.model,
+        },
+        ai,
+      );
+      const edition: DeskEdition = {
+        ...analysis.edition,
+        warnings: [...built.edition.warnings, ...analysis.warnings],
+      };
+      edition.meta.warningCount = edition.warnings.length;
+
+      res.json({
+        success: true,
+        edition,
+        meta: { ...built.meta, analysis: edition.meta.analysis },
+      });
     } catch (err: any) {
       res.status(500).json({ error: err.message || 'Failed to build the desk' });
     }

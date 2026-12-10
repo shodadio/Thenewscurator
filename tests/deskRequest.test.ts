@@ -7,13 +7,32 @@ import {
   postDeskBuild,
 } from '../lib/deskRequest.ts';
 
-test('the desk request sends the source list and asks for a fresh build', () => {
+test('the desk request sends the source list, the fresh flag and the digest provider settings', () => {
   const sources = [{ id: 'one', title: 'Guardian', feedUrl: 'https://example.com/feed', folder: 'World' }];
   assert.deepEqual(buildDeskRequest({ sources, fresh: true }), {
     sources,
     fresh: true,
   });
   assert.equal(buildDeskRequest({ sources, fresh: false }).fresh, false);
+
+  assert.deepEqual(
+    buildDeskRequest({
+      sources,
+      fresh: true,
+      provider: 'openai-compatible',
+      apiKey: 'test-key',
+      baseUrl: 'https://example.com/v1',
+      model: 'test-model',
+    }),
+    {
+      sources,
+      fresh: true,
+      provider: 'openai-compatible',
+      apiKey: 'test-key',
+      baseUrl: 'https://example.com/v1',
+      model: 'test-model',
+    },
+  );
 });
 
 test('deskOutcome accepts a usable edition and an empty one', () => {

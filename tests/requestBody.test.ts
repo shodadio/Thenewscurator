@@ -289,3 +289,20 @@ test('the desk request reads a source list and a fresh flag', () => {
   assert.equal(parsed.fresh, true);
   assert.equal(parseDeskBuildBody({}).fresh, false);
 });
+
+test('the desk request reads the same provider settings as the digest', () => {
+  const parsed = parseDeskBuildBody({
+    sources: [],
+    fresh: true,
+    provider: 'openai-compatible',
+    apiKey: 'test-key',
+    baseUrl: 'https://example.com/v1',
+    model: 'test-model',
+  });
+
+  assert.equal(parsed.provider, 'openai-compatible');
+  assert.equal(parsed.apiKey, 'test-key');
+  assert.equal(parsed.baseUrl, 'https://example.com/v1');
+  assert.equal(parsed.model, 'test-model');
+  assert.equal(parseDeskBuildBody({}).provider, 'deterministic');
+});

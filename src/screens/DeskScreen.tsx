@@ -163,7 +163,21 @@ function MessageState({
   );
 }
 
-export function DeskScreen({ sources }: { sources: SourceItem[] }) {
+export interface DeskScreenProps {
+  sources: SourceItem[];
+  provider?: string;
+  apiKey?: string;
+  baseUrl?: string;
+  model?: string;
+}
+
+export function DeskScreen({
+  sources,
+  provider,
+  apiKey,
+  baseUrl,
+  model,
+}: DeskScreenProps) {
   const [edition, setEdition] = useState<DeskEdition | null>(null);
   const [phase, setPhase] = useState<'loading' | 'ready' | 'empty' | 'error'>('loading');
   const [error, setError] = useState<string | null>(null);
@@ -180,6 +194,7 @@ export function DeskScreen({ sources }: { sources: SourceItem[] }) {
   const sourcesKey = sources
     .map(source => `${source.id || source.title}:${source.feedUrl}`)
     .join('|');
+  const providerKey = [provider || '', apiKey || '', baseUrl || '', model || ''].join('|');
 
   const build = async () => {
     const requestId = ++requestRef.current;
@@ -192,7 +207,14 @@ export function DeskScreen({ sources }: { sources: SourceItem[] }) {
     if (!edition) setPhase('loading');
 
     try {
-      const payload = buildDeskRequest({ sources: sourcesRef.current, fresh: true });
+      const payload = buildDeskRequest({
+        sources: sourcesRef.current,
+        fresh: true,
+        provider,
+        apiKey,
+        baseUrl,
+        model,
+      });
       const { status, data } = await postDeskBuild(payload, { signal: controller.signal });
       if (requestId !== requestRef.current) return;
 
@@ -232,10 +254,12 @@ export function DeskScreen({ sources }: { sources: SourceItem[] }) {
     return () => abortRef.current?.abort();
     // The source list is the input; its identity can change on every render, so the key is the dependency.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sourcesKey]);
+  }, [sourcesKey, providerKey]);
 
   const partial = Boolean(edition && edition.warnings.length > 0);
   const coverageOnly = edition?.meta.analysis === 'coverage';
+  const analysed = edition?.meta.analysis === 'inferred';
+  const analysisLabel = analysed ? 'provider analysis' : 'coverage only';
 
   return (
     <div className="mx-auto w-full max-w-5xl px-4 pb-16 pt-5 sm:px-6">
@@ -294,7 +318,7 @@ export function DeskScreen({ sources }: { sources: SourceItem[] }) {
           <p className="text-xs text-[#6f675c]">
             {edition?.fixture
               ? 'Sample fixture data · not live feeds or real reporting'
-              : 'Live build · fixed slate plus your feeds · no provider analysis yet'}
+              : `Live build · fixed slate plus your feeds · ${analysisLabel}`}
           </p>
         </div>
       </header>
@@ -313,8 +337,17 @@ export function DeskScreen({ sources }: { sources: SourceItem[] }) {
       {coverageOnly && edition && (
         <div className="mt-4 rounded-sm border border-rule bg-[#fbf7ee] p-3 text-xs leading-relaxed text-[#3f3a33]">
           <strong className="font-semibold text-ink">Coverage only.</strong> Leads and access labels
-          come from the feeds. Framing and “why it matters” are not analysed yet; provider analysis
-          is the next step.
+          come from the feeds. Configure the same provider used by the digest in Settings to add
+          “why it matters”, framing and contrast analysis; the desk will then say which parts are
+          analysed.
+        </div>
+      )}
+
+      {analysed && edition && (
+        <div className="mt-4 rounded-sm border border-rule bg-[#fbf7ee] p-3 text-xs leading-relaxed text-[#3f3a33]">
+          <strong className="font-semibold text-ink">Provider analysis.</strong> “Why it matters” and
+          framing come from the provider configured for the digest. Actual voice is shown only where
+          the supplied text contains opinion or leader copy; everything else stays a coverage label.
         </div>
       )}
 
@@ -531,7 +564,7 @@ export function DeskScreen({ sources }: { sources: SourceItem[] }) {
               {edition.warnings.length} warnings
               {edition.meta.skipped ? ` · ${edition.meta.skipped} skipped` : ''}.
             </p>
-            <p>{edition.fixture ? 'Fixture data · not a live edition' : 'Coverage map · gaps labelled'}</p>
+            <p>{edition.fixture ? 'Fixture data · not a live edition' : analysed ? 'Provider analysis · gaps labelled' : 'Coverage map · gaps labelled'}</p>
           </footer>
         </>
       )}
