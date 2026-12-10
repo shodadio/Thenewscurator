@@ -11,6 +11,7 @@ import {
   parseSourceDescriptionsBody,
   parseSuggestFolderBody,
   parseCurateBody,
+  parseDeskBuildBody,
   parseFeedStreamBody,
   parseProviderTestBody,
   readBody,
@@ -270,4 +271,38 @@ test('signals and finished-reading marks are kept to the shapes the ranking read
   assert.deepEqual(readReadingStats({ a: { finished: true }, b: { finished: 'yes' }, c: 'nope' }), {
     a: { finished: true },
   });
+});
+
+test('the desk request reads a source list and a fresh flag', () => {
+  const parsed = parseDeskBuildBody({
+    sources: [
+      { id: 'one', title: 'Guardian', feedUrl: 'https://example.com/feed', folder: 'World', status: 'active' },
+      'not a source',
+      { nope: true },
+    ],
+    fresh: true,
+  });
+
+  assert.equal(parsed.sources.length, 1);
+  assert.equal(parsed.sources[0].title, 'Guardian');
+  assert.equal(parsed.sources[0].feedUrl, 'https://example.com/feed');
+  assert.equal(parsed.fresh, true);
+  assert.equal(parseDeskBuildBody({}).fresh, false);
+});
+
+test('the desk request reads the same provider settings as the digest', () => {
+  const parsed = parseDeskBuildBody({
+    sources: [],
+    fresh: true,
+    provider: 'openai-compatible',
+    apiKey: 'test-key',
+    baseUrl: 'https://example.com/v1',
+    model: 'test-model',
+  });
+
+  assert.equal(parsed.provider, 'openai-compatible');
+  assert.equal(parsed.apiKey, 'test-key');
+  assert.equal(parsed.baseUrl, 'https://example.com/v1');
+  assert.equal(parsed.model, 'test-model');
+  assert.equal(parseDeskBuildBody({}).provider, 'deterministic');
 });

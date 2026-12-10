@@ -1,0 +1,415 @@
+// Provider analysis for the desk: the prompt, the response mapping, and the rule that a card
+// stays coverage-only when the provider does not return a usable update. Keeping this pure means
+// the voice/inference rules can be tested without a network or a provider key.
+
+import type { DeskEdition, DeskPaper, DeskStory } from './deskTypes';
+
+export interface DeskAnalysisConfig {
+  provider: string;
+  apiKey: string;
+  baseUrl: string;
+  model: string;
+}
+
+export interface DeskAnalysisItem {
+  id: string;
+  url?: string;
+  outlet: string;
+  title: string;
+  summary: string;
+  access: string;
+  sourceLanguage?: string;
+  text: string;
+}
+
+export interface DeskStoryPatch {
+  id: string;
+  whyItMatters?: string;
+}
+
+export interface DeskPaperPatch {
+  id: string;
+  voice?: { kind: 'actual' | 'none'; text: string; source: string } | null;
+  framing?: string;
+}
+
+export interface DeskContrastPatch {
+  id: string;
+  pairs?: Array<{ outlet: string; claim: string }>;
+}
+
+export interface DeskAnalysisPatch {
+  stories?: DeskStoryPatch[];
+  papers?: DeskPaperPatch[];
+  contrasts?: DeskContrastPatch[];
+}
+
+const text = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
+
+const truncate = (value: string, max: number): string =>
+  value.length <= max ? value : `${value.slice(0, max - 1).trimEnd()}…`;
+
+const isGapPaper = (paper: DeskPaper): boolean => paper.leadTitle.startsWith('No lead from ');
+
+const asPairs = (value: unknown): Array<{ outlet: string; claim: string }> =>
+  Array.isArray(value)
+    ? value
+        .filter((entry): entry is Record<string, unknown> => Boolean(entry) && typeof entry === 'object')
+        .map(entry => ({ outlet: text(entry.outlet), claim: text(entry.claim) }))
+        .filter(pair => pair.outlet && pair.claim)
+        .slice(0, 3)
+    : [];
+
+const pickItem = (
+  items: DeskAnalysisItem[],
+  url: string | undefined,
+  title: string,
+): DeskAnalysisItem | undefined => {
+  const wantedUrl = text(url).toLowerCase();
+  if (wantedUrl) {
+    const byUrl = items.find(item => text(item.url).toLowerCase() === wantedUrl);
+    if (byUrl) return byUrl;
+  }
+  const wanted = text(title).toLowerCase();
+  return items.find(item => text(item.title).toLowerCase() === wanted);
+};
+
+// Only the leads the screen actually shows are sent. A paper with no lead is a gap, not a
+// candidate for voice or framing, and the provider is never asked to invent one.
+export function deskAnalysisItems(
+  edition: DeskEdition,
+  items: DeskAnalysisItem[],
+): DeskAnalysisItem[] {
+  const chosen: DeskAnalysisItem[] = [];
+  const seen = new Set<string>();
+
+  for (const story of edition.stories) {
+    const item = pickItem(items, story.leadUrl, story.title);
+    if (item && !seen.has(item.id)) {
+      seen.add(item.id);
+      chosen.push(item);
+    }
+  }
+
+  for (const paper of edition.papers) {
+    if (isGapPaper(paper)) continue;
+    const item = pickItem(items, paper.leadUrl, paper.leadTitle);
+    if (item && !seen.has(item.id)) {
+      seen.add(item.id);
+      chosen.push(item);
+    }
+  }
+
+  return chosen;
+}
+
+export function buildDeskAnalysisPrompt({
+  edition,
+  items,
+}: {
+  edition: DeskEdition;
+  items: DeskAnalysisItem[];
+}): string {
+  const leads = deskAnalysisItems(edition, items);
+
+  const stories = edition.stories
+    .map(story => {
+      const lead = leads.find(
+        item =>
+          (story.leadUrl && item.url === story.leadUrl) ||
+          item.id === story.leadUrl ||
+          item.title === story.title,
+      );
+      return [
+        `- id: ${story.id}`,
+        `  headline: ${story.title}`,
+        `  coverage: ${story.whyItMatters}`,
+        `  also reported by: ${story.alsoReportedBy.join(' + ') || 'none'}`,
+        `  lead: ${lead ? `${lead.outlet} — ${lead.title}\n    ${lead.summary}\n    ${lead.text}` : 'No lead text.'}`,
+      ].join('\n');
+    })
+    .join('\n\n');
+
+  const papers = edition.papers
+    .filter(paper => !isGapPaper(paper))
+    .map(paper => {
+      const lead = leads.find(
+        item =>
+          (paper.leadUrl && item.url === paper.leadUrl) ||
+          item.id === paper.leadUrl ||
+          item.title === paper.leadTitle,
+      );
+      return [
+        `- id: ${paper.id}`,
+        `  outlet: ${paper.outlet}`,
+        `  headline: ${paper.leadTitle}`,
+        `  access: ${paper.access}`,
+        `  language: ${paper.sourceLanguage || 'en'}`,
+        `  lead: ${lead ? `${lead.title}\n    ${lead.summary}\n    ${lead.text}` : 'No lead text.'}`,
+      ].join('\n');
+    })
+    .join('\n\n');
+
+  const contrasts = edition.contrasts
+    .map(
+      contrast =>
+        `- id: ${contrast.id}\n  story: ${contrast.title}\n  pairs: ${contrast.pairs
+          .map(pair => `${pair.outlet}: ${pair.claim}`)
+          .join(' | ')}`,
+    )
+    .join('\n\n');
+
+  return `You are editing the News Curator's Editorial Desk. Use only the coverage below. Do not invent quotes, sources, dates, editorials, or framing. Return one JSON object and nothing else.
+
+Rules:
+- whyItMatters: one or two factual sentences on why the story matters now. Do not use it as a place to guess at intent.
+- voice: set it only when the supplied lead text contains an actual opinion, column, leader, or editor's note by a named author or editorial board. Quote or closely paraphrase it, name the source, and keep it under 500 characters. If the text is news reporting or only a summary, set voice to null. Never present an inference as an editorial.
+- framing: one sentence that is explicitly an inference from the lead, not an editorial. Keep it under 240 characters.
+- contrasts: only return a contrast when it has at least two pairs; each claim is that paper's angle on the shared story, under 180 characters, not a fake quote.
+- Omit any card you cannot update rather than guessing. Do not translate; keep the original language.
+- Return this shape:
+{"stories":[{"id":"...","whyItMatters":"..."}],"papers":[{"id":"...","voice":{"kind":"actual","text":"...","source":"..."}|null,"framing":"..."}],"contrasts":[{"id":"...","pairs":[{"outlet":"...","claim":"..."}]}]}
+
+STORIES
+${stories || 'None.'}
+
+PAPERS
+${papers || 'None.'}
+
+CONTRASTS
+${contrasts || 'None.'}`;
+}
+
+export function parseDeskAnalysisResponse(data: any): DeskAnalysisPatch {
+  const root = data?.analysis && typeof data.analysis === 'object' ? data.analysis : data;
+  const asPatch = (value: any): DeskAnalysisPatch => ({
+    stories: Array.isArray(value?.stories)
+      ? value.stories
+          .filter((entry: any) => entry && typeof entry.id === 'string')
+          .map((entry: any) => ({ id: String(entry.id), whyItMatters: text(entry.whyItMatters) || undefined }))
+          .filter((entry: any) => Boolean(entry.whyItMatters))
+      : [],
+    papers: Array.isArray(value?.papers)
+      ? value.papers
+          .filter((entry: any) => entry && typeof entry.id === 'string')
+          .map((entry: any) => ({
+            id: String(entry.id),
+            voice:
+              entry.voice === null
+                ? null
+                : entry.voice && entry.voice.kind === 'actual' && text(entry.voice.text)
+                  ? {
+                      kind: 'actual' as const,
+                      text: truncate(text(entry.voice.text), 500),
+                      source: text(entry.voice.source) || 'Not analysed',
+                    }
+                  : entry.voice === null
+                    ? null
+                    : undefined,
+            framing: text(entry.framing) || undefined,
+          }))
+          .filter((entry: any) => Boolean(entry.framing || entry.voice))
+      : [],
+    contrasts: Array.isArray(value?.contrasts)
+      ? value.contrasts
+          .filter((entry: any) => entry && typeof entry.id === 'string')
+          .map((entry: any) => ({
+            id: String(entry.id),
+            pairs: asPairs(entry.pairs),
+          }))
+          .filter((entry: any) => entry.pairs.length >= 2)
+      : [],
+  });
+
+  // The provider may wrap the patch under a key; accept either the patch or a wrapper with one.
+  const direct = asPatch(root);
+  if ((direct.stories?.length || direct.papers?.length || direct.contrasts?.length)) return direct;
+
+  for (const key of ['result', 'data', 'analysis']) {
+    const nested = root?.[key];
+    if (nested && typeof nested === 'object') {
+      const patched = asPatch(nested);
+      if (patched.stories?.length || patched.papers?.length || patched.contrasts?.length) return patched;
+    }
+  }
+
+  return direct;
+}
+
+export interface DeskAnalysisApplyResult {
+  edition: DeskEdition;
+  applied: boolean;
+  updated: { stories: number; papers: number; contrasts: number };
+}
+
+export interface DeskAnalysisRunInput {
+  edition: DeskEdition;
+  items: any[];
+  config: DeskAnalysisConfig;
+  callModel: (config: DeskAnalysisConfig, prompt: string) => Promise<any>;
+}
+
+export interface DeskAnalysisRunResult {
+  edition: DeskEdition;
+  warnings: string[];
+  analyzed: boolean;
+}
+
+const asDeskText = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
+
+const clipDeskText = (value: string, max: number): string =>
+  value.length <= max ? value : `${value.slice(0, max - 1).trimEnd()}…`;
+
+// The route hands over the raw feed items; this maps only the fields the prompt needs. Keeping it
+// here means the same mapping is used by the server and by tests.
+export function toDeskAnalysisItems(items: any[]): DeskAnalysisItem[] {
+  return items.map(item => ({
+    id: asDeskText(item.id || item.url || item.title),
+    url: asDeskText(item.url),
+    outlet: asDeskText(item.source),
+    title: asDeskText(item.title),
+    summary: asDeskText(item.summary),
+    access: asDeskText(item.access) || (item.stub ? 'news' : 'summary'),
+    sourceLanguage: item.sourceLanguage ? String(item.sourceLanguage) : undefined,
+    text: clipDeskText(asDeskText(item.fullText) || asDeskText(item.summary), 2000),
+  }));
+}
+
+export async function runDeskAnalysis({
+  edition,
+  items,
+  config,
+  callModel,
+}: DeskAnalysisRunInput): Promise<DeskAnalysisRunResult> {
+  if (edition.stories.length === 0) return { edition, warnings: [], analyzed: false };
+
+  try {
+    const prompt = buildDeskAnalysisPrompt({ edition, items: toDeskAnalysisItems(items) });
+    const data = await callModel(config, prompt);
+    const result = applyDeskAnalysisPatch(edition, parseDeskAnalysisResponse(data));
+
+    if (!result.applied) {
+      return {
+        edition,
+        warnings: ['Provider analysis returned no usable updates; coverage only.'],
+        analyzed: false,
+      };
+    }
+
+    const leadPapers = edition.papers.filter(paper => !paper.leadTitle.startsWith('No lead from ')).length;
+    const analysedPapers = result.edition.papers.filter(
+      paper => !paper.leadTitle.startsWith('No lead from ') && paper.framingStatus === 'inferred',
+    ).length;
+    const warnings: string[] = [];
+    if (analysedPapers < leadPapers) {
+      warnings.push(
+        `Provider analysis framed ${analysedPapers} of ${leadPapers} paper leads; the rest remain coverage-only.`,
+      );
+    }
+    const analysedStories = result.edition.stories.filter(story => story.whyStatus === 'analysed').length;
+    if (analysedStories < edition.stories.length) {
+      warnings.push(
+        `Provider analysis covered ${analysedStories} of ${edition.stories.length} stories; the rest remain coverage-only.`,
+      );
+    }
+
+    return { edition: result.edition, warnings, analyzed: true };
+  } catch (err: any) {
+    const message = String(err?.message || err).slice(0, 240);
+    return {
+      edition,
+      warnings: [`Provider analysis unavailable — coverage only. ${message}`],
+      analyzed: false,
+    };
+  }
+}
+
+export function applyDeskAnalysisPatch(
+  edition: DeskEdition,
+  patch: DeskAnalysisPatch,
+): DeskAnalysisApplyResult {
+  const stories = edition.stories.map(story => {
+    const update = patch.stories?.find(entry => entry.id === story.id);
+    if (!update?.whyItMatters) return story;
+    return {
+      ...story,
+      whyItMatters: truncate(update.whyItMatters, 420),
+      whyStatus: 'analysed' as const,
+    };
+  });
+
+  const papers = edition.papers.map(paper => {
+    const update = patch.papers?.find(entry => entry.id === paper.id);
+    if (!update) return paper;
+
+    let next: DeskPaper = paper;
+    if (update.framing) {
+      next = {
+        ...next,
+        framing: truncate(update.framing, 320),
+        framingStatus: 'inferred' as const,
+      };
+    }
+
+    if (update.voice === null) {
+      next = {
+        ...next,
+        voice: {
+          kind: 'none',
+          text: 'No opinion or leader text was supplied by this feed.',
+          source: 'Not analysed',
+        },
+      };
+    } else if (update.voice?.kind === 'actual' && text(update.voice.text)) {
+      next = {
+        ...next,
+        voice: {
+          kind: 'actual',
+          text: truncate(text(update.voice.text), 500),
+          source: text(update.voice.source) || 'Not analysed',
+        },
+      };
+    }
+
+    return next;
+  });
+
+  const contrasts = edition.contrasts.map(contrast => {
+    const update = patch.contrasts?.find(entry => entry.id === contrast.id);
+    if (!update || !update.pairs || update.pairs.length < 2) return contrast;
+    return {
+      ...contrast,
+      pairs: update.pairs.slice(0, 3).map(pair => ({
+        outlet: pair.outlet,
+        claim: truncate(pair.claim, 180),
+      })),
+      basis: 'analysis' as const,
+    };
+  });
+
+  const updated = {
+    stories: stories.filter((story, index) => story !== edition.stories[index]).length,
+    papers: papers.filter((paper, index) => paper !== edition.papers[index]).length,
+    contrasts: contrasts.filter((contrast, index) => contrast !== edition.contrasts[index]).length,
+  };
+
+  if (updated.stories + updated.papers + updated.contrasts === 0) {
+    return { edition, applied: false, updated };
+  }
+
+  return {
+    edition: {
+      ...edition,
+      stories,
+      papers,
+      contrasts,
+      meta: {
+        ...edition.meta,
+        analysis: 'inferred' as const,
+        warningCount: edition.meta.warningCount,
+      },
+    },
+    applied: true,
+    updated,
+  };
+}

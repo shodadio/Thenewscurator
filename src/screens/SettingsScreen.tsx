@@ -45,8 +45,8 @@ interface SettingsScreenProps {
   usageStats: UsageStats | null;
   showToast: (message: string, actionLabel?: string, onAction?: () => void, actionIcon?: ComponentType<{ className?: string }>) => void;
   setActiveTab: (tab: TabId) => void;
-  lastTabBeforeSettingsRef: RefObject<'today' | 'saved' | 'sources' | 'feeds'>;
-  tabLabels: Record<'today' | 'saved' | 'sources' | 'feeds', string>;
+  lastTabBeforeSettingsRef: RefObject<'today' | 'saved' | 'sources' | 'feeds' | 'desk'>;
+  tabLabels: Record<'today' | 'saved' | 'sources' | 'feeds' | 'desk', string>;
   aiProvider: string;
   setAiProvider: Dispatch<SetStateAction<string>>;
   aiModel: string;
