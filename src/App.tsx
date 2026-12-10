@@ -6103,9 +6103,7 @@ export default function App() {
         )}
 
         {/* TAB 1b: DESK */}
-        {activeTab === 'desk' && (
-          <DeskScreen />
-        )}
+        {activeTab === 'desk' && <DeskScreen sources={activeSources(sources)} />}
 
         {/* TAB 2: SAVED */}
         {activeTab === 'saved' && (

@@ -36,11 +36,14 @@ import {
 } from './lib/ranking';
 import type { WhyDetail, WhyMatch } from './lib/whyDetail';
 import { parseOpmlText } from './lib/opml';
-import { normalizeFeedUrl } from './lib/sourceDedupe';
+import { dedupeSources, normalizeFeedUrl } from './lib/sourceDedupe';
 import { mapWithConcurrency } from './lib/mapWithConcurrency';
 import { articleLooksIncomplete, htmlToReadableText } from './lib/markup';
 import { parseArticleAuthor, parseFeedChannelDescription, parseFeedSiteUrl, parseSitePageDescription } from './lib/sourceMetadata';
 import { buildReadableDigest } from './lib/digestAvailability';
+import { buildDeskEdition } from './lib/deskBuild';
+import type { DeskFeedStatus } from './lib/deskTypes';
+import { DESK_SLATE } from './lib/deskSlate';
 import { MAX_SOURCES_PER_RUN, planSourceRun, type RunSource } from './lib/sourceRun';
 import { legacyStoryIdFor } from './lib/storyId';
 import { deduplicateFeedArticles } from './lib/feedDeduplication';
@@ -66,6 +69,7 @@ import {
   parseArticleTextsBody,
   parseCheckFeedBody,
   parseCurateBody,
+  parseDeskBuildBody,
   parseDiscoverSourcesBody,
   parseFeedStreamBody,
   parseProviderTestBody,
@@ -111,6 +115,8 @@ const RATE_WINDOW_MS = 60_000;
 // request could set the server to fetching an arbitrarily long list, so a single request stops
 // here; the answer only reports the feeds it actually read.
 const MAX_STREAM_FEEDS = 60;
+const MAX_DESK_SOURCES = 24;
+const DESK_READ_CONCURRENCY = 6;
 // The process as a whole has one ceiling on outbound reads, whatever the request count: feeds,
 // article pages and discovery all pass through it. A host that reads unusually wide libraries can
 // raise it, and a smaller number is the right answer on a small box.
@@ -2057,6 +2063,66 @@ async function startServer() {
       });
     } catch (err: any) {
       res.status(500).json({ error: err.message || 'Failed to generate digest' });
+    }
+  });
+
+  // The desk reads the fixed slate plus the reader's feeds and returns a coverage map. It has no
+  // provider pass: leads, access and gaps come from the feeds; framing and "why it matter" are
+  // labelled as not analysed until the provider slice lands.
+  app.post('/api/desk/build', rateLimit('desk-build', 12), requestBudget('Building the desk', 90_000), async (req, res) => {
+    try {
+      const body = parseDeskBuildBody(req.body);
+      const slate = DESK_SLATE.map(source => ({ ...source, status: 'active' as const }));
+      const clientSources = body.sources.filter(source => source.status !== 'failing');
+      const requested = dedupeSources([...slate, ...clientSources]);
+      const skipped = Math.max(0, requested.length - MAX_DESK_SOURCES);
+      const sources = requested.slice(0, MAX_DESK_SOURCES);
+
+      const results = await settleWithConcurrency(
+        sources,
+        DESK_READ_CONCURRENCY,
+        source => fetchFeedWithStatus(source.feedUrl, source.title, source.folder, source.categories, { force: body.fresh }),
+      );
+
+      const items: any[] = [];
+      const statuses: DeskFeedStatus[] = sources.map((source, index) => {
+        const result = results[index];
+        if (result.status === 'rejected') {
+          return {
+            id: source.id,
+            title: source.title,
+            feedUrl: source.feedUrl,
+            ok: false,
+            itemCount: 0,
+            error: result.reason?.message || 'Feed request failed',
+          };
+        }
+        const value = result.value;
+        const ok = Array.isArray(value.items) && value.items.length > 0;
+        if (ok) items.push(...value.items);
+        return {
+          id: source.id,
+          title: source.title,
+          feedUrl: source.feedUrl,
+          ok,
+          itemCount: ok ? value.items.length : 0,
+          error: ok ? undefined : (value.error || 'This feed returned no articles.'),
+        };
+      });
+
+      const built = buildDeskEdition({
+        items,
+        slate: DESK_SLATE,
+        statuses,
+        skipped,
+        now: Date.now(),
+        windowHours: 24,
+        storyCount: 6,
+      });
+
+      res.json({ success: true, edition: built.edition, meta: built.meta });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message || 'Failed to build the desk' });
     }
   });
 

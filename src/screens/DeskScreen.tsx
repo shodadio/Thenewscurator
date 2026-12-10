@@ -1,8 +1,13 @@
-import { useState, type ReactNode } from 'react';
-import { LoaderCircle, RefreshCw } from 'lucide-react';
-import { createDeskFixture, type DeskAccess, type DeskPaper } from '../lib/deskFixture';
-
-const BUILD_DELAY_MS = 650;
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { AlertCircle, LoaderCircle, RefreshCw } from 'lucide-react';
+import type { SourceItem } from '../types';
+import {
+  buildDeskRequest,
+  deskOutcome,
+  deskTransportFailure,
+  postDeskBuild,
+} from '../../lib/deskRequest';
+import type { DeskAccess, DeskEdition, DeskPaper } from '../../lib/deskTypes';
 
 const languageNames: Record<string, string> = {
   de: 'German',
@@ -39,6 +44,9 @@ const dateLabel = (epoch: number): string =>
     year: 'numeric',
   });
 
+const isGapPaper = (paper: DeskPaper): boolean =>
+  paper.leadTitle.startsWith('No lead from ');
+
 function SectionHead({ children, note }: { children: ReactNode; note: string }) {
   return (
     <div className="flex items-baseline justify-between gap-4 border-b-2 border-ink/50 pb-2">
@@ -53,12 +61,16 @@ function SectionHead({ children, note }: { children: ReactNode; note: string }) 
 }
 
 function PaperCard({ paper }: { paper: DeskPaper }) {
-  const badge = `${accessLabel(paper.access)}${
-    paper.translatedFrom ? ` · ${paper.translatedFrom.toUpperCase()}→EN` : ''
-  }`;
+  const gap = isGapPaper(paper);
+  const language = paper.sourceLanguage ? languageName(paper.sourceLanguage) : null;
+  const badge = `${accessLabel(paper.access)}${language ? ` · ${language.toUpperCase()}` : ''}${gap ? ' · GAP' : ''}`;
 
   return (
-    <article className="flex flex-col rounded-sm border border-rule bg-[#fbf7ee] p-3">
+    <article
+      className={`flex flex-col rounded-sm border bg-[#fbf7ee] p-3 ${
+        gap ? 'border-[#8a5a24]/50' : 'border-rule'
+      }`}
+    >
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <h3 className="font-serif text-[15px] leading-tight font-semibold text-ink">
@@ -67,9 +79,9 @@ function PaperCard({ paper }: { paper: DeskPaper }) {
               {paper.country}
             </span>
           </h3>
-          {paper.translatedFrom && (
+          {language && (
             <p className="mt-1 text-xs italic text-[#6f675c]">
-              Translated from {languageName(paper.translatedFrom)}
+              Original: {language} · no translation in this build
             </p>
           )}
         </div>
@@ -83,13 +95,20 @@ function PaperCard({ paper }: { paper: DeskPaper }) {
       </h4>
       <p className="mt-1 text-xs leading-relaxed text-[#2c2924]">{paper.leadSummary}</p>
 
+      {paper.leadUrl && (
+        <a
+          href={paper.leadUrl}
+          target="_blank"
+          rel="noreferrer"
+          className="mt-1 inline-flex w-fit text-xs font-medium text-[#3f3a33] underline underline-offset-2 hover:text-ink"
+        >
+          Read the lead
+        </a>
+      )}
+
       <div className="mt-auto pt-2">
         <p className="text-xs font-semibold tracking-[0.1em] text-[#8a5a24] uppercase">Voice</p>
-        {paper.voice.kind === 'actual' ? (
-          <p className="mt-0.5 text-xs leading-relaxed text-[#2c2924]">“{paper.voice.text}”</p>
-        ) : (
-          <p className="mt-0.5 text-xs leading-relaxed text-[#2c2924]">{paper.voice.text}</p>
-        )}
+        <p className="mt-0.5 text-xs leading-relaxed text-[#2c2924]">{paper.voice.text}</p>
         <p className="mt-0.5 text-xs italic text-[#6f675c]">{paper.voice.source}</p>
       </div>
 
@@ -97,28 +116,126 @@ function PaperCard({ paper }: { paper: DeskPaper }) {
         <p className="text-xs font-semibold tracking-[0.1em] text-[#8a5a24] uppercase">Framing</p>
         <p className="mt-0.5 text-xs leading-relaxed text-[#2c2924]">{paper.framing}</p>
         <span className="mt-1 inline-block rounded-sm border border-rule px-1 py-0.5 text-xs tracking-wide text-[#6f675c] uppercase">
-          Inferred · not an editorial
+          {paper.framingStatus === 'unavailable' ? 'Not analysed' : 'Inferred · not an editorial'}
         </span>
       </div>
     </article>
   );
 }
 
-export function DeskScreen() {
-  const [edition, setEdition] = useState(() => createDeskFixture());
+function BuildingState() {
+  return (
+    <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3" aria-hidden="true">
+      {[0, 1, 2].map(index => (
+        <div key={index} className="rounded-sm border border-rule bg-[#fbf7ee] p-3">
+          <div className="h-4 w-2/3 animate-pulse rounded-sm bg-rule/70" />
+          <div className="mt-3 h-3 w-full animate-pulse rounded-sm bg-rule/50" />
+          <div className="mt-2 h-3 w-5/6 animate-pulse rounded-sm bg-rule/50" />
+          <div className="mt-4 h-3 w-1/3 animate-pulse rounded-sm bg-rule/50" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function MessageState({
+  icon: Icon,
+  title,
+  children,
+  action,
+}: {
+  icon: typeof AlertCircle;
+  title: string;
+  children: ReactNode;
+  action?: ReactNode;
+}) {
+  return (
+    <div className="mt-6 rounded-sm border border-rule bg-[#fbf7ee] p-5">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
+        <Icon className="mt-0.5 h-5 w-5 shrink-0 text-[#8a5a24]" aria-hidden="true" />
+        <div className="min-w-0 flex-1">
+          <h2 className="font-serif text-xl font-semibold text-ink">{title}</h2>
+          <div className="mt-1 text-xs leading-relaxed text-[#3f3a33]">{children}</div>
+        </div>
+        {action && <div className="shrink-0">{action}</div>}
+      </div>
+    </div>
+  );
+}
+
+export function DeskScreen({ sources }: { sources: SourceItem[] }) {
+  const [edition, setEdition] = useState<DeskEdition | null>(null);
+  const [phase, setPhase] = useState<'loading' | 'ready' | 'empty' | 'error'>('loading');
+  const [error, setError] = useState<string | null>(null);
   const [building, setBuilding] = useState(false);
-  const [status, setStatus] = useState('Sample edition · fixture data only');
+  const sourcesRef = useRef(sources);
+  const requestRef = useRef(0);
+  const abortRef = useRef<AbortController | null>(null);
+  const lastKeyRef = useRef<string | null>(null);
 
-  const handleBuild = async () => {
-    if (building) return;
+  useEffect(() => {
+    sourcesRef.current = sources;
+  }, [sources]);
+
+  const sourcesKey = sources
+    .map(source => `${source.id || source.title}:${source.feedUrl}`)
+    .join('|');
+
+  const build = async () => {
+    const requestId = ++requestRef.current;
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+
     setBuilding(true);
-    setStatus('Building the desk from fixtures…');
+    setError(null);
+    if (!edition) setPhase('loading');
 
-    await new Promise((resolve) => window.setTimeout(resolve, BUILD_DELAY_MS));
-    setEdition(createDeskFixture());
-    setStatus('Sample desk rebuilt · fixtures only');
-    setBuilding(false);
+    try {
+      const payload = buildDeskRequest({ sources: sourcesRef.current, fresh: true });
+      const { status, data } = await postDeskBuild(payload, { signal: controller.signal });
+      if (requestId !== requestRef.current) return;
+
+      const outcome = deskOutcome(status, data, Boolean(edition));
+      if (outcome.kind === 'error') {
+        setError(outcome.message);
+        setPhase(edition ? 'ready' : 'error');
+        return;
+      }
+      if (outcome.kind === 'empty') {
+        setEdition(null);
+        setPhase('empty');
+        return;
+      }
+
+      setEdition(outcome.edition);
+      setPhase('ready');
+    } catch (err) {
+      if (requestId !== requestRef.current) return;
+      if ((err as Error)?.name === 'AbortError' && controller.signal.aborted) return;
+      const failure = deskTransportFailure(false);
+      setError(failure.message);
+      setPhase(edition ? 'ready' : 'error');
+    } finally {
+      if (requestId === requestRef.current) setBuilding(false);
+    }
   };
+
+  useEffect(() => {
+    if (lastKeyRef.current === null) {
+      lastKeyRef.current = sourcesKey;
+      void build();
+    } else if (lastKeyRef.current !== sourcesKey) {
+      lastKeyRef.current = sourcesKey;
+      void build();
+    }
+    return () => abortRef.current?.abort();
+    // The source list is the input; its identity can change on every render, so the key is the dependency.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sourcesKey]);
+
+  const partial = Boolean(edition && edition.warnings.length > 0);
+  const coverageOnly = edition?.meta.analysis === 'coverage';
 
   return (
     <div className="mx-auto w-full max-w-5xl px-4 pb-16 pt-5 sm:px-6">
@@ -132,21 +249,24 @@ export function DeskScreen() {
               Editorial Desk
             </h1>
             <p className="mt-2 text-xs text-[#6f675c]">
-              Fixed desk · Last {edition.windowHours} hours · {dateLabel(edition.generatedAt)} · London
+              {edition?.fixture ? 'Sample edition' : 'Live desk'} · Last{' '}
+              {edition?.windowHours ?? 24} hours ·{' '}
+              {edition ? dateLabel(edition.generatedAt) : 'Building…'} · London
             </p>
           </div>
 
           <div className="flex flex-col items-start gap-3 sm:items-end">
             <div className="text-right text-xs leading-relaxed tracking-wide text-[#6f675c] uppercase">
-              <p>Built {timeLabel(edition.generatedAt)} GMT</p>
+              <p>Built {edition ? timeLabel(edition.generatedAt) : '—'} GMT</p>
               <p>
-                {edition.meta.sources} sources · {edition.meta.items} items ·{' '}
-                {edition.warnings.length} warnings
+                {edition
+                  ? `${edition.meta.sources} sources · ${edition.meta.items} items · ${edition.warnings.length} warnings`
+                  : 'Waiting for feeds'}
               </p>
             </div>
             <button
               type="button"
-              onClick={handleBuild}
+              onClick={() => void build()}
               disabled={building}
               aria-busy={building}
               className="inline-flex min-h-11 items-center gap-2 rounded-sm border border-ink bg-ink px-3 text-xs font-semibold tracking-[0.08em] text-paper uppercase transition hover:bg-[#34302a] disabled:cursor-wait disabled:opacity-60"
@@ -163,113 +283,258 @@ export function DeskScreen() {
 
         <div className="mt-3 flex flex-col gap-1 border-t border-rule/60 pt-2">
           <p role="status" aria-live="polite" className="text-xs text-[#3f3a33]">
-            {status}
+            {building
+              ? 'Building the desk from your feeds…'
+              : phase === 'loading'
+                ? 'Building the desk…'
+                : edition
+                  ? `${partial ? 'Partial desk' : 'Desk ready'} · ${edition.warnings.length} warnings`
+                  : 'No desk yet'}
           </p>
           <p className="text-xs text-[#6f675c]">
-            Sample fixture data · not live feeds or real reporting
+            {edition?.fixture
+              ? 'Sample fixture data · not live feeds or real reporting'
+              : 'Live build · fixed slate plus your feeds · no provider analysis yet'}
           </p>
         </div>
       </header>
       <div aria-hidden="true" className="h-px bg-rule/60" />
 
-      <section className="mt-6" aria-labelledby="desk-stories">
-        <SectionHead note={`${edition.stories.length} stories · last ${edition.windowHours} hours`}>
-          What’s driving the day
-        </SectionHead>
-        <div className="mt-1 divide-y divide-rule/60">
-          {edition.stories.map((story, index) => (
-            <article key={story.id} className="grid grid-cols-5 gap-3 py-4">
-              <span className="col-span-1 pt-1 font-serif text-xs text-[#8a5a24]">
-                {String(index + 1).padStart(2, '0')}
-              </span>
-              <div className="col-span-4">
-                <h3 className="font-serif text-xl leading-tight font-semibold text-ink">
-                  {story.title}
-                </h3>
-                <p className="mt-1 text-[13px] leading-relaxed text-[#2c2924]">{story.summary}</p>
-                <p className="mt-1 text-xs leading-relaxed text-[#6f675c]">
-                  <strong className="font-semibold text-[#3f3a33]">Why it matters:</strong>{' '}
-                  {story.whyItMatters}.
-                </p>
-                <div className="mt-2 flex flex-wrap items-center gap-2 text-xs tracking-wide text-[#6f675c] uppercase">
-                  {story.regions.map((region) => (
-                    <span
-                      key={region}
-                      className="rounded-sm border border-rule px-1.5 py-0.5 normal-case tracking-normal text-[#3f3a33]"
-                    >
-                      {region}
-                    </span>
-                  ))}
-                  <span>Also reported by {story.alsoReportedBy.join(' + ')}</span>
-                </div>
-              </div>
-            </article>
-          ))}
-        </div>
-      </section>
-
-      <section className="mt-8" aria-labelledby="desk-papers">
-        <SectionHead note={`${edition.papers.length} outlets · voice and framing separated`}>
-          The papers
-        </SectionHead>
-        <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {edition.papers.map((paper) => (
-            <PaperCard key={paper.id} paper={paper} />
-          ))}
-        </div>
-      </section>
-
-      <section className="mt-8" aria-labelledby="desk-diffs">
-        <SectionHead note="Same story, different framing">Where the papers differ</SectionHead>
-        <div className="mt-3 grid gap-6 md:grid-cols-2">
-          {edition.contrasts.map((contrast) => (
-            <article key={contrast.id} className="border-t-2 border-ink/50 pt-2">
-              <h3 className="font-serif text-lg leading-snug font-semibold text-ink">
-                {contrast.title}
-              </h3>
-              <dl className="mt-1 divide-y divide-rule/60">
-                {contrast.pairs.map((pair) => (
-                  <div key={pair.outlet} className="grid grid-cols-[5.5rem_1fr] gap-2 py-1.5">
-                    <dt className="text-xs font-semibold tracking-wider text-[#8a5a24] uppercase">
-                      {pair.outlet}
-                    </dt>
-                    <dd className="m-0 text-xs leading-relaxed text-[#2c2924]">{pair.claim}</dd>
-                  </div>
-                ))}
-              </dl>
-            </article>
-          ))}
-        </div>
-      </section>
-
-      <section
-        className="mt-6 flex flex-col gap-2 border-y border-rule py-3 sm:flex-row sm:gap-6"
-        aria-labelledby="desk-missed"
-      >
-        <h2
-          id="desk-missed"
-          className="w-full shrink-0 text-xs font-semibold tracking-[0.1em] text-[#8a5a24] uppercase sm:w-36"
+      {error && edition && (
+        <div
+          role="alert"
+          className="mt-4 rounded-sm border border-[#8a5a24]/50 bg-[#fbf7ee] p-3 text-xs leading-relaxed text-[#3f3a33]"
         >
-          Being missed
-        </h2>
-        <ul className="grid gap-2 text-xs text-[#6f675c] sm:grid-cols-3">
-          {edition.missed.map((item) => (
-            <li key={item.title}>
-              <strong className="block text-xs text-ink">{item.title}</strong>
-              <span>{item.detail}</span>
-            </li>
-          ))}
-        </ul>
-      </section>
+          <strong className="font-semibold text-ink">The rebuild failed.</strong> The edition on
+          screen is unchanged. {error}
+        </div>
+      )}
 
-      <footer className="mt-6 flex flex-col gap-1 border-t border-rule pt-3 text-xs leading-relaxed text-[#6f675c] sm:flex-row sm:justify-between">
-        <p>
-          <strong className="font-semibold text-[#3f3a33]">Sample edition.</strong> {edition.meta.sources}{' '}
-          sources · {edition.meta.items} items · {edition.warnings.length} warnings:{' '}
-          {edition.warnings.join('; ')}.
-        </p>
-        <p>Fixture data · not a live edition</p>
-      </footer>
+      {coverageOnly && edition && (
+        <div className="mt-4 rounded-sm border border-rule bg-[#fbf7ee] p-3 text-xs leading-relaxed text-[#3f3a33]">
+          <strong className="font-semibold text-ink">Coverage only.</strong> Leads and access labels
+          come from the feeds. Framing and “why it matters” are not analysed yet; provider analysis
+          is the next step.
+        </div>
+      )}
+
+      {partial && edition && (
+        <div
+          role="status"
+          className="mt-4 rounded-sm border border-[#8a5a24]/40 bg-[#fbf7ee] p-3"
+        >
+          <p className="text-xs font-semibold tracking-[0.08em] text-[#8a5a24] uppercase">
+            Partial desk · {edition.warnings.length} warnings
+          </p>
+          <ul className="mt-1 list-disc space-y-1 pl-4 text-xs leading-relaxed text-[#3f3a33]">
+            {edition.warnings.map(warning => (
+              <li key={warning}>{warning}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {!edition && phase === 'loading' && (
+        <>
+          <div className="mt-4" role="status" aria-live="polite">
+            Building the desk from the fixed slate and your feeds…
+          </div>
+          <BuildingState />
+        </>
+      )}
+
+      {!edition && phase === 'error' && (
+        <MessageState
+          icon={AlertCircle}
+          title="The desk could not be built"
+        >
+          {error || 'The build did not return a usable edition. Check your feeds and try again.'}
+          <div className="mt-3">
+            <button
+              type="button"
+              onClick={() => void build()}
+              disabled={building}
+              className="inline-flex min-h-11 items-center gap-2 rounded-sm border border-ink bg-ink px-3 text-xs font-semibold tracking-[0.08em] text-paper uppercase transition hover:bg-[#34302a] disabled:cursor-wait disabled:opacity-60"
+            >
+              {building ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : null}
+              Try again
+            </button>
+          </div>
+        </MessageState>
+      )}
+
+      {!edition && phase === 'empty' && (
+        <MessageState icon={AlertCircle} title="Nothing in the last 24 hours">
+          The feeds returned no usable items for the desk. Older stories are still in Feeds; try
+          rebuilding after the next news cycle.
+          <div className="mt-3">
+            <button
+              type="button"
+              onClick={() => void build()}
+              disabled={building}
+              className="inline-flex min-h-11 items-center gap-2 rounded-sm border border-ink bg-ink px-3 text-xs font-semibold tracking-[0.08em] text-paper uppercase transition hover:bg-[#34302a] disabled:cursor-wait disabled:opacity-60"
+            >
+              {building ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : null}
+              Try again
+            </button>
+          </div>
+        </MessageState>
+      )}
+
+      {edition && (
+        <>
+          <section className="mt-6" aria-labelledby="desk-stories">
+            <SectionHead
+              note={`${edition.stories.length} stories · last ${edition.windowHours} hours`}
+            >
+              What’s driving the day
+            </SectionHead>
+            {edition.stories.length === 0 ? (
+              <p className="mt-3 text-xs leading-relaxed text-[#6f675c]">
+                No story clusters in the last 24 hours. The paper cards below still show each
+                outlet’s latest available lead, or a gap.
+              </p>
+            ) : (
+              <div className="mt-1 divide-y divide-rule/60">
+                {edition.stories.map((story, index) => (
+                  <article key={story.id} className="grid grid-cols-5 gap-3 py-4">
+                    <span className="col-span-1 pt-1 font-serif text-xs text-[#8a5a24]">
+                      {String(index + 1).padStart(2, '0')}
+                    </span>
+                    <div className="col-span-4">
+                      <h3 className="font-serif text-xl leading-tight font-semibold text-ink">
+                        {story.title}
+                      </h3>
+                      <p className="mt-1 text-sm leading-relaxed text-[#2c2924]">{story.summary}</p>
+                      <p className="mt-1 text-xs leading-relaxed text-[#6f675c]">
+                        <strong className="font-semibold text-[#3f3a33]">
+                          {story.whyStatus === 'analysed' ? 'Why it matters:' : 'Coverage:'}
+                        </strong>{' '}
+                        {story.whyItMatters}.
+                      </p>
+                      <div className="mt-2 flex flex-wrap items-center gap-2 text-xs tracking-wide text-[#6f675c] uppercase">
+                        {story.regions.map(region => (
+                          <span
+                            key={region}
+                            className="rounded-sm border border-rule px-1.5 py-0.5 normal-case tracking-normal text-[#3f3a33]"
+                          >
+                            {region}
+                          </span>
+                        ))}
+                        <span>
+                          {story.alsoReportedBy.length > 0
+                            ? `Also reported by ${story.alsoReportedBy.join(' + ')}`
+                            : 'Single report in this build'}
+                        </span>
+                      </div>
+                      {story.leadUrl && (
+                        <a
+                          href={story.leadUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="mt-1 inline-flex w-fit text-xs font-medium text-[#3f3a33] underline underline-offset-2 hover:text-ink"
+                        >
+                          Read the lead
+                        </a>
+                      )}
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+
+          <section className="mt-8" aria-labelledby="desk-papers">
+            <SectionHead
+              note={`${edition.papers.length} outlets · access and gaps separated`}
+            >
+              The papers
+            </SectionHead>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {edition.papers.map(paper => (
+                <PaperCard key={paper.id} paper={paper} />
+              ))}
+            </div>
+          </section>
+
+          <section className="mt-8" aria-labelledby="desk-diffs">
+            <SectionHead
+              note={
+                edition.contrasts.length > 0
+                  ? edition.contrasts[0].basis === 'headlines'
+                    ? 'Headlines only · no framing analysis'
+                    : 'Analysed framing'
+                  : 'No shared stories with two headlines'
+              }
+            >
+              {edition.contrasts[0]?.basis === 'headlines' ? 'Same story, different headlines' : 'Where the papers differ'}
+            </SectionHead>
+            {edition.contrasts.length === 0 ? (
+              <p className="mt-3 text-xs leading-relaxed text-[#6f675c]">
+                No story carried by two outlets with different headlines in this build.
+              </p>
+            ) : (
+              <div className="mt-3 grid gap-6 md:grid-cols-2">
+                {edition.contrasts.map(contrast => (
+                  <article key={contrast.id} className="border-t-2 border-ink/50 pt-2">
+                    <h3 className="font-serif text-lg leading-snug font-semibold text-ink">
+                      {contrast.title}
+                    </h3>
+                    <dl className="mt-1 divide-y divide-rule/60">
+                      {contrast.pairs.map(pair => (
+                        <div key={pair.outlet} className="grid grid-cols-[5.5rem_1fr] gap-2 py-1.5">
+                          <dt className="text-xs font-semibold tracking-wider text-[#8a5a24] uppercase">
+                            {pair.outlet}
+                          </dt>
+                          <dd className="m-0 text-xs leading-relaxed text-[#2c2924]">{pair.claim}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+
+          <section
+            className="mt-6 flex flex-col gap-2 border-y border-rule py-3 sm:flex-row sm:gap-6"
+            aria-labelledby="desk-missed"
+          >
+            <h2
+              id="desk-missed"
+              className="w-full shrink-0 text-xs font-semibold tracking-[0.1em] text-[#8a5a24] uppercase sm:w-36"
+            >
+              Being missed
+            </h2>
+            {edition.missed.length === 0 ? (
+              <p className="text-xs leading-relaxed text-[#6f675c]">
+                No thin-coverage stories in this build.
+              </p>
+            ) : (
+              <ul className="grid gap-2 text-xs text-[#6f675c] sm:grid-cols-3">
+                {edition.missed.map(item => (
+                  <li key={item.title}>
+                    <strong className="block text-xs text-ink">{item.title}</strong>
+                    <span>{item.detail}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <footer className="mt-6 flex flex-col gap-1 border-t border-rule pt-3 text-xs leading-relaxed text-[#6f675c] sm:flex-row sm:justify-between">
+            <p>
+              <strong className="font-semibold text-[#3f3a33]">
+                {edition.fixture ? 'Sample edition.' : 'Live desk.'}
+              </strong>{' '}
+              {edition.meta.sources} sources · {edition.meta.items} items ·{' '}
+              {edition.warnings.length} warnings
+              {edition.meta.skipped ? ` · ${edition.meta.skipped} skipped` : ''}.
+            </p>
+            <p>{edition.fixture ? 'Fixture data · not a live edition' : 'Coverage map · gaps labelled'}</p>
+          </footer>
+        </>
+      )}
     </div>
   );
 }

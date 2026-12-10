@@ -89,6 +89,19 @@ export function parseFeedStreamBody(value: unknown): FeedStreamBody {
   };
 }
 
+export interface DeskBuildBody {
+  sources: FeedSourceCandidate[];
+  fresh: boolean;
+}
+
+export function parseDeskBuildBody(value: unknown): DeskBuildBody {
+  const body = readBody(value);
+  return {
+    sources: readFeedSources(body.sources),
+    fresh: readBoolean(body.fresh),
+  };
+}
+
 export interface SuggestFolderBody {
   title: string;
   feedUrl: string;

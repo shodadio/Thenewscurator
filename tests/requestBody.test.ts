@@ -11,6 +11,7 @@ import {
   parseSourceDescriptionsBody,
   parseSuggestFolderBody,
   parseCurateBody,
+  parseDeskBuildBody,
   parseFeedStreamBody,
   parseProviderTestBody,
   readBody,
@@ -270,4 +271,21 @@ test('signals and finished-reading marks are kept to the shapes the ranking read
   assert.deepEqual(readReadingStats({ a: { finished: true }, b: { finished: 'yes' }, c: 'nope' }), {
     a: { finished: true },
   });
+});
+
+test('the desk request reads a source list and a fresh flag', () => {
+  const parsed = parseDeskBuildBody({
+    sources: [
+      { id: 'one', title: 'Guardian', feedUrl: 'https://example.com/feed', folder: 'World', status: 'active' },
+      'not a source',
+      { nope: true },
+    ],
+    fresh: true,
+  });
+
+  assert.equal(parsed.sources.length, 1);
+  assert.equal(parsed.sources[0].title, 'Guardian');
+  assert.equal(parsed.sources[0].feedUrl, 'https://example.com/feed');
+  assert.equal(parsed.fresh, true);
+  assert.equal(parseDeskBuildBody({}).fresh, false);
 });
