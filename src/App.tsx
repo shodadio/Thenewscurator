@@ -104,6 +104,8 @@ import {
   speechVoiceChoices,
   type SpeechChunk,
 } from '../lib/speech';
+import { edgeVoiceId, edgeVoiceLabel, isOnlineSpeechVoice } from '../lib/edgeVoices';
+import { ONLINE_SPEECH_PREFETCH, OnlineSpeechPlayer } from '../lib/onlineSpeech';
 import {
   SPEECH_INTERRUPTION_DELAY_MS,
   SPEECH_POSITION_STORAGE_KEY,
@@ -1097,6 +1099,22 @@ export default function App() {
     safeSetItem(SPEECH_RATE_STORAGE_KEY, String(speechRate));
   }, [speechRate]);
 
+  // The voice made by this app's server rather than by the phone, when that is the choice. The
+  // placeholder is empty for a device voice, which is what every branch below tests for.
+  const onlineVoiceId = isOnlineSpeechVoice(speechVoiceUri) ? edgeVoiceId(speechVoiceUri) : '';
+  const onlineVoiceIdRef = React.useRef(onlineVoiceId);
+  React.useEffect(() => {
+    onlineVoiceIdRef.current = onlineVoiceId;
+  }, [onlineVoiceId]);
+
+  // One player for the whole app: an <audio> element only starts a clip later if a tap has
+  // already played it, so it must not be made again for each sentence.
+  const onlineSpeechRef = React.useRef<OnlineSpeechPlayer | null>(null);
+  const onlineSpeech = (): OnlineSpeechPlayer => {
+    if (!onlineSpeechRef.current) onlineSpeechRef.current = new OnlineSpeechPlayer();
+    return onlineSpeechRef.current;
+  };
+
   // Safari fills the voice list lazily and does not always fire voiceschanged
   useEffect(() => {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
@@ -1124,14 +1142,18 @@ export default function App() {
   const activeSpeechVoice = React.useMemo(
     () => (speechVoiceUri === SPEECH_VOICE_AUTO
       ? automaticSpeechVoice
-      : resolveSpeechVoice(speechVoices, speechVoiceUri)),
+      : isOnlineSpeechVoice(speechVoiceUri)
+        ? null
+        : resolveSpeechVoice(speechVoices, speechVoiceUri)),
     [speechVoices, speechVoiceUri, automaticSpeechVoice]
   );
 
   // What the listening bar, the tooltips and Settings name as the voice in use
   const speechVoiceLabel = React.useMemo(
-    () => activeSpeechVoice ? activeSpeechVoice.name : 'your device voice',
-    [activeSpeechVoice]
+    () => (onlineVoiceId
+      ? edgeVoiceLabel(onlineVoiceId)
+      : activeSpeechVoice ? activeSpeechVoice.name : 'your device voice'),
+    [activeSpeechVoice, onlineVoiceId]
   );
 
   // One entry per voice, English first, by name
@@ -3070,6 +3092,7 @@ export default function App() {
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       window.speechSynthesis.cancel();
     }
+    onlineSpeechRef.current?.stop();
     speechQueueRef.current = [];
     speechIndexRef.current = 0;
     speechArticleIdRef.current = null;
@@ -3245,7 +3268,7 @@ export default function App() {
     timer = setTimeout(again, SPEECH_VOICE_WAIT_MS);
   };
 
-  const speakDeviceChunk = () => {
+  const speakOnDeviceChunk = () => {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
 
     const started = beginSpeechChunk();
@@ -3312,8 +3335,57 @@ export default function App() {
     window.speechSynthesis.speak(utterance);
   };
 
+  // The next sentences, fetched while the current one plays, so the beat between them is the
+  // reading's own pause rather than a wait on the network.
+  const prefetchOnlineChunk = () => {
+    const queue = speechQueueRef.current;
+    const from = speechIndexRef.current + 1;
+    if (from >= queue.length) return;
+    onlineSpeech().prefetch(queue.slice(from, from + ONLINE_SPEECH_PREFETCH).map(chunk => chunk.text));
+  };
+
+  // The online voice: the sentence arrives as a short clip and is played, and the reading carries
+  // on from that element's own end. An engine watchdog is not needed — a clip always reports its
+  // end — so silence here means a clip that never came, which is said rather than waited out.
+  const speakOnlineChunk = () => {
+    const started = beginSpeechChunk();
+    if (!started) return;
+    const { chunk, index, session } = started;
+
+    const player = onlineSpeech();
+    player.setOptions(onlineVoiceIdRef.current, speechRate);
+    prefetchOnlineChunk();
+
+    player.play(chunk.text, {
+      onStart: () => {
+        if (session !== speechSessionRef.current) return;
+        speechStartedRef.current = true;
+        setSpeechPlaying(true);
+        setSpeechPaused(false);
+      },
+      onEnd: () => {
+        if (session !== speechSessionRef.current) return;
+        if (speechStateRef.current === 'idle') return;
+        speechUtteranceRef.current = null;
+        advanceSpeechQueue(chunk, index, session);
+      },
+      onError: () => {
+        if (session !== speechSessionRef.current) return;
+        if (speechStateRef.current !== 'playing') return;
+        abandonSpeech('The online voice did not answer — Settings › Read aloud can use your device voice.');
+      },
+    });
+  };
+
+  // Every caller says the same thing and means "the next sentence, in the voice the reader chose".
+  const speakDeviceChunk = () => {
+    if (onlineVoiceIdRef.current) speakOnlineChunk();
+    else speakOnDeviceChunk();
+  };
+
   const startSpeech = (article: DigestItem, startIndex?: number) => {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+    const deviceVoice = typeof window !== 'undefined' && 'speechSynthesis' in window;
+    if (!deviceVoice && !onlineVoiceIdRef.current) {
       showToast('Speech audio is not supported in this browser.');
       return;
     }
@@ -3342,7 +3414,9 @@ export default function App() {
     setSpeechProgress({ index: first, total: queue.length, paragraph: queue[first].paragraphIndex });
     publishListening('playing');
     requestWakeLock();
-    // Still inside the tap: iOS only starts speaking from a user gesture
+    // Still inside the tap: iOS only starts speaking from a user gesture, and a clip that
+    // arrives a moment later is only allowed to start because the element was unlocked here.
+    if (onlineVoiceIdRef.current) onlineSpeech().unlock();
     speakDeviceChunk();
 
     // iOS can refuse silently, so a reading that never starts is stopped and said out loud
@@ -3365,8 +3439,9 @@ export default function App() {
     setSpeechPaused(true);
     publishListening('paused');
     releaseWakeLock();
-    // The device voice pauses through its own engine
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+    // The device voice pauses through its own engine; an online clip pauses its own element
+    if (onlineVoiceIdRef.current) onlineSpeechRef.current?.pause();
+    else if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       window.speechSynthesis.pause();
     }
     showToast('Paused reading aloud');
@@ -3381,6 +3456,12 @@ export default function App() {
     requestWakeLock();
     showToast('Resumed reading aloud');
 
+    // An online clip carries on from where it was paused. Paused in the beat between two
+    // sentences there is nothing to carry on, so the queue opens the next sentence.
+    if (onlineVoiceIdRef.current) {
+      if (!onlineSpeechRef.current?.resume()) speakDeviceChunk();
+      return;
+    }
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
     // pause() marks the engine paused even with nothing queued, so always clear it first
     if (window.speechSynthesis.paused) window.speechSynthesis.resume();
@@ -3395,7 +3476,7 @@ export default function App() {
   };
 
   const handleToggleReadAloud = (article: DigestItem) => {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+    if (typeof window === 'undefined' || (!('speechSynthesis' in window) && !onlineVoiceIdRef.current)) {
       showToast('Speech audio is not supported in this browser.');
       return;
     }
@@ -3416,7 +3497,7 @@ export default function App() {
 
   // Tapping a paragraph while listening restarts the queue at that paragraph
   const jumpSpeechToParagraph = (paragraphIndex: number) => {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    if (typeof window === 'undefined' || (!('speechSynthesis' in window) && !onlineVoiceIdRef.current)) return;
     const at = speechQueueRef.current.findIndex(chunk => chunk.paragraphIndex === paragraphIndex);
     if (at === -1) return;
 
@@ -3426,7 +3507,8 @@ export default function App() {
       clearTimeout(speechGapTimerRef.current);
       speechGapTimerRef.current = null;
     }
-    window.speechSynthesis.cancel();
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+    onlineSpeechRef.current?.halt();
     speechIndexRef.current = at;
     requestWakeLock();
     speakDeviceChunk();
@@ -3435,6 +3517,22 @@ export default function App() {
     // Settings › Read aloud › Hear this voice
   const handlePreviewSpeech = () => {
     const preview = 'The News Curator. Your reading, read aloud.';
+
+    // An online voice is heard the same way, but its clip is made first, so the tap unlocks the
+    // element here rather than waiting for the reading to start.
+    if (isOnlineSpeechVoice(speechVoiceUri)) {
+      stopSpeech();
+      const player = onlineSpeech();
+      player.unlock();
+      player.setOptions(onlineVoiceId, speechRate);
+      player.play(preview, {
+        onStart: () => {},
+        onEnd: () => {},
+        onError: () => showToast('The online voice did not answer. Please try again.'),
+      });
+      showToast(`Trying ${speechVoiceLabel} at ${speechRate.toFixed(2)}×`);
+      return;
+    }
 
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
       showToast('Speech audio is not supported in this browser.');

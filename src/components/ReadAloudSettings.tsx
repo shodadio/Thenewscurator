@@ -1,10 +1,13 @@
-// Read aloud, in Settings: which voice speaks, and how fast. Only this device's own voices are
-// offered, so there is nothing to download, no key to wait for and no second voice to pick
-// between.
+// The online voices in Settings: the ones this app's server makes, rather than the phone.
+//
+// They are offered next to the device voices in the same picker, because to the reader they are
+// the same kind of choice — a voice to listen to — and a second setting would only ask the same
+// question twice.
 import { Volume2 } from 'lucide-react';
 import { SettingsSection } from './SettingsSection';
 import { SPEECH_RATE_MAX, SPEECH_RATE_MIN } from '../../lib/readAloud';
 import { SPEECH_VOICE_AUTO, SPEECH_VOICE_JAMIE_DEFAULT } from '../../lib/speech';
+import { EDGE_VOICES, ONLINE_SPEECH_PREFIX, isOnlineSpeechVoice } from '../../lib/edgeVoices';
 
 const FIELD_CLASS =
   'w-full bg-paper border border-[#ddd2bc] rounded-xl px-3 py-2 text-xs text-[#3f3a33] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8a5a24]/50 focus-visible:ring-offset-2 focus-visible:ring-offset-paper focus:border-[#8a5a24]';
@@ -31,6 +34,7 @@ export function ReadAloudSettings({
   jamieVoice,
   onPreview,
 }: ReadAloudSettingsProps) {
+  const online = isOnlineSpeechVoice(deviceVoiceUri);
   return (
     <SettingsSection
       icon={<Volume2 className="w-4 h-4" />}
@@ -53,11 +57,20 @@ export function ReadAloudSettings({
                 {voice.name}, {voice.lang}
               </option>
             ))}
+          <optgroup label="Online voices — made by this app">
+            {EDGE_VOICES.map(voice => (
+              <option key={voice.id} value={`${ONLINE_SPEECH_PREFIX}${voice.id}`}>
+                {voice.name}, {voice.note} — online
+              </option>
+            ))}
+          </optgroup>
         </select>
         <p className="text-xs text-[#6f675c] mt-1">
-          {deviceVoices.length > 0
-            ? `${deviceVoices.length} ${deviceVoices.length === 1 ? 'voice' : 'voices'} on this device`
-            : 'Start Read aloud once to load this device’s voices.'}
+          {online
+            ? 'This voice sounds the same on every phone. It is free to use and needs the app’s server.'
+            : deviceVoices.length > 0
+              ? `${deviceVoices.length} ${deviceVoices.length === 1 ? 'voice' : 'voices'} on this device`
+              : 'Start Read aloud once to load this device’s voices.'}
         </p>
       </div>
 
