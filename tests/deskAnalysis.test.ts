@@ -73,7 +73,8 @@ test('provider analysis updates why, framing and actual voice without touching g
         voice: {
           kind: 'actual',
           text: 'The rules are a race to control the next supply chain.',
-          source: 'The Guardian · 10 Dec',
+          source: 'The Guardian',
+          date: '10 Dec 2026',
         },
         framing: 'The Guardian frames the rules as an industrial-policy race.',
       },
@@ -110,7 +111,7 @@ test('the analysis parser reads nested patches and ignores malformed entries', (
     analysis: {
       stories: [{ id: 's1', whyItMatters: 'Why it matters.' }, { id: 'bad' }],
       papers: [
-        { id: 'p1', voice: { kind: 'actual', text: 'A quote.', source: 'Paper' }, framing: 'A frame.' },
+        { id: 'p1', voice: { kind: 'actual', text: 'A quote.', source: 'Paper', date: '9 Dec 2026' }, framing: 'A frame.' },
         { id: 'p2', voice: { kind: 'actual', text: '' }, framing: '' },
       ],
       contrasts: [{ id: 'c1', pairs: [{ outlet: 'A', claim: 'One' }, { outlet: 'B', claim: 'Two' }] }],
@@ -123,7 +124,7 @@ test('the analysis parser reads nested patches and ignores malformed entries', (
   assert.equal(patch.papers?.[0].voice?.kind, 'actual');
 });
 
-test('the desk prompt asks for analysis, not translation or invented voice', () => {
+test('the desk prompt asks for a dated voice and a marked translation', () => {
   const { built } = build();
   const prompt = buildDeskAnalysisPrompt({
     edition: built.edition,
@@ -141,7 +142,8 @@ test('the desk prompt asks for analysis, not translation or invented voice', () 
   });
 
   assert.match(prompt, /Do not invent quotes/);
-  assert.match(prompt, /Do not translate/);
+  assert.match(prompt, /translation/);
+  assert.match(prompt, /give the date the words were published/);
   assert.match(prompt, new RegExp(built.edition.stories[0].id));
 });
 
@@ -202,7 +204,7 @@ test('runDeskAnalysis applies a provider reply and falls back to coverage on fai
       papers: [
         {
           id: guardianPaper.id,
-          voice: { kind: 'actual', text: 'A race to control the next supply chain.', source: 'The Guardian · 10 Dec' },
+          voice: { kind: 'actual', text: 'A race to control the next supply chain.', source: 'The Guardian', date: '10 Dec 2026' },
           framing: 'The Guardian frames it as industrial policy.',
         },
       ],
@@ -212,6 +214,7 @@ test('runDeskAnalysis applies a provider reply and falls back to coverage on fai
   assert.equal(ok.analyzed, true);
   assert.equal(ok.edition.stories[0].whyStatus, 'analysed');
   assert.equal(ok.edition.papers.find(paper => paper.id === guardianPaper.id)?.voice.kind, 'actual');
+  assert.equal(ok.edition.papers.find(paper => paper.id === guardianPaper.id)?.voice.date, '10 Dec 2026');
   assert.equal(ok.edition.meta.analysis, 'inferred');
 
   const failed = await runDeskAnalysis({
@@ -227,4 +230,27 @@ test('runDeskAnalysis applies a provider reply and falls back to coverage on fai
   assert.match(failed.warnings[0], /provider down/);
   assert.equal(failed.edition.meta.analysis, 'coverage');
   assert.equal(failed.edition.stories[0].whyStatus, 'coverage');
+});
+
+test('a voice without a date is not shown, and translation needs a non-English lead', () => {
+  const { built, guardian } = build();
+  const guardianPaper = built.edition.papers.find(paper => paper.outlet === guardian.title);
+  assert.ok(guardianPaper);
+
+  const undated = applyDeskAnalysisPatch(built.edition, {
+    papers: [{
+      id: guardianPaper.id,
+      voice: { kind: 'actual', text: 'A line without a date.', source: 'The Guardian' },
+    }],
+  });
+  assert.equal(undated.applied, false);
+  assert.equal(undated.edition.papers.find(paper => paper.id === guardianPaper.id)?.voice.kind, 'none');
+
+  const translated = applyDeskAnalysisPatch(built.edition, {
+    papers: [{
+      id: guardianPaper.id,
+      translation: { title: 'Rules tighten', summary: 'A summary in English.' },
+    }],
+  });
+  assert.equal(translated.edition.papers.find(paper => paper.id === guardianPaper.id)?.translation, undefined);
 });

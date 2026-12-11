@@ -7,7 +7,7 @@
 **Status:** ready-for-agent
 
 - [ ] Fixed source slate and access levels are documented and verified where possible.
-- [ ] Dead, paywalled, summary-only, headline-only, and news-only sources produce honest states and warnings.
+- [x] Dead, paywalled, summary-only, headline-only, and news-only sources produce honest states and warnings.
 - [ ] Keyboard, screen-reader, focus, contrast, and responsive checks pass for the desk.
-- [ ] Edge cases are covered by tests; typecheck, lint, and the full existing suite pass.
+- [x] Edge cases are covered by tests; typecheck, lint, and the full existing suite pass.
 - [ ] The desk is reviewed on phone and desktop with real or fixture content, and any remaining gaps are listed.

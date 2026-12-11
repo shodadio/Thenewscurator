@@ -81,7 +81,8 @@ test('clusters two outlets into one story and names the other report', () => {
   const bbcPaper = built.edition.papers.find(paper => paper.outlet === 'BBC News');
   assert.ok(bbcPaper);
   assert.match(bbcPaper.leadTitle, /No lead from BBC News/);
-  assert.equal(bbcPaper.access, 'headline');
+  assert.equal(bbcPaper.access, 'dead');
+  assert.equal(bbcPaper.gapReason, 'dead');
   assert.equal(bbcPaper.framingStatus, 'unavailable');
 
   assert.equal(built.edition.contrasts.length, 1);
@@ -122,6 +123,7 @@ test('marks a German original without claiming a translation', () => {
 
   const paper = built.edition.papers[0];
   assert.equal(paper.sourceLanguage, 'de');
+  assert.equal(paper.translation, undefined);
   assert.equal(paper.voice.kind, 'none');
   assert.equal(paper.framingStatus, 'unavailable');
   assert.equal(built.edition.meta.analysis, 'coverage');
@@ -185,6 +187,74 @@ test('labels full text, summary, news and headline from the feed fields', () => 
   assert.equal(access['Summary Paper'], 'summary');
   assert.equal(access['Headline Paper'], 'headline');
   assert.equal(access['News Paper'], 'news');
+});
+
+test('a dead feed, a paywalled lead and a bare headline each say what they are', () => {
+  const dead = slate({ id: 'dead', title: 'Dead Paper' });
+  const empty = slate({ id: 'empty', title: 'Empty Paper' });
+  const paid = slate({ id: 'paid', title: 'Paid Paper' });
+  const headline = slate({ id: 'headline', title: 'Headline Paper' });
+  const summary = slate({ id: 'summary', title: 'Summary Paper' });
+
+  const built = buildDeskEdition({
+    items: [
+      item({
+        id: 'paid-1',
+        source: paid.title,
+        title: 'The long read',
+        summary: 'The opening line. Already a subscriber? Subscribe to continue reading.',
+        fullText: 'The opening line. Already a subscriber? Subscribe to continue reading.',
+        teaser: true,
+        publishedAtMs: NOW - 30 * 60 * 1000,
+      }),
+      item({
+        id: 'headline-1',
+        source: headline.title,
+        title: 'Only the headline',
+        summary: 'Only the headline',
+        stub: true,
+        publishedAtMs: NOW - 60 * 60 * 1000,
+      }),
+      item({
+        id: 'summary-1',
+        source: summary.title,
+        title: 'A summary lead',
+        summary: 'A summary long enough to be real text, with a second sentence that makes the point clearly.',
+        stub: true,
+        publishedAtMs: NOW - 90 * 60 * 1000,
+      }),
+    ],
+    slate: [dead, empty, paid, headline, summary],
+    statuses: [
+      status(dead, false, 0, 'Feed request failed'),
+      status(empty, true, 0),
+      status(paid, true, 1),
+      status(headline, true, 1),
+      status(summary, true, 1),
+    ],
+    now: NOW,
+  });
+
+  const access = Object.fromEntries(
+    built.edition.papers.map(paper => [paper.outlet, paper.access]),
+  );
+  assert.equal(access['Paid Paper'], 'paywalled');
+  assert.equal(access['Headline Paper'], 'headline');
+  assert.equal(access['Summary Paper'], 'summary');
+
+  const deadPaper = built.edition.papers.find(paper => paper.outlet === 'Dead Paper');
+  assert.ok(deadPaper);
+  assert.equal(deadPaper.access, 'dead');
+  assert.equal(deadPaper.gapReason, 'dead');
+  assert.match(deadPaper.leadSummary, /did not answer/);
+
+  const emptyPaper = built.edition.papers.find(paper => paper.outlet === 'Empty Paper');
+  assert.ok(emptyPaper);
+  assert.equal(emptyPaper.gapReason, 'empty');
+  assert.match(emptyPaper.leadSummary, /answered but carried no item/);
+
+  assert.ok(built.edition.warnings.some(warning => /paywalled/.test(warning)));
+  assert.ok(built.edition.warnings.some(warning => warning.includes('Dead Paper')));
 });
 
 test('an empty feed pool returns an empty edition, not gap cards', () => {

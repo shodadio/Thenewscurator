@@ -54,12 +54,20 @@ const slateSource = (slate: DeskSlateSource[], title: string): DeskSlateSource |
 const regionFor = (slate: DeskSlateSource[], item: any): string =>
   slateSource(slate, text(item.source))?.region || text(item.folder) || 'World';
 
+// The phrases a paper prints when the rest of the piece sits behind a subscription. The body
+// cleaner cuts the article at this pitch, so the text above it is the opening, not the piece.
+const PAYWALL_MARKERS = /already (?:a )?(?:paid )?(?:subscriber|subscribed)|(?:subscribe|sign in|log in) to (?:continue|keep) reading|keep reading (?:with|for)\b|this (?:article|story|post|content) is (?:for|available to) (?:paid |premium )?(?:subscribers|members)|reached (?:your|the) (?:free )?(?:article )?limit|subscriber-only|for subscribers only/i;
+
+/** Whether a lead's own text says the rest of the piece is behind a paywall. */
+export const looksPaywalled = (value: string): boolean => PAYWALL_MARKERS.test(value);
+
 // The feed parser writes the title into the summary when a feed carries none, so the access
 // label has to separate a real summary from a headline that merely looks like one.
 const accessFor = (item: any): DeskPaper['access'] => {
   const full = text(item.fullText);
   const summary = text(item.summary);
   const title = text(item.title);
+  if (item.paywalled === true || looksPaywalled(`${full}\n${summary}`)) return 'paywalled';
   if (!item.stub && !item.teaser && full.length > 1200) return 'full';
   if (summary && summary !== title && summary.length > 80) return 'summary';
   if (summary && summary !== title) return 'news';
@@ -69,6 +77,9 @@ const accessFor = (item: any): DeskPaper['access'] => {
 const leadSummaryFor = (item: any): string => {
   const summary = text(item.summary);
   const title = text(item.title);
+  if (accessFor(item) === 'paywalled') {
+    return 'Paywalled: only the opening is available. Read the rest at the paper.';
+  }
   if (summary && summary !== title && summary.length > 40) return summary;
 
   const body = text(item.fullText).split('\n\nRead the complete article')[0].trim();
@@ -134,24 +145,43 @@ const paperFor = (
   framingStatus: 'unavailable',
 });
 
-const gapPaper = (source: DeskSlateSource, index: number): DeskPaper => ({
-  id: `desk-paper-${index + 1}`,
-  outlet: source.title,
-  country: source.country,
-  region: source.region,
-  access: 'headline',
-  sourceLanguage: source.sourceLanguage,
-  leadTitle: `No lead from ${source.title} in the last 24 hours`,
-  leadSummary:
-    'This outlet did not return a usable item in the desk window. This card is a gap, not a story.',
-  voice: {
-    kind: 'none',
-    text: 'No opinion or leader text was supplied by this feed.',
-    source: 'Not analysed',
-  },
-  framing: 'Framing not analysed; no lead was available to frame.',
-  framingStatus: 'unavailable',
-});
+// A gap says which kind of gap it is. "The feed did not answer" and "the feed answered but had
+// nothing new" are different problems, and a reader can act on the first one.
+const gapPaper = (
+  source: DeskSlateSource,
+  index: number,
+  status: DeskFeedStatus | undefined,
+): DeskPaper => {
+  const gapReason: NonNullable<DeskPaper['gapReason']> = !status || !status.ok
+    ? 'dead'
+    : status.itemCount === 0
+      ? 'empty'
+      : 'stale';
+  const detail = gapReason === 'dead'
+    ? 'The feed did not answer when the desk read it. This card is a gap, not a story.'
+    : gapReason === 'empty'
+      ? 'The feed answered but carried no item in the desk window. This card is a gap, not a story.'
+      : 'The outlet had no usable item in the last 24 hours. This card is a gap, not a story.';
+
+  return {
+    id: `desk-paper-${index + 1}`,
+    outlet: source.title,
+    country: source.country,
+    region: source.region,
+    access: 'dead',
+    sourceLanguage: source.sourceLanguage,
+    leadTitle: `No lead from ${source.title} in the last 24 hours`,
+    leadSummary: detail,
+    voice: {
+      kind: 'none',
+      text: 'No opinion or leader text was supplied by this feed.',
+      source: 'Not analysed',
+    },
+    framing: 'Framing not analysed; no lead was available to frame.',
+    framingStatus: 'unavailable',
+    gapReason,
+  };
+};
 
 const buildContrasts = (clusters: Array<{ lead: any; angles: any[] }>): DeskContrast[] => {
   const contrasts: DeskContrast[] = [];
@@ -201,6 +231,7 @@ interface WarningInput {
   windowItems: any[];
   stories: DeskStory[];
   undated: number;
+  papers: DeskPaper[];
 }
 
 const buildWarnings = ({
@@ -210,6 +241,7 @@ const buildWarnings = ({
   windowItems,
   stories,
   undated,
+  papers,
 }: WarningInput): string[] => {
   const warnings: string[] = [];
 
@@ -244,6 +276,13 @@ const buildWarnings = ({
   if (gapCount > 0) {
     warnings.push(
       `${gapCount} ${gapCount === 1 ? 'outlet had' : 'outlets had'} no lead in the window; their cards are gaps.`,
+    );
+  }
+
+  const paywalled = papers.filter(paper => paper.access === 'paywalled').length;
+  if (paywalled > 0) {
+    warnings.push(
+      `${paywalled} ${paywalled === 1 ? 'lead is' : 'leads are'} paywalled; the card shows the opening only.`,
     );
   }
 
@@ -311,6 +350,7 @@ export const buildDeskEdition = (input: DeskBuildInput): DeskBuildResult => {
       windowItems,
       stories: [],
       undated,
+      papers: [],
     });
     const edition = {
       id: `desk-${now}`,
@@ -354,7 +394,9 @@ export const buildDeskEdition = (input: DeskBuildInput): DeskBuildResult => {
     lead: newest(windowItems.filter(item => sameSource(item, source))),
   }));
   const papers = slateLeads.map(({ source, lead }, index) =>
-    lead ? paperFor(source, lead, index) : gapPaper(source, index),
+    lead
+      ? paperFor(source, lead, index)
+      : gapPaper(source, index, input.statuses.find(status => status.title === source.title)),
   );
 
   const contrasts = buildContrasts(clusters);
@@ -366,6 +408,7 @@ export const buildDeskEdition = (input: DeskBuildInput): DeskBuildResult => {
     windowItems,
     stories,
     undated,
+    papers,
   });
 
   const feedsRead = input.statuses.filter(status => status.ok).length;

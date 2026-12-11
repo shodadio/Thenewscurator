@@ -19,6 +19,8 @@ export interface DeskAnalysisItem {
   summary: string;
   access: string;
   sourceLanguage?: string;
+  // The publication date the prompt shows the provider. A voice needs a date to be shown.
+  published?: string;
   text: string;
 }
 
@@ -29,8 +31,9 @@ export interface DeskStoryPatch {
 
 export interface DeskPaperPatch {
   id: string;
-  voice?: { kind: 'actual' | 'none'; text: string; source: string } | null;
+  voice?: { kind: 'actual' | 'none'; text: string; source: string; date?: string } | null;
   framing?: string;
+  translation?: { title: string; summary: string } | null;
 }
 
 export interface DeskContrastPatch {
@@ -145,6 +148,7 @@ export function buildDeskAnalysisPrompt({
         `  headline: ${paper.leadTitle}`,
         `  access: ${paper.access}`,
         `  language: ${paper.sourceLanguage || 'en'}`,
+        `  published: ${lead?.published || 'unknown'}`,
         `  lead: ${lead ? `${lead.title}\n    ${lead.summary}\n    ${lead.text}` : 'No lead text.'}`,
       ].join('\n');
     })
@@ -163,12 +167,13 @@ export function buildDeskAnalysisPrompt({
 
 Rules:
 - whyItMatters: one or two factual sentences on why the story matters now. Do not use it as a place to guess at intent.
-- voice: set it only when the supplied lead text contains an actual opinion, column, leader, or editor's note by a named author or editorial board. Quote or closely paraphrase it, name the source, and keep it under 500 characters. If the text is news reporting or only a summary, set voice to null. Never present an inference as an editorial.
+- voice: set it only when the supplied lead text contains an actual opinion, column, leader, or editor's note by a named author or editorial board. Quote or closely paraphrase it, name the source, and give the date the words were published, using the published value above. Keep it under 500 characters. If the text is news reporting or only a summary, or you cannot give both a source and a date, set voice to null. Never present an inference as an editorial.
+- translation: when a paper's language is not en, translate its headline and summary into English. Keep names, places and numbers as they are, and stay faithful to the words. When the language is en, or there is no lead, set translation to null.
 - framing: one sentence that is explicitly an inference from the lead, not an editorial. Keep it under 240 characters.
 - contrasts: only return a contrast when it has at least two pairs; each claim is that paper's angle on the shared story, under 180 characters, not a fake quote.
-- Omit any card you cannot update rather than guessing. Do not translate; keep the original language.
+- Omit any card you cannot update rather than guessing. Never invent a date, a quote, or a translation of words you were not given.
 - Return this shape:
-{"stories":[{"id":"...","whyItMatters":"..."}],"papers":[{"id":"...","voice":{"kind":"actual","text":"...","source":"..."}|null,"framing":"..."}],"contrasts":[{"id":"...","pairs":[{"outlet":"...","claim":"..."}]}]}
+{"stories":[{"id":"...","whyItMatters":"..."}],"papers":[{"id":"...","voice":{"kind":"actual","text":"...","source":"...","date":"..."}|null,"translation":{"title":"...","summary":"..."}|null,"framing":"..."}],"contrasts":[{"id":"...","pairs":[{"outlet":"...","claim":"..."}]}]}
 
 STORIES
 ${stories || 'None.'}
@@ -192,23 +197,34 @@ export function parseDeskAnalysisResponse(data: any): DeskAnalysisPatch {
     papers: Array.isArray(value?.papers)
       ? value.papers
           .filter((entry: any) => entry && typeof entry.id === 'string')
-          .map((entry: any) => ({
-            id: String(entry.id),
-            voice:
-              entry.voice === null
-                ? null
-                : entry.voice && entry.voice.kind === 'actual' && text(entry.voice.text)
-                  ? {
-                      kind: 'actual' as const,
-                      text: truncate(text(entry.voice.text), 500),
-                      source: text(entry.voice.source) || 'Not analysed',
-                    }
-                  : entry.voice === null
-                    ? null
+          .map((entry: any) => {
+            const translationTitle = text(entry.translation?.title);
+            const translationSummary = text(entry.translation?.summary);
+            return {
+              id: String(entry.id),
+              voice:
+                entry.voice === null
+                  ? null
+                  : entry.voice && entry.voice.kind === 'actual' && text(entry.voice.text) && text(entry.voice.date)
+                    ? {
+                        kind: 'actual' as const,
+                        text: truncate(text(entry.voice.text), 500),
+                        source: text(entry.voice.source) || 'Not analysed',
+                        date: truncate(text(entry.voice.date), 40),
+                      }
                     : undefined,
-            framing: text(entry.framing) || undefined,
-          }))
-          .filter((entry: any) => Boolean(entry.framing || entry.voice))
+              framing: text(entry.framing) || undefined,
+              translation: entry.translation === null
+                ? null
+                : translationTitle && translationSummary
+                  ? {
+                      title: truncate(translationTitle, 240),
+                      summary: truncate(translationSummary, 600),
+                    }
+                  : undefined,
+            };
+          })
+          .filter((entry: any) => Boolean(entry.framing || entry.voice || entry.translation))
       : [],
     contrasts: Array.isArray(value?.contrasts)
       ? value.contrasts
@@ -271,6 +287,9 @@ export function toDeskAnalysisItems(items: any[]): DeskAnalysisItem[] {
     summary: asDeskText(item.summary),
     access: asDeskText(item.access) || (item.stub ? 'news' : 'summary'),
     sourceLanguage: item.sourceLanguage ? String(item.sourceLanguage) : undefined,
+    published: Number.isFinite(Number(item.publishedAtMs))
+      ? new Date(Number(item.publishedAtMs)).toISOString().slice(0, 10)
+      : undefined,
     text: clipDeskText(asDeskText(item.fullText) || asDeskText(item.summary), 2000),
   }));
 }
@@ -331,6 +350,16 @@ export async function runDeskAnalysis({
         `Provider analysis covered ${analysedStories} of ${edition.stories.length} stories; the rest remain coverage-only.`,
       );
     }
+    const nonEnglish = edition.papers.filter(
+      paper => !paper.leadTitle.startsWith('No lead from ') &&
+        paper.sourceLanguage && paper.sourceLanguage !== 'en',
+    ).length;
+    const translated = result.edition.papers.filter(paper => Boolean(paper.translation)).length;
+    if (translated < nonEnglish) {
+      warnings.push(
+        `Provider translated ${translated} of ${nonEnglish} non-English leads; the rest stay in the original language.`,
+      );
+    }
 
     return { edition: result.edition, warnings, analyzed: true };
   } catch (err: any) {
@@ -370,6 +399,22 @@ export function applyDeskAnalysisPatch(
       };
     }
 
+    if (update.translation === null) {
+      next = { ...next, translation: undefined };
+    } else if (
+      update.translation &&
+      paper.sourceLanguage &&
+      paper.sourceLanguage !== 'en'
+    ) {
+      next = {
+        ...next,
+        translation: {
+          title: truncate(update.translation.title, 240),
+          summary: truncate(update.translation.summary, 600),
+        },
+      };
+    }
+
     if (update.voice === null) {
       next = {
         ...next,
@@ -379,13 +424,14 @@ export function applyDeskAnalysisPatch(
           source: 'Not analysed',
         },
       };
-    } else if (update.voice?.kind === 'actual' && text(update.voice.text)) {
+    } else if (update.voice?.kind === 'actual' && text(update.voice.text) && text(update.voice.date)) {
       next = {
         ...next,
         voice: {
           kind: 'actual',
           text: truncate(text(update.voice.text), 500),
           source: text(update.voice.source) || 'Not analysed',
+          date: truncate(text(update.voice.date), 40),
         },
       };
     }
