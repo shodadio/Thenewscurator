@@ -4600,13 +4600,13 @@ export default function App() {
           onPointerLeave={() => setToastHeld(false)}
           onFocus={() => setToastHeld(true)}
           onBlur={() => setToastHeld(false)}
-          className="fixed safe-toast left-1/2 -translate-x-1/2 z-[60] w-fit max-w-[calc(100vw-2rem)] bg-ink border border-ink text-paper text-xs px-3 py-2 rounded-xl shadow-2xl flex items-center gap-2 animate-fade-in"
+          className="fixed safe-toast left-1/2 -translate-x-1/2 z-[60] w-max max-w-[calc(100vw-2rem)] bg-ink border border-ink text-paper text-xs px-3 py-2 rounded-xl shadow-2xl flex items-center gap-2 animate-fade-in"
         >
           {/* Only the message speaks: the Undo button beside it expires on the timer, and a
               control inside the region that announces would be read out as part of the news. */}
           <span role="status" aria-live="polite" className="flex min-w-0 items-center gap-2">
             <Info className="w-3 h-3 shrink-0" />
-            <span className="min-w-0 truncate leading-tight">{activeToast.message}</span>
+            <span className="min-w-0 break-words leading-tight line-clamp-4">{activeToast.message}</span>
           </span>
           {activeToast.actionLabel && activeToast.onAction && (
             <button
