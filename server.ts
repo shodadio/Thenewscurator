@@ -536,6 +536,11 @@ const headerText = (value: string | string[] | undefined): string | undefined =>
   return first ? String(first) : undefined;
 };
 
+// Feeds and article pages are read as the app, not as a browser. The Guardian answers a
+// browser-style "Mozilla/5.0 (compatible; ...)" string with 403, while a plain product name is
+// served, so every read says who is calling without pretending to be Chrome.
+const UPSTREAM_USER_AGENT = 'TheNewsCurator/1.0 (+https://github.com/shodadio/Thenewscurator)';
+
 function requestOnce(
   url: URL,
   timeoutMs: number,
@@ -558,7 +563,7 @@ function requestOnce(
         method: 'GET',
         lookup: guardedLookup as unknown as net.LookupFunction,
         headers: {
-          'User-Agent': 'Mozilla/5.0 (compatible; CuratorRSSInvestigator/1.0)',
+          'User-Agent': UPSTREAM_USER_AGENT,
           'Accept': 'application/rss+xml, application/atom+xml, application/feed+json, application/xml, text/xml, text/html;q=0.9, */*;q=0.8',
           'Accept-Encoding': 'identity',
           ...(conditional?.etag ? { 'If-None-Match': conditional.etag } : {}),
