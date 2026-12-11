@@ -256,7 +256,8 @@ export function DeskScreen({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sourcesKey, providerKey]);
 
-  const partial = Boolean(edition && edition.warnings.length > 0);
+  const partial = Boolean(edition?.partial);
+  const noteWord = partial ? 'warnings' : 'notes';
   const coverageOnly = edition?.meta.analysis === 'coverage';
   const analysed = edition?.meta.analysis === 'inferred';
   const analysisLabel = analysed ? 'provider analysis' : 'coverage only';
@@ -284,7 +285,7 @@ export function DeskScreen({
               <p>Built {edition ? timeLabel(edition.generatedAt) : '—'} GMT</p>
               <p>
                 {edition
-                  ? `${edition.meta.sources} sources · ${edition.meta.items} items · ${edition.warnings.length} warnings`
+                  ? `${edition.meta.sources} sources · ${edition.meta.items} items · ${edition.warnings.length} ${noteWord}`
                   : 'Waiting for feeds'}
               </p>
             </div>
@@ -312,7 +313,7 @@ export function DeskScreen({
               : phase === 'loading'
                 ? 'Building the desk…'
                 : edition
-                  ? `${partial ? 'Partial desk' : 'Desk ready'} · ${edition.warnings.length} warnings`
+                  ? `${partial ? 'Partial desk' : 'Desk ready'}${edition.warnings.length ? ` · ${edition.warnings.length} ${noteWord}` : ''}`
                   : 'No desk yet'}
           </p>
           <p className="text-xs text-[#6f675c]">
@@ -357,7 +358,7 @@ export function DeskScreen({
           className="mt-4 rounded-sm border border-[#8a5a24]/40 bg-[#fbf7ee] p-3"
         >
           <p className="text-xs font-semibold tracking-[0.08em] text-[#8a5a24] uppercase">
-            Partial desk · {edition.warnings.length} warnings
+            {partial ? 'Partial desk' : 'Notes'} · {edition.warnings.length} {noteWord}
           </p>
           <ul className="mt-1 list-disc space-y-1 pl-4 text-xs leading-relaxed text-[#3f3a33]">
             {edition.warnings.map(warning => (
@@ -561,7 +562,7 @@ export function DeskScreen({
                 {edition.fixture ? 'Sample edition.' : 'Live desk.'}
               </strong>{' '}
               {edition.meta.sources} sources · {edition.meta.items} items ·{' '}
-              {edition.warnings.length} warnings
+              {edition.warnings.length} {noteWord}
               {edition.meta.skipped ? ` · ${edition.meta.skipped} skipped` : ''}.
             </p>
             <p>{edition.fixture ? 'Fixture data · not a live edition' : analysed ? 'Provider analysis · gaps labelled' : 'Coverage map · gaps labelled'}</p>

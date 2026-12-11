@@ -200,6 +200,7 @@ interface WarningInput {
   slate: DeskSlateSource[];
   windowItems: any[];
   stories: DeskStory[];
+  undated: number;
 }
 
 const buildWarnings = ({
@@ -208,12 +209,12 @@ const buildWarnings = ({
   slate,
   windowItems,
   stories,
+  undated,
 }: WarningInput): string[] => {
   const warnings: string[] = [];
 
   for (const status of statuses) {
     if (!status.ok) warnings.push(`${status.title} — ${status.error || 'no items returned'}`);
-    else if (status.itemCount === 0) warnings.push(`${status.title} — no item in the last 24 hours`);
   }
 
   if (skipped > 0) {
@@ -222,9 +223,24 @@ const buildWarnings = ({
     );
   }
 
+  if (undated > 0) {
+    warnings.push(
+      `${undated} ${undated === 1 ? 'item had' : 'items had'} no date and ${undated === 1 ? 'was' : 'were'} left out of the 24-hour window.`,
+    );
+  }
+
+  // A feed that failed already has its own warning. Counting its empty card again as a gap
+  // made one dead feed read as two problems.
+  const answered = new Set(
+    statuses.filter(status => status.ok).map(status => status.title.trim().toLowerCase()),
+  );
   const gapCount = windowItems.length === 0
     ? 0
-    : slate.filter(source => !windowItems.some(item => sameSource(item, source))).length;
+    : slate.filter(
+        source =>
+          answered.has(source.title.trim().toLowerCase()) &&
+          !windowItems.some(item => sameSource(item, source)),
+      ).length;
   if (gapCount > 0) {
     warnings.push(
       `${gapCount} ${gapCount === 1 ? 'outlet had' : 'outlets had'} no lead in the window; their cards are gaps.`,
@@ -266,9 +282,21 @@ export const buildDeskEdition = (input: DeskBuildInput): DeskBuildResult => {
   const windowHours = input.windowHours ?? 24;
   const windowMs = windowHours * 60 * 60 * 1000;
   const storyCount = Math.max(1, Math.min(8, input.storyCount ?? 6));
+  // A feed that failed, or a source the desk did not read, is a real gap in coverage. A paywall
+  // note or an outlet with no lead is not: the build itself is complete.
+  const partial = input.statuses.some(status => !status.ok) || (input.skipped ?? 0) > 0;
 
+  // The desk promises the last 24 hours, so an item with no date cannot be placed in it. The
+  // digest keeps undated items because a feed that omits dates is still readable; the desk
+  // leaves them out and says so, rather than showing an item of unknown age as today's news.
+  const allItems = input.items || [];
+  const datedItems = allItems.filter(item => {
+    const published = Number(item?.publishedAtMs);
+    return Number.isFinite(published) && published > 0;
+  });
+  const undated = allItems.length - datedItems.length;
   const windowItems = deduplicateFeedArticles(
-    (input.items || []).filter(item => withinDigestWindow(item, now, windowMs)),
+    datedItems.filter(item => withinDigestWindow(item, now, windowMs)),
   );
   const newestFirst = [...windowItems].sort(
     (left, right) => Number(right.publishedAtMs || 0) - Number(left.publishedAtMs || 0),
@@ -282,12 +310,14 @@ export const buildDeskEdition = (input: DeskBuildInput): DeskBuildResult => {
       slate: input.slate,
       windowItems,
       stories: [],
+      undated,
     });
     const edition = {
       id: `desk-${now}`,
       generatedAt: now,
       windowHours,
       fixture: false,
+      partial,
       stories: [],
       papers: [],
       contrasts: [],
@@ -335,6 +365,7 @@ export const buildDeskEdition = (input: DeskBuildInput): DeskBuildResult => {
     slate: input.slate,
     windowItems,
     stories,
+    undated,
   });
 
   const feedsRead = input.statuses.filter(status => status.ok).length;
@@ -346,6 +377,7 @@ export const buildDeskEdition = (input: DeskBuildInput): DeskBuildResult => {
     generatedAt: now,
     windowHours,
     fixture: false,
+    partial,
     stories,
     papers,
     contrasts,
