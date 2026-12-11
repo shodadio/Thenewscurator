@@ -108,7 +108,8 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       # Tags name the commit, so a running container can be traced back without opening it:
-      # the short SHA it was built from, plus a floating tag for the host to follow.
+      # the full SHA it was built from, plus a floating tag for the host to follow. The full SHA
+      # is the same value the copy and deploy steps use, so every step names one tag.
       - name: Extract image metadata
         id: meta
         uses: docker/metadata-action@v6
@@ -119,7 +120,7 @@ jobs:
           # name follows the repository rather than a branding choice.
           images: ghcr.io/shodadio/thenewscurator
           tags: |
-            type=sha,prefix=,format=short
+            type=sha,prefix=,format=long
             type=raw,value=latest
 
       - name: Build and push
