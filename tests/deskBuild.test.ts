@@ -220,3 +220,62 @@ test('the same inputs produce the same edition', () => {
 
   assert.deepEqual(buildDeskEdition(input).edition, buildDeskEdition(input).edition);
 });
+
+test('a failed feed is one warning, not a failure and a gap', () => {
+  const guardian = slate({ id: 'guardian', title: 'The Guardian World' });
+  const bbc = slate({ id: 'bbc', title: 'BBC News' });
+
+  const built = buildDeskEdition({
+    items: [item({ source: guardian.title })],
+    slate: [guardian, bbc],
+    statuses: [
+      status(guardian, true, 1),
+      status(bbc, false, 0, 'This feed returned no articles.'),
+    ],
+    now: NOW,
+  });
+
+  assert.equal(built.edition.warnings.filter(warning => warning.includes('BBC News')).length, 1);
+  assert.equal(built.edition.warnings.some(warning => warning.includes('no lead in the window')), false);
+  assert.equal(built.edition.partial, true);
+});
+
+test('a gap in a feed that answered is a note, not a partial desk', () => {
+  const guardian = slate({ id: 'guardian', title: 'The Guardian World' });
+  const bbc = slate({ id: 'bbc', title: 'BBC News' });
+
+  const built = buildDeskEdition({
+    items: [item({ source: guardian.title })],
+    slate: [guardian, bbc],
+    statuses: [status(guardian, true, 1), status(bbc, true, 4)],
+    now: NOW,
+  });
+
+  assert.ok(built.edition.warnings.some(warning => warning.includes('1 outlet had no lead')));
+  assert.equal(built.edition.partial, false);
+});
+
+test('an undated item is left out of the 24-hour desk and named', () => {
+  const guardian = slate({ id: 'guardian', title: 'The Guardian World' });
+
+  const built = buildDeskEdition({
+    items: [
+      item({ id: 'dated', source: guardian.title }),
+      item({
+        id: 'undated',
+        source: guardian.title,
+        title: 'Undated story',
+        url: 'https://example.com/undated',
+        publishedAtMs: undefined,
+      }),
+    ],
+    slate: [guardian],
+    statuses: [status(guardian, true, 2)],
+    now: NOW,
+  });
+
+  assert.equal(built.edition.meta.items, 1);
+  assert.equal(built.edition.papers[0].leadTitle, 'Title');
+  assert.ok(built.edition.warnings.some(warning => warning.includes('1 item had no date')));
+  assert.equal(built.edition.partial, false);
+});

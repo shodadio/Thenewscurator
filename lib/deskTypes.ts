@@ -65,6 +65,9 @@ export interface DeskEdition {
   generatedAt: number;
   windowHours: number;
   fixture: boolean;
+  // True only when a feed failed or a source was not read. Content notes (a paywall, an outlet
+  // with no lead) do not make the build partial.
+  partial: boolean;
   stories: DeskStory[];
   papers: DeskPaper[];
   contrasts: DeskContrast[];

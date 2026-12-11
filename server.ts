@@ -8,7 +8,8 @@ import net from 'net';
 import path from 'path';
 import fs from 'fs';
 import { DEFAULT_FEEDS } from './src/defaultFeeds';
-import { MAX_FEED_BYTES, MAX_PAGE_BYTES, MAX_REDIRECTS, BlockedUrlError, appendWithinByteLimit, assertPublicHttpUrl, guardedLookup } from './lib/ssrf';
+import { MAX_FEED_BYTES, MAX_PAGE_BYTES, MAX_REDIRECTS, BlockedUrlError, assertPublicHttpUrl, guardedLookup } from './lib/ssrf';
+import { decodeResponseBody } from './lib/responseBody';
 import { clientAddress, parseTrustedHops, type ProxyTrust } from './lib/clientAddress';
 import { DEFAULT_REPO, commitFromEnv, readBuildInfo } from './lib/buildInfo';
 import type { UpstreamReport } from './lib/upstream';
@@ -600,22 +601,30 @@ function requestOnce(
           });
           return;
         }
-        res.setEncoding('utf8');
-        let text = '';
+        const encoding = String(res.headers['content-encoding'] || '').trim().toLowerCase();
+        const chunks: Buffer[] = [];
+        let received = 0;
         let tooLarge = false;
-        res.on('data', (chunk: string) => {
+        res.on('data', (chunk: Buffer) => {
           if (tooLarge) return;
-          const kept = appendWithinByteLimit(text, chunk, maxBytes);
-          if (kept === null) {
+          received += chunk.length;
+          if (received > maxBytes) {
             tooLarge = true;
             reject(new Error(`Page response exceeded the ${maxBytes} byte limit.`));
             res.destroy();
             return;
           }
-          text = kept;
+          chunks.push(chunk);
         });
         res.on('end', () => {
           if (tooLarge) return;
+          let text: string;
+          try {
+            text = decodeResponseBody(Buffer.concat(chunks), encoding, maxBytes).toString('utf8');
+          } catch {
+            reject(new Error(`Page response could not be decompressed (${encoding || 'unknown encoding'}).`));
+            return;
+          }
           resolve({
             page: {
               ok: status >= 200 && status < 300,
