@@ -102,6 +102,8 @@ import {
   sniffIconType,
   type SourceIcon,
 } from './lib/favicon';
+import { EDGE_VOICES, clampEdgeRate } from './lib/edgeVoices';
+import { MsEdgeTTS, OUTPUT_FORMAT } from 'msedge-tts';
 
 dotenv.config();
 
@@ -118,6 +120,9 @@ const RATE_WINDOW_MS = 60_000;
 // request could set the server to fetching an arbitrarily long list, so a single request stops
 // here; the answer only reports the feeds it actually read.
 const MAX_STREAM_FEEDS = 60;
+// One sentence is at most 220 characters, so a passage inside this ceiling is a handful of
+// them. The limit is what stops one caller turning the deployment into a speech service.
+const MAX_SPEECH_CHARS = 900;
 const MAX_DESK_SOURCES = 24;
 const DESK_READ_CONCURRENCY = 6;
 // The process as a whole has one ceiling on outbound reads, whatever the request count: feeds,
@@ -2417,6 +2422,57 @@ async function startServer() {
       res.json({ text: text || '', video: video || null });
     } catch {
       res.status(200).json({ text: '', video: null });
+    }
+  });
+
+  // Read aloud in a Microsoft voice. These voices are free to use and need no key, so the route
+  // asks for nothing but a passage. The phone's own voice is often the compact one; this one is
+  // made here instead, so every device hears the same calm reader.
+  app.post('/api/speech', rateLimit('speech', 120), async (req, res) => {
+    const text = typeof req.body?.text === 'string' ? req.body.text.replace(/\s+/g, ' ').trim() : '';
+    const requested = typeof req.body?.voice === 'string' ? req.body.voice.trim() : '';
+    const voice = EDGE_VOICES.some(entry => entry.id === requested) ? requested : '';
+    const rate = clampEdgeRate(req.body?.rate, 1);
+
+    if (!text) {
+      res.status(400).json({ error: 'A passage is required.' });
+      return;
+    }
+    if (text.length > MAX_SPEECH_CHARS) {
+      res.status(400).json({ error: 'That passage is too long to speak in one go.' });
+      return;
+    }
+    if (!voice) {
+      res.status(400).json({ error: 'That voice is not one of the offered voices.' });
+      return;
+    }
+
+    const tts = new MsEdgeTTS({ connectionTimeoutMs: 10_000, synthesisTimeoutMs: 18_000 });
+    // A voice that never answers ends the reply once, whether or not the audio had started.
+    const failed = () => {
+      tts.close();
+      if (!res.headersSent) {
+        res.status(502).json({ error: 'The online voice did not answer. Please try again.' });
+        return;
+      }
+      res.destroy();
+    };
+    // The reader stopped or skipped: the sentence being made is not wanted any more.
+    res.on('close', () => {
+      if (!res.writableEnded) tts.close();
+    });
+
+    try {
+      await tts.setMetadata(voice, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
+      const { audioStream } = tts.toStream(text, { rate });
+      audioStream.on('error', failed);
+      res.setHeader('Content-Type', 'audio/mpeg');
+      // The same sentence from the same voice is the same clip, so the browser may keep it.
+      res.setHeader('Cache-Control', 'private, max-age=3600');
+      audioStream.pipe(res);
+      audioStream.on('end', () => tts.close());
+    } catch {
+      failed();
     }
   });
 
