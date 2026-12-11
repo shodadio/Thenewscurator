@@ -169,3 +169,136 @@ export const EVAL_POOL: EvalCandidate[] = [
   story('p54', 'Bake Notes', 'Baking', 'Starter ratios that survive a heatwave, tested', '', true,
     'Three feeding ratios went through a hot week: one to one, one to two, and a stiff levain. The stiff starter held its rise longest and soured slowly, while the wet one peaked fast and then collapsed, so the feeding schedule mattered more than the dough hydration did.'),
 ];
+
+// Story-merge benchmark. Ranking scores one story at a time and cannot see a wrong merge, so
+// this measures the clustering pass on its own: the first array is one event carried by two
+// outlets and must fold into one cluster; the second is two different events whose headlines
+// only look alike, and must stay two. A wrong merge hides the second event, which no ranking
+// number can show. Each item sits inside the 36-hour clustering window.
+export interface EvalMergeItem {
+  id: string;
+  source: string;
+  title: string;
+  summary: string;
+  publishedAtMs: number;
+}
+
+export interface EvalMergePair {
+  id: string;
+  note: string;
+  left: EvalMergeItem;
+  right: EvalMergeItem;
+}
+
+const mergeItem = (
+  id: string,
+  source: string,
+  title: string,
+  summary: string,
+  hoursAgo: number,
+): EvalMergeItem => ({ id, source, title, summary, publishedAtMs: EVAL_NOW - hoursAgo * HOUR });
+
+const mergePair = (
+  id: string,
+  note: string,
+  left: EvalMergeItem,
+  right: EvalMergeItem,
+): EvalMergePair => ({ id, note, left, right });
+
+// One event, two reports. A wire story reworded, an identical headline from two outlets, and
+// two copies that differ by a word must all fold to one card.
+export const EVAL_SAME_STORY_PAIRS: EvalMergePair[] = [
+  mergePair(
+    'fed-wire',
+    'One rate decision, reworded by the second wire',
+    mergeItem('fed-wire-a', 'Reuters', 'Fed holds rates steady as inflation cools',
+      'The central bank left its benchmark rate unchanged, citing slower price growth.', 1),
+    mergeItem('fed-wire-b', 'AP News', 'Fed holds interest rates steady as inflation cools further',
+      'Officials held the policy rate and said inflation had eased further.', 2),
+  ),
+  mergePair(
+    'chip-rules',
+    'One licensing story, the same headline on two desks',
+    mergeItem('chip-rules-a', 'The Guardian World', 'AI chip rules tighten as powers court alternative supply',
+      'New licensing rules target advanced accelerators, with exemptions for allied fabs.', 1),
+    mergeItem('chip-rules-b', 'Al Jazeera', 'AI chip rules tighten as powers court alternative supply',
+      'New licensing rules target advanced accelerators, with exemptions for allied fabs.', 3),
+  ),
+  mergePair(
+    'iphone-event',
+    'One launch, two write-ups of the same event',
+    mergeItem('iphone-event-a', 'The Verge', 'Apple unveils new iPhone at September event',
+      'The phone adds a camera button and a faster chip.', 2),
+    mergeItem('iphone-event-b', 'Ars Technica', 'Apple unveils new iPhone at its September event',
+      'The phone adds a camera button and a faster chip.', 5),
+  ),
+  mergePair(
+    'uk-budget',
+    'One budget line, two reports of it',
+    mergeItem('uk-budget-a', 'BBC News', 'Chancellor cuts fuel duty in budget',
+      'Fuel duty is frozen for another year, the chancellor said.', 4),
+    mergeItem('uk-budget-b', 'The Guardian UK', 'Chancellor cuts fuel duty in the budget',
+      'Fuel duty is frozen for another year, the chancellor said.', 6),
+  ),
+];
+
+// Two events behind near-identical headlines. Each pair must stay two clusters, or the reader
+// loses the second event inside the first card.
+export const EVAL_SEPARATE_STORY_PAIRS: EvalMergePair[] = [
+  mergePair(
+    'nvidia-amd',
+    'Two chipmakers report on the same morning',
+    mergeItem('nvidia-amd-a', 'The Verge', 'Nvidia beats earnings expectations as AI chip demand surges',
+      'The chipmaker reported record datacentre revenue.', 1),
+    mergeItem('nvidia-amd-b', 'Ars Technica', 'AMD beats earnings expectations as AI chip demand surges',
+      'The rival chipmaker reported strong accelerator sales.', 2),
+  ),
+  mergePair(
+    'alphabet-meta',
+    'Two ad-funded platforms report on the same morning',
+    mergeItem('alphabet-meta-a', 'Reuters', 'Alphabet beats earnings expectations as ad revenue climbs',
+      'Google parent posts stronger search advertising sales.', 1),
+    mergeItem('alphabet-meta-b', 'Bloomberg', 'Meta beats earnings expectations as ad revenue climbs',
+      'Facebook parent reports higher advertising revenue.', 3),
+  ),
+  mergePair(
+    'fed-ecb',
+    'Two central banks hold rates in the same week',
+    mergeItem('fed-ecb-a', 'Reuters', 'Fed holds rates steady as inflation cools',
+      'The Federal Reserve left its benchmark rate unchanged.', 2),
+    mergeItem('fed-ecb-b', 'Bloomberg', 'ECB holds rates steady as inflation cools',
+      'The European Central Bank kept its deposit rate unchanged.', 4),
+  ),
+  mergePair(
+    'apple-devices',
+    'One company launches two different products',
+    mergeItem('apple-devices-a', 'The Verge', 'Apple unveils new iPhone at September event',
+      'The phone adds a camera button and a faster chip.', 2),
+    mergeItem('apple-devices-b', 'Ars Technica', 'Apple unveils new MacBook at October event',
+      'The laptop moves to a new processor and a brighter screen.', 8),
+  ),
+  mergePair(
+    'steel-aluminium',
+    'One president, two different tariff orders',
+    mergeItem('steel-aluminium-a', 'Reuters', 'Trump threatens tariffs on steel imports',
+      'Duties would hit steel shipments from allied producers.', 1),
+    mergeItem('steel-aluminium-b', 'Bloomberg', 'Trump threatens tariffs on aluminium imports',
+      'Duties would hit aluminium shipments from allied producers.', 3),
+  ),
+  mergePair(
+    'election-places',
+    'One party wins two by-elections in different towns',
+    mergeItem('election-places-a', 'BBC News', 'Labour wins by-election in Runcorn',
+      'The party held the seat with a reduced majority.', 2),
+    mergeItem('election-places-b', 'The Guardian UK', 'Labour wins by-election in Blackpool',
+      'The party took the seat from the Conservatives.', 5),
+  ),
+  mergePair(
+    'storm-places',
+    'One storm name, two different countries',
+    mergeItem('storm-places-a', 'BBC News', 'Storm closes schools across northern Scotland',
+      'High winds shut campuses in the Highlands.', 1),
+    mergeItem('storm-places-b', 'The Guardian UK', 'Storm closes schools across southern Wales',
+      'High winds shut campuses in the Valleys.', 4),
+  ),
+];

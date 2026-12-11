@@ -1,19 +1,31 @@
-// The engine's benchmark: one fixed profile, one fixed pool, seven numbers. Run with `npm run eval`.
+// The engine's benchmark: one fixed profile, one fixed pool, nine numbers. Run with `npm run eval`.
 //
 // Precision@5 asks whether the digest the reader actually sees is on-topic; MRR asks how quickly
 // the ranked list reaches the first on-topic story; full-over-thin asks whether an article beats
 // the bare headline of the same story; stub-heavy precision asks whether a feed where only the
 // wrong stories have been fetched collapses onto them; determinism asks whether the same inputs
 // give the same edition; runtime asks what a large fetch costs; per-subject coverage asks whether
-// one of the reader's subjects loses its last place, which precision cannot see. Every engine
-// change should be judged against these, not against a feeling about one digest.
+// one of the reader's subjects loses its last place, which precision cannot see; merge recall asks
+// whether one event carried by two outlets becomes one card; merge precision asks whether two
+// different events behind near-identical headlines stay two cards. Every engine change should be
+// judged against these, not against a feeling about one digest.
 import {
   buildDeterministicDigest,
+  clusterStories,
   localSemanticScores,
   scoreCandidates,
   type SemanticVoteExample,
 } from '../lib/ranking.ts';
-import { EVAL_NOW, EVAL_PAIRS, EVAL_POOL, EVAL_PROFILE, type EvalCandidate } from '../tests/fixtures/rankingEval.ts';
+import {
+  EVAL_NOW,
+  EVAL_PAIRS,
+  EVAL_POOL,
+  EVAL_PROFILE,
+  EVAL_SAME_STORY_PAIRS,
+  EVAL_SEPARATE_STORY_PAIRS,
+  type EvalCandidate,
+  type EvalMergePair,
+} from '../tests/fixtures/rankingEval.ts';
 
 const ITEM_COUNT = 5;
 const SEED = 'eval';
@@ -39,6 +51,8 @@ const MIN_PAIR_RATE = 1;
 const MIN_STUB_HEAVY_PRECISION = 1;
 const MIN_SUBJECTS_TODAY = 3;
 const MIN_SUBJECTS_AT_BUDGET = 3;
+const MIN_MERGE_RECALL = 1;
+const MIN_MERGE_PRECISION = 1;
 
 const rank = (pool: EvalCandidate[], nowMs: number, profile: SemanticVoteExample[] = EVAL_PROFILE) => {
   const semanticScores = localSemanticScores(profile, pool, nowMs);
@@ -122,6 +136,20 @@ const subjectsCovered = (items: EvalCandidate[]) =>
 const subjectsToday = subjectsCovered(digest);
 const subjectsAtBudget = subjectsCovered(rank(EVAL_POOL, EVAL_NOW, crowdedProfile).digest);
 
+// Story merging: one event, one card. The ranking numbers above score each story alone, so a
+// report folded into the wrong event is invisible to them: the second event disappears inside a
+// card that claims to be the first. Same-story pairs must fold to one cluster; different-event
+// pairs must stay two. Both floors are the fixture set's full count, so any wrong merge fails the
+// run rather than hiding behind an average.
+const mergedIntoSingleCluster = (pair: EvalMergePair): boolean =>
+  clusterStories([pair.left, pair.right], { nowMs: EVAL_NOW }).length === 1;
+const mergeWins = EVAL_SAME_STORY_PAIRS.filter(mergedIntoSingleCluster).length;
+const separateWins = EVAL_SEPARATE_STORY_PAIRS.filter(pair => !mergedIntoSingleCluster(pair)).length;
+const mergeRecall = mergeWins / EVAL_SAME_STORY_PAIRS.length;
+const mergePrecision = separateWins / EVAL_SEPARATE_STORY_PAIRS.length;
+const missedMerges = EVAL_SAME_STORY_PAIRS.filter(pair => !mergedIntoSingleCluster(pair)).map(pair => pair.id);
+const wronglyMerged = EVAL_SEPARATE_STORY_PAIRS.filter(mergedIntoSingleCluster).map(pair => pair.id);
+
 // Determinism: the same profile, pool and clock must produce exactly the same edition.
 const again = rank(EVAL_POOL, EVAL_NOW);
 const order = (items: Array<{ id: string }>) => items.map(item => item.id).join(',');
@@ -158,12 +186,17 @@ line(
   `${subjectsToday}/${FOLLOWED_FOLDERS.length} today, ${subjectsAtBudget}/${FOLLOWED_FOLDERS.length} at ${BUDGET_VOTES} votes`,
   subjectsToday >= MIN_SUBJECTS_TODAY && subjectsAtBudget >= MIN_SUBJECTS_AT_BUDGET,
 );
+line('merge recall', `${mergeWins}/${EVAL_SAME_STORY_PAIRS.length} pairs folded`, mergeRecall >= MIN_MERGE_RECALL);
+line('merge precision', `${separateWins}/${EVAL_SEPARATE_STORY_PAIRS.length} pairs kept apart`, mergePrecision >= MIN_MERGE_PRECISION);
+if (missedMerges.length > 0) console.log(`  missed merges: ${missedMerges.join(', ')}`);
+if (wronglyMerged.length > 0) console.log(`  wrongly merged: ${wronglyMerged.join(', ')}`);
 line('deterministic', deterministic ? 'same edition twice' : 'edition changed between runs', deterministic);
 line(`runtime ${RUNTIME_CANDIDATES}`, `${runtimeMs} ms (budget ${RUNTIME_BUDGET_MS})`, runtimeMs <= RUNTIME_BUDGET_MS);
 
 if (!deterministic || precisionAt5 < MIN_PRECISION_AT_5 || mrr < MIN_MRR ||
   pairRate < MIN_PAIR_RATE || stubHeavyPrecision < MIN_STUB_HEAVY_PRECISION ||
   subjectsToday < MIN_SUBJECTS_TODAY || subjectsAtBudget < MIN_SUBJECTS_AT_BUDGET ||
+  mergeRecall < MIN_MERGE_RECALL || mergePrecision < MIN_MERGE_PRECISION ||
   runtimeMs > RUNTIME_BUDGET_MS) {
   process.exit(1);
 }
