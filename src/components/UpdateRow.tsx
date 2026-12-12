@@ -12,7 +12,9 @@ function checkedTime(): string {
   }).format(Date.now());
 }
 
-type Outcome = 'idle' | 'checking' | 'updating' | 'latest' | 'failed';
+// The check only reports. Reloading is a second, deliberate press, because a reader can be in
+// the middle of an article and a reload would lose the page.
+type Outcome = 'idle' | 'checking' | 'newer' | 'updating' | 'latest' | 'failed';
 
 // The installed app keeps the shell it precached, so a build can go unnoticed for days. The
 // update toast covers the reader who never opens Settings; this row is for the one who asks.
@@ -27,20 +29,22 @@ export function UpdateRow() {
       setOutcome('failed');
       return;
     }
-    if (isNewerBuild(__BUILD_INFO__, server)) {
-      setOutcome('updating');
-      await reloadWithLatestBuild();
-      return;
-    }
-    setOutcome('latest');
+    setOutcome(isNewerBuild(__BUILD_INFO__, server) ? 'newer' : 'latest');
+  };
+
+  const applyUpdate = async () => {
+    setOutcome('updating');
+    await reloadWithLatestBuild();
   };
 
   const status = (() => {
     switch (outcome) {
       case 'checking':
         return 'Looking for a newer version…';
+      case 'newer':
+        return 'A newer version is ready. Update when you are ready to leave this page.';
       case 'updating':
-        return 'A newer version is ready. Updating the app…';
+        return 'Updating the app…';
       case 'latest':
         return `You are on the latest version · checked ${checkedTime()}`;
       case 'failed':
@@ -64,14 +68,26 @@ export function UpdateRow() {
           {status}
         </p>
       </div>
-      <button
-        type="button"
-        onClick={() => void checkForUpdate()}
-        disabled={busy}
-        className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl border border-rule px-3.5 text-xs font-semibold text-ink transition hover:bg-ink/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8a5a24]/50 focus-visible:ring-offset-2 focus-visible:ring-offset-paper disabled:cursor-not-allowed disabled:opacity-40"
-      >
-        {outcome === 'checking' ? 'Checking…' : outcome === 'updating' ? 'Updating…' : 'Check for updates'}
-      </button>
+      <div className="flex shrink-0 flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => void checkForUpdate()}
+          disabled={busy}
+          className="inline-flex min-h-11 items-center justify-center rounded-xl border border-rule px-3.5 text-xs font-semibold text-ink transition hover:bg-ink/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8a5a24]/50 focus-visible:ring-offset-2 focus-visible:ring-offset-paper disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          {outcome === 'checking' ? 'Checking…' : 'Check for updates'}
+        </button>
+        {outcome === 'newer' || outcome === 'updating' ? (
+          <button
+            type="button"
+            onClick={() => void applyUpdate()}
+            disabled={busy}
+            className="inline-flex min-h-11 items-center justify-center rounded-xl bg-ink px-3.5 text-xs font-semibold text-paper transition hover:bg-[#3a352d] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8a5a24]/50 focus-visible:ring-offset-2 focus-visible:ring-offset-paper disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {outcome === 'updating' ? 'Updating…' : 'Update now'}
+          </button>
+        ) : null}
+      </div>
     </div>
   );
 }
