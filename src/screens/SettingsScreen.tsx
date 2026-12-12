@@ -6,7 +6,7 @@ import {
   type SetStateAction,
 } from 'react';
 import {
-  Activity, ArrowLeft, ArrowRight, BarChart3, ChevronDown, GraduationCap, HardDrive,
+  Activity, ArrowLeft, ArrowRight, BarChart3, ChevronDown, GraduationCap, HardDrive, RefreshCw,
   Sliders, Sparkles, Tags, TriangleAlert,
 } from 'lucide-react';
 
@@ -23,6 +23,7 @@ import {
 import { ProviderTestButton } from '../components/ProviderTestButton';
 import { ReadAloudSettings } from '../components/ReadAloudSettings';
 import { SettingsSection } from '../components/SettingsSection';
+import { UpdateRow } from '../components/UpdateRow';
 import { resolveSpeechVoice, speechVoiceChoices } from '../../lib/speech';
 import type { StorageReport } from '../../lib/storageHealth';
 import { bucketLine, formatGbp, formatUsd, monthTokensLine, rateNote, type UsageBucketView } from '../../lib/usageView';
@@ -946,6 +947,15 @@ export function SettingsScreen({
         </button>
       </div>
     </div>
+  </SettingsSection>
+
+  {/* The one place a reader can ask for a newer build instead of waiting for the toast. */}
+  <SettingsSection
+    icon={<RefreshCw className="w-4 h-4" />}
+    title="App version"
+    meta="Update to the latest version"
+  >
+    <UpdateRow />
   </SettingsSection>
 
   <SettingsSection
