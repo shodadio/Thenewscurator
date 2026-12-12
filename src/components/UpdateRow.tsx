@@ -14,7 +14,7 @@ function checkedTime(): string {
 
 // The check only reports. Reloading is a second, deliberate press, because a reader can be in
 // the middle of an article and a reload would lose the page.
-type Outcome = 'idle' | 'checking' | 'newer' | 'updating' | 'latest' | 'failed';
+type Outcome = 'idle' | 'checking' | 'newer' | 'updating' | 'latest' | 'noBuild' | 'failed';
 
 // The installed app keeps the shell it precached, so a build can go unnoticed for days. The
 // update toast covers the reader who never opens Settings; this row is for the one who asks.
@@ -24,12 +24,13 @@ export function UpdateRow() {
   const checkForUpdate = async () => {
     setOutcome('checking');
     const server = await fetchServerBuild();
-    // Offline, or a server that answers without a build of its own: nothing to compare against.
-    if (!server) {
-      setOutcome('failed');
+    // The two ways a check can come to nothing need different words: one server is out of reach,
+    // the other is running without a build to compare against.
+    if (server.kind !== 'build') {
+      setOutcome(server.kind === 'no-build' ? 'noBuild' : 'failed');
       return;
     }
-    setOutcome(isNewerBuild(__BUILD_INFO__, server) ? 'newer' : 'latest');
+    setOutcome(isNewerBuild(__BUILD_INFO__, server.info) ? 'newer' : 'latest');
   };
 
   const applyUpdate = async () => {
@@ -47,8 +48,10 @@ export function UpdateRow() {
         return 'Updating the app…';
       case 'latest':
         return `You are on the latest version · checked ${checkedTime()}`;
+      case 'noBuild':
+        return 'This server has no build version to compare. It runs straight from the source code, so there is nothing to update here.';
       case 'failed':
-        return "Couldn't check for an update just now. Try again.";
+        return "Couldn't reach the server to ask about a newer version. Try again in a moment.";
       default:
         return `This build is ${formatBuildStamp(__BUILD_INFO__)}. A check asks this server for a newer one; your sources and settings stay.`;
     }

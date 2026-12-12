@@ -20,11 +20,12 @@ export function NewBuildPrompt() {
     const now = Date.now();
     if (now - checkedAtRef.current < CHECK_INTERVAL_MS) return;
     checkedAtRef.current = now;
-    // Offline, or an older server without the route, leaves nothing to compare.
+    // Offline, an older server without the route, or a server with no build of its own leaves
+    // nothing to compare.
     const report = await fetchServerBuild();
-    if (!report || !isNewerBuild(__BUILD_INFO__, report)) return;
-    if (dismissedRef.current === (report.commit || report.builtAt)) return;
-    setNewer(report);
+    if (report.kind !== 'build' || !isNewerBuild(__BUILD_INFO__, report.info)) return;
+    if (dismissedRef.current === (report.info.commit || report.info.builtAt)) return;
+    setNewer(report.info);
   }, []);
 
   useEffect(() => {
