@@ -80,8 +80,12 @@ export interface DeskEdition {
     feedsRead?: number;
     feedsWithNews?: number;
     skipped?: number;
-    analysis: 'coverage' | 'inferred' | 'fixture';
-  };
+      analysis: 'coverage' | 'inferred' | 'fixture';
+      // Why the desk is or is not using the provider. The screen shows this instead of a bare
+      // "coverage only", so a fallback is never invisible.
+      analysisStatus?: 'inferred' | 'not-configured' | 'failed' | 'skipped';
+      analysisReason?: string;
+    };
 }
 
 export interface DeskSlateSource {

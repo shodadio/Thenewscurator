@@ -258,9 +258,16 @@ export function DeskScreen({
 
   const partial = Boolean(edition?.partial);
   const noteWord = partial ? 'warnings' : 'notes';
-  const coverageOnly = edition?.meta.analysis === 'coverage';
-  const analysed = edition?.meta.analysis === 'inferred';
-  const analysisLabel = analysed ? 'provider analysis' : 'coverage only';
+  const analysisStatus = edition?.meta.analysisStatus
+    ?? (edition?.meta.analysis === 'inferred' ? 'inferred' : 'not-configured');
+  const analysisReason = edition?.meta.analysisReason;
+  const analysisLabel = analysisStatus === 'inferred'
+    ? 'provider analysis'
+    : analysisStatus === 'failed'
+      ? 'coverage only · provider unavailable'
+      : analysisStatus === 'not-configured'
+        ? 'coverage only · built-in engine'
+        : 'coverage only';
 
   return (
     <div className="mx-auto w-full max-w-5xl px-4 pb-16 pt-5 sm:px-6">
@@ -335,20 +342,27 @@ export function DeskScreen({
         </div>
       )}
 
-      {coverageOnly && edition && (
+      {edition && analysisStatus !== 'inferred' && (
         <div className="mt-4 rounded-sm border border-rule bg-[#fbf7ee] p-3 text-xs leading-relaxed text-[#3f3a33]">
-          <strong className="font-semibold text-ink">Coverage only.</strong> Leads and access labels
-          come from the feeds. Configure the same provider used by the digest in Settings to add
-          “why it matters”, framing and contrast analysis; the desk will then say which parts are
-          analysed.
+          <strong className="font-semibold text-ink">Coverage only.</strong>{' '}
+          {analysisStatus === 'failed' && (
+            <>Your digest provider could not be used: {analysisReason ?? 'The provider returned no usable updates.'} </>
+          )}
+          {analysisStatus === 'not-configured' && (
+            <>The desk is using the built-in engine, not your digest provider. {analysisReason ?? 'No provider is configured for the digest.'} </>
+          )}
+          {analysisStatus === 'skipped' && <>Nothing in this build was eligible for analysis. </>}
+          Leads and access labels come from the feeds.
+          {analysisStatus === 'not-configured' && ' Set a provider in Settings to analyse the desk.'}
         </div>
       )}
 
-      {analysed && edition && (
+      {edition && analysisStatus === 'inferred' && (
         <div className="mt-4 rounded-sm border border-rule bg-[#fbf7ee] p-3 text-xs leading-relaxed text-[#3f3a33]">
-          <strong className="font-semibold text-ink">Provider analysis.</strong> “Why it matters” and
-          framing come from the provider configured for the digest. Actual voice is shown only where
-          the supplied text contains opinion or leader copy; everything else stays a coverage label.
+          <strong className="font-semibold text-ink">Provider analysis.</strong> Using your digest
+          provider. “Why it matters” and framing come from the provider configured for the digest.
+          Actual voice is shown only where the supplied text contains opinion or leader copy;
+          everything else stays a coverage label.
         </div>
       )}
 
@@ -565,7 +579,7 @@ export function DeskScreen({
               {edition.warnings.length} {noteWord}
               {edition.meta.skipped ? ` · ${edition.meta.skipped} skipped` : ''}.
             </p>
-            <p>{edition.fixture ? 'Fixture data · not a live edition' : analysed ? 'Provider analysis · gaps labelled' : 'Coverage map · gaps labelled'}</p>
+            <p>{edition.fixture ? 'Fixture data · not a live edition' : analysisStatus === 'inferred' ? 'Provider analysis · gaps labelled' : 'Coverage map · gaps labelled'}</p>
           </footer>
         </>
       )}
