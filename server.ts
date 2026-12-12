@@ -43,8 +43,8 @@ import { articleLooksIncomplete, htmlToReadableText } from './lib/markup';
 import { parseArticleAuthor, parseFeedChannelDescription, parseFeedSiteUrl, parseSitePageDescription } from './lib/sourceMetadata';
 import { buildReadableDigest } from './lib/digestAvailability';
 import { buildDeskEdition } from './lib/deskBuild';
-import { runDeskAnalysis } from './lib/deskAnalysis';
-import type { DeskAnalysisConfig } from './lib/deskAnalysis';
+import { deskAnalysisStatus, runDeskAnalysis } from './lib/deskAnalysis';
+import type { DeskAnalysisConfig, DeskAnalysisStatus } from './lib/deskAnalysis';
 import type { DeskFeedStatus, DeskEdition } from './lib/deskTypes';
 import { DESK_SLATE } from './lib/deskSlate';
 import { MAX_SOURCES_PER_RUN, planSourceRun, type RunSource } from './lib/sourceRun';
@@ -354,6 +354,8 @@ interface DeskAnalysisOutcome {
   edition: DeskEdition;
   warnings: string[];
   analyzed: boolean;
+  status: DeskAnalysisStatus;
+  reason?: string;
 }
 
 async function analyzeDeskEdition(
@@ -362,7 +364,9 @@ async function analyzeDeskEdition(
   config: DeskAnalysisConfig,
   geminiClient: GoogleGenAI | null,
 ): Promise<DeskAnalysisOutcome> {
-  if (edition.stories.length === 0) return { edition, warnings: [], analyzed: false };
+  if (edition.stories.length === 0) {
+    return { edition, warnings: [], analyzed: false, status: 'skipped', reason: 'No stories in this build to analyse.' };
+  }
 
   const provider = config.provider === 'openai' ? 'openai-compatible' : config.provider;
   const configured =
@@ -371,14 +375,27 @@ async function analyzeDeskEdition(
     (provider === 'anthropic' && Boolean(config.apiKey.trim())) ||
     (provider === 'gemini' && Boolean(config.apiKey.trim() || geminiClient));
 
-  if (!configured) return { edition, warnings: [], analyzed: false };
+  if (!configured) {
+    const reason = config.provider === 'deterministic' || !config.provider
+      ? 'No provider is configured for the digest.'
+      : 'Your digest provider is not completely configured.';
+    return { edition, warnings: [], analyzed: false, status: 'not-configured', reason };
+  }
 
-  return runDeskAnalysis({
+  const result = await runDeskAnalysis({
     edition,
     items,
     config,
     callModel: (cfg, prompt) => callDeskModel(cfg, prompt, geminiClient),
   });
+  const status = deskAnalysisStatus({
+    hasStories: true,
+    configured: true,
+    analyzed: result.analyzed,
+    warnings: result.warnings,
+    notConfiguredReason: '',
+  });
+  return { ...result, status: status.status, reason: status.reason };
 }
 
 interface PageResponse {
@@ -2252,6 +2269,8 @@ async function startServer() {
         warnings: [...built.edition.warnings, ...analysis.warnings],
       };
       edition.meta.warningCount = edition.warnings.length;
+      edition.meta.analysisStatus = analysis.status;
+      if (analysis.reason) edition.meta.analysisReason = analysis.reason;
 
       res.json({
         success: true,

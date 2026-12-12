@@ -275,6 +275,25 @@ export function toDeskAnalysisItems(items: any[]): DeskAnalysisItem[] {
   }));
 }
 
+export type DeskAnalysisStatus = 'inferred' | 'not-configured' | 'failed' | 'skipped';
+
+export interface DeskAnalysisStatusInput {
+  hasStories: boolean;
+  configured: boolean;
+  analyzed: boolean;
+  warnings: string[];
+  notConfiguredReason: string;
+}
+
+// The status travels with the edition so the screen can say which provider it used, or exactly
+// why it did not. A bare coverage flag cannot tell "no key" from "the call failed".
+export const deskAnalysisStatus = (input: DeskAnalysisStatusInput): { status: DeskAnalysisStatus; reason?: string } => {
+  if (!input.hasStories) return { status: 'skipped', reason: 'No stories in this build to analyse.' };
+  if (!input.configured) return { status: 'not-configured', reason: input.notConfiguredReason };
+  if (input.analyzed) return { status: 'inferred' };
+  return { status: 'failed', reason: input.warnings[0] || 'The provider returned no usable updates.' };
+};
+
 export async function runDeskAnalysis({
   edition,
   items,

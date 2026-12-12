@@ -5,6 +5,7 @@ import { buildDeskEdition } from '../lib/deskBuild.ts';
 import {
   applyDeskAnalysisPatch,
   buildDeskAnalysisPrompt,
+  deskAnalysisStatus,
   parseDeskAnalysisResponse,
   runDeskAnalysis,
 } from '../lib/deskAnalysis.ts';
@@ -142,6 +143,37 @@ test('the desk prompt asks for analysis, not translation or invented voice', () 
   assert.match(prompt, /Do not invent quotes/);
   assert.match(prompt, /Do not translate/);
   assert.match(prompt, new RegExp(built.edition.stories[0].id));
+});
+
+test('the analysis status says why the desk fell back to coverage', () => {
+  const notConfigured = deskAnalysisStatus({
+    hasStories: true,
+    configured: false,
+    analyzed: false,
+    warnings: [],
+    notConfiguredReason: 'No provider is configured for the digest.',
+  });
+  assert.equal(notConfigured.status, 'not-configured');
+  assert.equal(notConfigured.reason, 'No provider is configured for the digest.');
+
+  const failed = deskAnalysisStatus({
+    hasStories: true,
+    configured: true,
+    analyzed: false,
+    warnings: ['Provider analysis unavailable — coverage only. provider down'],
+    notConfiguredReason: '',
+  });
+  assert.equal(failed.status, 'failed');
+  assert.match(failed.reason ?? '', /provider down/);
+
+  assert.equal(
+    deskAnalysisStatus({ hasStories: true, configured: true, analyzed: true, warnings: [], notConfiguredReason: '' }).status,
+    'inferred',
+  );
+  assert.equal(
+    deskAnalysisStatus({ hasStories: false, configured: true, analyzed: false, warnings: [], notConfiguredReason: '' }).status,
+    'skipped',
+  );
 });
 
 test('runDeskAnalysis applies a provider reply and falls back to coverage on failure', async () => {
