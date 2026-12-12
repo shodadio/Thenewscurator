@@ -485,7 +485,7 @@ export function SettingsScreen({
                 value={customApiKey}
                 onChange={e => setCustomApiKey(e.target.value)}
                 placeholder="Your provider API key"
-                className="w-full bg-paper border border-[#ddd2bc] rounded-xl px-3 pr-10 py-2 text-xs text-[#3f3a33] font-mono focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8a5a24]/50 focus-visible:ring-offset-2 focus-visible:ring-offset-paper focus:border-[#8a5a24]"
+                className="w-full min-h-11 bg-paper border border-[#ddd2bc] rounded-xl px-3 pr-12 py-2 text-xs text-[#3f3a33] font-mono focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8a5a24]/50 focus-visible:ring-offset-2 focus-visible:ring-offset-paper focus:border-[#8a5a24]"
               />
               {/* A saved key is long and dots are hard to delete one by one, so it clears in one press. */}
               {customApiKey && (
@@ -494,7 +494,7 @@ export function SettingsScreen({
                   onClick={() => setCustomApiKey('')}
                   aria-label="Clear provider API key"
                   title="Clear"
-                  className="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex h-9 w-9 items-center justify-center rounded-lg text-[#6f675c] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8a5a24]/50"
+                  className="absolute right-0 top-1/2 -translate-y-1/2 inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-[#6f675c] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8a5a24]/50"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -652,7 +652,7 @@ export function SettingsScreen({
               value={embeddingApiKey}
               onChange={e => setEmbeddingApiKey(e.target.value)}
               placeholder="Optional — blank reuses the chat key"
-              className="w-full bg-paper border border-[#ddd2bc] rounded-xl px-3 pr-10 py-2 text-xs text-[#3f3a33] font-mono focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8a5a24]/50 focus-visible:ring-offset-2 focus-visible:ring-offset-paper focus:border-[#8a5a24]"
+              className="w-full min-h-11 bg-paper border border-[#ddd2bc] rounded-xl px-3 pr-12 py-2 text-xs text-[#3f3a33] font-mono focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8a5a24]/50 focus-visible:ring-offset-2 focus-visible:ring-offset-paper focus:border-[#8a5a24]"
             />
             {embeddingApiKey && (
               <button
@@ -660,7 +660,7 @@ export function SettingsScreen({
                 onClick={() => setEmbeddingApiKey('')}
                 aria-label="Clear matching API key"
                 title="Clear"
-                className="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex h-9 w-9 items-center justify-center rounded-lg text-[#6f675c] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8a5a24]/50"
+                className="absolute right-0 top-1/2 -translate-y-1/2 inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-[#6f675c] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8a5a24]/50"
               >
                 <X className="w-4 h-4" />
               </button>
