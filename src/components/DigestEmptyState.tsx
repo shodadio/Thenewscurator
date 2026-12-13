@@ -45,13 +45,13 @@ export function DigestEmptyState({
     >
       <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full border border-rule bg-[#ece4d1]">
         {isMuted ? (
-          <EyeOff className="h-5 w-5 text-[#6f675c]" />
+          <EyeOff className="h-5 w-5 text-ink-muted" />
         ) : mode === 'unavailable' ? (
-          <FileQuestion className="h-5 w-5 text-[#6f675c]" />
+          <FileQuestion className="h-5 w-5 text-ink-muted" />
         ) : mode === 'all-paused' ? (
-          <Pause className="h-5 w-5 text-[#6f675c]" />
+          <Pause className="h-5 w-5 text-ink-muted" />
         ) : (
-          <Rss className="h-5 w-5 text-[#6f675c]" />
+          <Rss className="h-5 w-5 text-ink-muted" />
         )}
       </div>
 
@@ -59,7 +59,7 @@ export function DigestEmptyState({
         <h3 id={headingId} className="font-serif text-base font-semibold tracking-tight text-ink">
           {copy.heading}
         </h3>
-        <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-[#6f675c]">
+        <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-ink-muted">
           {copy.body}
         </p>
       </div>
@@ -90,7 +90,7 @@ export function DigestEmptyState({
       <button
         type="button"
         onClick={onManageSources}
-        className="mt-4 min-h-11 text-xs text-[#6f675c] underline underline-offset-2 transition hover:text-ink"
+        className="mt-4 min-h-11 text-xs text-ink-muted underline underline-offset-2 transition hover:text-ink"
       >
         {manageLabel}
       </button>

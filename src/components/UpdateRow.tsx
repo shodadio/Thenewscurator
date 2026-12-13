@@ -66,7 +66,7 @@ export function UpdateRow() {
         <p
           role="status"
           aria-live="polite"
-          className="mt-1 text-xs leading-relaxed text-[#6f675c]"
+          className="mt-1 text-xs leading-relaxed text-ink-muted"
         >
           {status}
         </p>

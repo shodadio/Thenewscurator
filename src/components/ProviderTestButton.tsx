@@ -74,7 +74,7 @@ export function ProviderTestButton({
         type="button"
         onClick={runTest}
         disabled={disabled || running}
-        className="px-3 py-2 rounded-xl bg-transparent border border-rule text-xs font-medium text-ink hover:border-ink transition disabled:opacity-50 flex items-center gap-1.5"
+        className="px-3 py-2 min-h-11 rounded-xl bg-transparent border border-rule text-xs font-medium text-ink hover:border-ink transition disabled:opacity-50 flex items-center gap-1.5"
       >
         <RefreshCw className={`w-3.5 h-3.5 ${running ? 'animate-spin' : ''}`} />
         <span>{running ? 'Testing…' : 'Test API'}</span>

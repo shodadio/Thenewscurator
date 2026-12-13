@@ -3,13 +3,17 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 
-// The app's three structural colours: the paper every screen sits on, the ink its words are set
-// in, and the rule that draws its lines. Tailwind's theme block in src/index.css names them, and
-// every screen asks for the name (`bg-paper`, `text-ink`, `border-rule`) rather than writing the
-// value, so changing the paper is one edit. Two files cannot import a stylesheet — the page shell
-// and the build's install manifest — so each keeps one copy, and these tests hold them to it.
+// The app's structural colours: the paper every screen sits on, the ink its words are set in, the
+// rule that draws its lines, and the quieter ink that carries secondary text. Tailwind's theme
+// block in src/index.css names them, and every screen asks for the name (`bg-paper`, `text-ink`,
+// `border-rule`, `text-ink-muted`) rather than writing the value, so changing a colour is one
+// edit. Two files cannot import a stylesheet — the page shell and the build's install manifest —
+// so each keeps one copy, and these tests hold them to it.
 
-const COLOURS = { paper: '#f6f1e7', ink: '#1c1a17', rule: '#c9bc9f' } as const;
+// The quieter ink is 5.39:1 on the darkest tinted card (#e9e1cf) and 6.23:1 on the paper, so
+// secondary text clears 4.5:1 wherever it sits. Naming it once is what keeps it that way: the
+// value used to be written by hand, and every copy of it had to be found before one could move.
+const COLOURS = { paper: '#f6f1e7', ink: '#1c1a17', rule: '#c9bc9f', 'ink-muted': '#5f584e' } as const;
 const NAMES = Object.keys(COLOURS) as (keyof typeof COLOURS)[];
 
 const root = path.resolve(new URL('..', import.meta.url).pathname);
@@ -26,7 +30,7 @@ const walk = (relative: string): string[] => {
   });
 };
 
-test('the stylesheet declares the three structural colours the app already painted', () => {
+test('the stylesheet declares the structural colours the app already painted', () => {
   for (const name of NAMES) {
     assert.equal(declared(name), COLOURS[name], `--color-${name} is the colour the screens paint`);
   }
@@ -40,7 +44,7 @@ test('the stylesheet keeps each value once and asks for the name everywhere else
   }
 });
 
-test('no screen writes a raw paper, ink or rule colour any more', () => {
+test('no screen writes a raw paper, ink, rule or muted ink colour any more', () => {
   const offenders: string[] = [];
   for (const file of walk('src')) {
     if (!/\.(ts|tsx|css)$/.test(file)) continue;

@@ -56,7 +56,7 @@ function InterestRow({
     <div className="space-y-2.5">
       <div>
         <h4 className="text-xs font-semibold text-ink">{title}</h4>
-        <p className="text-xs text-[#6f675c] mt-0.5">{summary}</p>
+        <p className="text-xs text-ink-muted mt-0.5">{summary}</p>
       </div>
 
       {items.length > 0 && (
@@ -91,13 +91,13 @@ function InterestRow({
           aria-label={`Add a subject to ${title.toLowerCase()}`}
           disabled={atCap}
           maxLength={40}
-          className="flex-1 min-w-0 rounded-xl bg-[#fffdf7] border border-rule px-3 py-2.5 text-xs text-ink placeholder:text-[#6f675c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8a5a24]/50 focus-visible:ring-offset-2 focus-visible:ring-offset-paper focus:border-[#8a5a24] disabled:opacity-50"
+          className="flex-1 min-w-0 rounded-xl bg-[#fffdf7] border border-rule px-3 py-2.5 text-xs text-ink placeholder:text-ink-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8a5a24]/50 focus-visible:ring-offset-2 focus-visible:ring-offset-paper focus:border-[#8a5a24] disabled:opacity-50"
         />
         <button
           type="button"
           onClick={commit}
           disabled={atCap || !draft.trim()}
-          className="px-3 py-2.5 rounded-xl bg-ink border border-ink text-xs font-medium text-paper hover:bg-[#3a352d] transition disabled:opacity-40 flex items-center gap-1.5 shrink-0"
+          className="min-h-11 px-3 py-2.5 rounded-xl bg-ink border border-ink text-xs font-medium text-paper hover:bg-[#3a352d] transition disabled:opacity-40 flex items-center gap-1.5 shrink-0"
         >
           <Plus className="w-3.5 h-3.5" />
           <span>Add</span>
@@ -110,13 +110,13 @@ function InterestRow({
           Nothing is offered at the cap, where a click would do nothing. */}
       {group === 'more' && !atCap && unused.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-xs text-[#6f675c]">Try:</span>
+          <span className="text-xs text-ink-muted">Try:</span>
           {unused.map(label => (
             <button
               key={label}
               type="button"
               onClick={() => onChange(addInterest(value, group, label))}
-              className="text-xs px-2 py-1.5 rounded-lg text-[#6f675c] border border-[#ddd2bc] hover:text-ink hover:border-ink transition"
+              className="text-xs px-2 py-1.5 rounded-lg text-ink-muted border border-[#ddd2bc] hover:text-ink hover:border-ink transition"
             >
               {label}
             </button>

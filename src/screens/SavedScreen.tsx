@@ -38,7 +38,7 @@ export function SavedScreen({
       <div className="paper-rule-bottom pb-4 flex items-start justify-between gap-3">
         <div>
           <h2 className="font-serif text-[1.6rem] font-semibold leading-tight text-ink">Saved</h2>
-          <p className="mt-1 text-[12px] text-[#6f675c]">{items.length} {items.length === 1 ? 'story' : 'stories'} kept</p>
+          <p className="mt-1 text-[12px] text-ink-muted">{items.length} {items.length === 1 ? 'story' : 'stories'} kept</p>
         </div>
         {/* A piece saved before the cleaner kept links reads without its citations until it
             is refetched. This does that in one pass, for the pieces you never reopen, and
@@ -68,7 +68,7 @@ export function SavedScreen({
 
       {items.length > 0 && (
         <div className="relative">
-          <Search className="w-4 h-4 text-[#6f675c] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Search className="w-4 h-4 text-ink-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="search"
             name="saved-search"
@@ -84,11 +84,11 @@ export function SavedScreen({
 
       {refreshProgress && (
         <div>
-          <div className="flex items-center justify-between text-xs text-[#6f675c]">
+          <div className="flex items-center justify-between text-xs text-ink-muted">
             <span aria-live="polite">
               Refreshing full text · {refreshProgress.done} of {refreshProgress.total}
             </span>
-            <span className="tabular-nums text-[#6f675c]">{percent}%</span>
+            <span className="tabular-nums text-ink-muted">{percent}%</span>
           </div>
           <div
             className="mt-2 h-1 overflow-hidden rounded-full bg-[#d8cdb4]"
@@ -110,7 +110,7 @@ export function SavedScreen({
         <div className="space-y-2 py-16 text-center">
           <Bookmark className="w-8 h-8 mx-auto text-[#b9ad97] mb-2" />
           <p className="font-serif text-lg font-semibold text-ink">No saved stories yet</p>
-          <p className="text-xs leading-relaxed text-[#6f675c]">Tap the bookmark icon on any digest item to save it here.</p>
+          <p className="text-xs leading-relaxed text-ink-muted">Tap the bookmark icon on any digest item to save it here.</p>
         </div>
       ) : visibleItems.length === 0 ? (
         <div className="space-y-2 py-14 text-center">
@@ -130,7 +130,7 @@ export function SavedScreen({
           {visibleItems.length > 0 && (
             <footer className="pt-2">
               <div aria-hidden="true" className="h-px w-full bg-ink/15" />
-              <p className="pt-3 text-center text-xs text-[#6f675c]">
+              <p className="pt-3 text-center text-xs text-ink-muted">
                 End of your saved queue, {visibleItems.length} {visibleItems.length === 1 ? 'story' : 'stories'}
               </p>
             </footer>

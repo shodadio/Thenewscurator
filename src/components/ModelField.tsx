@@ -143,7 +143,7 @@ export function ModelField({
             type="button"
             onClick={() => void fetchModels()}
             disabled={fetching}
-            className="shrink-0 flex items-center gap-1 text-xs font-semibold text-ink underline underline-offset-2 hover:no-underline transition disabled:opacity-50"
+            className="shrink-0 flex min-h-11 items-center gap-1 text-xs font-semibold text-ink underline underline-offset-2 hover:no-underline transition disabled:opacity-50"
           >
             <RefreshCw className={`w-3 h-3 ${fetching ? 'animate-spin' : ''}`} />
             <span>{fetching ? 'Fetching…' : models.length > 0 ? 'Fetch again' : 'Fetch models'}</span>
@@ -184,7 +184,7 @@ export function ModelField({
       {/* The fetched count lands under the field without moving focus, so it says itself. */}
       <div role="status" aria-live="polite">
         {status.message && (
-          <p className={`text-xs mt-1 ${status.tone === 'failed' ? 'text-ink font-semibold' : 'text-[#6f675c]'}`}>
+          <p className={`text-xs mt-1 ${status.tone === 'failed' ? 'text-ink font-semibold' : 'text-ink-muted'}`}>
             {status.message}
           </p>
         )}

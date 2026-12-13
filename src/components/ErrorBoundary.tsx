@@ -51,7 +51,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
             <CuratorMark className="w-10 h-10" />
             <div className="min-w-0">
               <h1 className="font-serif text-lg font-semibold tracking-tight text-ink">The News Curator hit a problem</h1>
-              <p className="text-xs text-[#6f675c] mt-1">The page stopped loading, but your library was not deleted.</p>
+              <p className="text-xs text-ink-muted mt-1">The page stopped loading, but your library was not deleted.</p>
             </div>
           </div>
 
@@ -80,15 +80,15 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
           </div>
 
           {this.state.exportNote && (
-            <p role="status" className="text-xs text-[#6f675c] leading-relaxed">{this.state.exportNote}</p>
+            <p role="status" className="text-xs text-ink-muted leading-relaxed">{this.state.exportNote}</p>
           )}
 
-          <details className="text-xs text-[#6f675c]">
+          <details className="text-xs text-ink-muted">
             <summary className="cursor-pointer font-medium text-ink">Technical details</summary>
-            <p className="mt-2 font-mono text-xs leading-relaxed break-words text-[#6f675c]">
+            <p className="mt-2 font-mono text-xs leading-relaxed break-words text-ink-muted">
               {this.state.error.message || String(this.state.error)}
             </p>
-            <p className="mt-2 inline-flex items-center gap-1.5 text-[#6f675c]">
+            <p className="mt-2 inline-flex items-center gap-1.5 text-ink-muted">
               <AlertCircle className="w-3.5 h-3.5" />
               <span>Reloading usually clears this; repeated crashes are worth reporting.</span>
             </p>

@@ -57,7 +57,7 @@ function SectionHead({ children, note }: { children: ReactNode; note: string }) 
       <h2 className="font-serif text-2xl leading-tight font-semibold tracking-tight text-ink sm:text-3xl">
         {children}
       </h2>
-      <span className="max-w-[16rem] text-right text-xs leading-snug uppercase tracking-[0.08em] text-[#6f675c]">
+      <span className="max-w-[16rem] text-right text-xs leading-snug uppercase tracking-[0.08em] text-ink-muted">
         {note}
       </span>
     </div>
@@ -84,12 +84,12 @@ function PaperCard({ paper }: { paper: DeskPaper }) {
         <div className="min-w-0">
           <h3 className="font-serif text-[15px] leading-tight font-semibold text-ink">
             {paper.outlet}
-            <span className="ml-1 font-sans text-xs font-normal normal-case tracking-normal text-[#6f675c]">
+            <span className="ml-1 font-sans text-xs font-normal normal-case tracking-normal text-ink-muted">
               {paper.country}
             </span>
           </h3>
           {language && !gap && (
-            <p className="mt-1 text-xs italic text-[#6f675c]">
+            <p className="mt-1 text-xs italic text-ink-muted">
               {translated
                 ? `Translated from ${language} by your provider`
                 : `Original: ${language} · translation needs the digest provider`}
@@ -106,7 +106,7 @@ function PaperCard({ paper }: { paper: DeskPaper }) {
       </h4>
       <p className="mt-1 text-xs leading-relaxed text-[#2c2924]">{summary}</p>
       {translated && (
-        <p className="mt-1 text-xs italic text-[#6f675c]">Original: {paper.leadTitle}</p>
+        <p className="mt-1 text-xs italic text-ink-muted">Original: {paper.leadTitle}</p>
       )}
 
       {paper.leadUrl && (
@@ -123,7 +123,7 @@ function PaperCard({ paper }: { paper: DeskPaper }) {
       <div className="mt-auto pt-2">
         <p className="text-xs font-semibold tracking-[0.1em] text-[#8a5a24] uppercase">Voice</p>
         <p className="mt-0.5 text-xs leading-relaxed text-[#2c2924]">{paper.voice.text}</p>
-        <p className="mt-0.5 text-xs italic text-[#6f675c]">
+        <p className="mt-0.5 text-xs italic text-ink-muted">
           {paper.voice.kind === 'actual' && paper.voice.date
             ? `${paper.voice.source} · ${paper.voice.date}`
             : paper.voice.source}
@@ -133,7 +133,7 @@ function PaperCard({ paper }: { paper: DeskPaper }) {
       <div className="mt-2 border-t border-rule/60 pt-2">
         <p className="text-xs font-semibold tracking-[0.1em] text-[#8a5a24] uppercase">Framing</p>
         <p className="mt-0.5 text-xs leading-relaxed text-[#2c2924]">{paper.framing}</p>
-        <span className="mt-1 inline-block rounded-sm border border-rule px-1 py-0.5 text-xs tracking-wide text-[#6f675c] uppercase">
+        <span className="mt-1 inline-block rounded-sm border border-rule px-1 py-0.5 text-xs tracking-wide text-ink-muted uppercase">
           {paper.framingStatus === 'unavailable' ? 'Not analysed' : 'Inferred · not an editorial'}
         </span>
       </div>
@@ -298,7 +298,7 @@ export function DeskScreen({
             <h1 className="mt-1 font-serif text-[clamp(1.9rem,4vw,2.8rem)] leading-none font-semibold tracking-tight text-ink">
               Editorial Desk
             </h1>
-            <p className="mt-2 text-xs text-[#6f675c]">
+            <p className="mt-2 text-xs text-ink-muted">
               {edition?.fixture ? 'Sample edition' : 'Live desk'} · Last{' '}
               {edition?.windowHours ?? 24} hours ·{' '}
               {edition ? dateLabel(edition.generatedAt) : 'Building…'} · London
@@ -306,7 +306,7 @@ export function DeskScreen({
           </div>
 
           <div className="flex flex-col items-start gap-3 sm:items-end">
-            <div className="text-right text-xs leading-relaxed tracking-wide text-[#6f675c] uppercase">
+            <div className="text-right text-xs leading-relaxed tracking-wide text-ink-muted uppercase">
               <p>Built {edition ? timeLabel(edition.generatedAt) : '—'} GMT</p>
               <p>
                 {edition
@@ -341,7 +341,7 @@ export function DeskScreen({
                   ? `${partial ? 'Partial desk' : 'Desk ready'}${edition.warnings.length ? ` · ${edition.warnings.length} ${noteWord}` : ''}`
                   : 'No desk yet'}
           </p>
-          <p className="text-xs text-[#6f675c]">
+          <p className="text-xs text-ink-muted">
             {edition?.fixture
               ? 'Sample fixture data · not live feeds or real reporting'
               : `Live build · fixed slate plus your feeds · ${analysisLabel}`}
@@ -456,7 +456,7 @@ export function DeskScreen({
               What’s driving the day
             </SectionHead>
             {edition.stories.length === 0 ? (
-              <p className="mt-3 text-xs leading-relaxed text-[#6f675c]">
+              <p className="mt-3 text-xs leading-relaxed text-ink-muted">
                 No story clusters in the last 24 hours. The paper cards below still show each
                 outlet’s latest available lead, or a gap.
               </p>
@@ -472,13 +472,13 @@ export function DeskScreen({
                         {story.title}
                       </h3>
                       <p className="mt-1 text-sm leading-relaxed text-[#2c2924]">{story.summary}</p>
-                      <p className="mt-1 text-xs leading-relaxed text-[#6f675c]">
+                      <p className="mt-1 text-xs leading-relaxed text-ink-muted">
                         <strong className="font-semibold text-[#3f3a33]">
                           {story.whyStatus === 'analysed' ? 'Why it matters:' : 'Coverage:'}
                         </strong>{' '}
                         {story.whyItMatters}.
                       </p>
-                      <div className="mt-2 flex flex-wrap items-center gap-2 text-xs tracking-wide text-[#6f675c] uppercase">
+                      <div className="mt-2 flex flex-wrap items-center gap-2 text-xs tracking-wide text-ink-muted uppercase">
                         {story.regions.map(region => (
                           <span
                             key={region}
@@ -536,7 +536,7 @@ export function DeskScreen({
               {edition.contrasts[0]?.basis === 'headlines' ? 'Same story, different headlines' : 'Where the papers differ'}
             </SectionHead>
             {edition.contrasts.length === 0 ? (
-              <p className="mt-3 text-xs leading-relaxed text-[#6f675c]">
+              <p className="mt-3 text-xs leading-relaxed text-ink-muted">
                 No story carried by two outlets with different headlines in this build.
               </p>
             ) : (
@@ -573,11 +573,11 @@ export function DeskScreen({
               Being missed
             </h2>
             {edition.missed.length === 0 ? (
-              <p className="text-xs leading-relaxed text-[#6f675c]">
+              <p className="text-xs leading-relaxed text-ink-muted">
                 No thin-coverage stories in this build.
               </p>
             ) : (
-              <ul className="grid gap-2 text-xs text-[#6f675c] sm:grid-cols-3">
+              <ul className="grid gap-2 text-xs text-ink-muted sm:grid-cols-3">
                 {edition.missed.map(item => (
                   <li key={item.title}>
                     <strong className="block text-xs text-ink">{item.title}</strong>
@@ -588,7 +588,7 @@ export function DeskScreen({
             )}
           </section>
 
-          <footer className="mt-6 flex flex-col gap-1 border-t border-rule pt-3 text-xs leading-relaxed text-[#6f675c] sm:flex-row sm:justify-between">
+          <footer className="mt-6 flex flex-col gap-1 border-t border-rule pt-3 text-xs leading-relaxed text-ink-muted sm:flex-row sm:justify-between">
             <p>
               <strong className="font-semibold text-[#3f3a33]">
                 {edition.fixture ? 'Sample edition.' : 'Live desk.'}

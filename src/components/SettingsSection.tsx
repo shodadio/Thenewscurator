@@ -29,10 +29,10 @@ export function SettingsSection({ id, icon, title, meta, children }: SettingsSec
         <span className="min-w-0 flex-1">
           <span className="block font-serif text-[1.05rem] font-semibold leading-tight text-ink [overflow-wrap:break-word]">{title}</span>
           {meta && (
-            <span className="mt-1 block text-xs leading-snug text-[#6f675c] tabular-nums [overflow-wrap:break-word]">{meta}</span>
+            <span className="mt-1 block text-xs leading-snug text-ink-muted tabular-nums [overflow-wrap:break-word]">{meta}</span>
           )}
         </span>
-        <ChevronDown className="mt-0.5 h-4 w-4 shrink-0 text-[#6f675c] transition-transform group-open:rotate-180" />
+        <ChevronDown className="mt-0.5 h-4 w-4 shrink-0 text-ink-muted transition-transform group-open:rotate-180" />
       </summary>
       <div className="space-y-4 px-5 pb-5">{children}</div>
     </details>
