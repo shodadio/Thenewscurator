@@ -61,6 +61,7 @@ import { buildCurationPrompt } from './lib/curationPrompt';
 import { modelCandidateFor, modelCandidates } from './lib/modelCandidates';
 import { createFetchBudget, withDeadline } from './lib/fetchBudget';
 import { countsOf, usageAccess } from './lib/usageAccess';
+import { spendAlert } from './lib/spendAlert';
 import { securityHeaders } from './lib/securityHeaders';
 import { readModelNote } from './lib/modelNote';
 import { embeddingCacheKey } from './lib/embeddingCacheKey';
@@ -118,6 +119,11 @@ const ALLOW_SERVER_KEY = process.env.ALLOW_SERVER_KEY === '1';
 // The usage report carries what this deployment spends. When the host sets a token, presenting it
 // is the only way to that detail; without one, only the app's own page sees it.
 const USAGE_TOKEN = (process.env.USAGE_TOKEN || '').trim();
+// The operator's 30-day provider-spend limit, in US dollars. Zero or unset turns the warning
+// off; a value the server cannot read is treated the same way, never as a crash.
+const SPEND_LIMIT_USD = Math.max(0, Number(process.env.SPEND_LIMIT_USD) || 0);
+// One log line per day and limit, so a busy hour does not repeat the same warning.
+let spendWarningMark = '';
 const RATE_WINDOW_MS = 60_000;
 // A feed stream reads every feed the caller names, a few at a time. Without a ceiling one
 // request could set the server to fetching an arbitrarily long list, so a single request stops
@@ -490,6 +496,38 @@ const scheduleUsageSave = () => {
   }, 4000);
 };
 
+// The tally over the last `days` UTC days, today included. Shared by the usage route and the
+// spend warning, so both read the same figure.
+const usageTotalOver = (days: number): UsageBucket => {
+  const today = utcDay();
+  const from = utcDay(Date.now() - (days - 1) * 86400000);
+  const total = emptyUsageBucket(`${from}..${today}`);
+  usageBuckets.forEach(bucket => {
+    if (bucket.date < from || bucket.date > today) return;
+    total.apiCalls += bucket.apiCalls;
+    total.outboundRequests += bucket.outboundRequests;
+    total.feedFetches += bucket.feedFetches;
+    total.aiCalls += bucket.aiCalls;
+    total.inputTokens += bucket.inputTokens;
+    total.cachedInputTokens += bucket.cachedInputTokens;
+    total.outputTokens += bucket.outputTokens;
+    total.usd += bucket.usd;
+  });
+  return total;
+};
+
+// Warn in the server log when the 30-day spend passes the operator's limit. The same alert is
+// sent to Settings, so the owner sees it without reading the host's logs.
+const warnOnSpendLimit = () => {
+  if (!(SPEND_LIMIT_USD > 0)) return;
+  const alert = spendAlert({ monthUsd: usageTotalOver(30).usd, limitUsd: SPEND_LIMIT_USD });
+  if (!alert?.over) return;
+  const mark = `${utcDay()}:${SPEND_LIMIT_USD}`;
+  if (spendWarningMark === mark) return;
+  spendWarningMark = mark;
+  console.warn(alert.message);
+};
+
 const currentUsageBucket = (date: string = utcDay()): UsageBucket => {
   let bucket = usageBuckets.get(date);
   if (!bucket) {
@@ -532,6 +570,7 @@ const recordModelUsage = (usage: { input?: number; cachedInput?: number; output?
   ) / 1_000_000 * multiplier;
 
   usageDelta({ aiCalls: 1, inputTokens: input, cachedInputTokens: cachedInput, outputTokens: output, usd });
+  warnOnSpendLimit();
 };
 
 // Gemini reports usage in its own shape
@@ -1109,23 +1148,6 @@ async function startServer() {
   });
 
   app.get('/api/usage', (req, res) => {
-    const today = utcDay();
-    const sumOver = (days: number): UsageBucket => {
-      const from = utcDay(Date.now() - (days - 1) * 86400000);
-      const total = emptyUsageBucket(`${from}..${today}`);
-      usageBuckets.forEach(bucket => {
-        if (bucket.date < from || bucket.date > today) return;
-        total.apiCalls += bucket.apiCalls;
-        total.outboundRequests += bucket.outboundRequests;
-        total.feedFetches += bucket.feedFetches;
-        total.aiCalls += bucket.aiCalls;
-        total.inputTokens += bucket.inputTokens;
-        total.cachedInputTokens += bucket.cachedInputTokens;
-        total.outputTokens += bucket.outputTokens;
-        total.usd += bucket.usd;
-      });
-      return total;
-    };
     const withPounds = (bucket: UsageBucket) => ({ ...bucket, gbp: bucket.usd / USD_PER_GBP });
     const monthStart = utcDay(Date.now() - 29 * 86400000);
     // Counts are harmless; tokens and money are the operator's business. The app's own page is
@@ -1137,11 +1159,12 @@ async function startServer() {
     });
     const detail = access === 'full';
     const view = (bucket: UsageBucket) => detail ? withPounds(bucket) : countsOf(bucket);
+    const month = usageTotalOver(30);
 
     res.json({
-      today: view(sumOver(1)),
-      week: view(sumOver(7)),
-      month: view(sumOver(30)),
+      today: view(usageTotalOver(1)),
+      week: view(usageTotalOver(7)),
+      month: view(month),
       days: [...usageBuckets.values()]
         .filter(bucket => bucket.date >= monthStart)
         .sort((a, b) => a.date.localeCompare(b.date))
@@ -1149,7 +1172,13 @@ async function startServer() {
       peakNow: isPeakPricing(),
       retentionDays: USAGE_RETENTION_DAYS,
       // The rate card and the dollar rate are only useful beside a cost.
-      ...(detail ? { usdPerGbp: USD_PER_GBP, rates: TOKEN_RATES } : {}),
+      ...(detail
+        ? {
+            usdPerGbp: USD_PER_GBP,
+            rates: TOKEN_RATES,
+            spendAlert: spendAlert({ monthUsd: month.usd, limitUsd: SPEND_LIMIT_USD }),
+          }
+        : {}),
     });
   });
 

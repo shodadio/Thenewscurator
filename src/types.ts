@@ -117,6 +117,15 @@ export interface UsageStats {
   peakNow?: boolean;
   rates?: { inputMiss: number; inputHit: number; output: number };
   retentionDays?: number;
+  // The operator's 30-day provider-spend limit, when one is set. Present only in the full
+  // detail the app's own page receives.
+  spendAlert?: {
+    over: boolean;
+    limitUsd: number;
+    spentUsd: number;
+    period: 'month';
+    message: string;
+  } | null;
 }
 
 export interface SemanticSummary {

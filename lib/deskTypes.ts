@@ -2,7 +2,9 @@
 // `fixture: true` and the real build with `fixture: false`, so the screen never presents sample
 // copy as reporting.
 
-export type DeskAccess = 'full' | 'summary' | 'headline' | 'news';
+// How much of the lead the desk actually holds. Paywalled is its own state because the
+// opening is real text but the rest is not available; dead is a card with no lead at all.
+export type DeskAccess = 'full' | 'summary' | 'headline' | 'news' | 'paywalled' | 'dead';
 
 export type DeskVoiceKind = 'actual' | 'none';
 
@@ -10,6 +12,16 @@ export interface DeskVoice {
   kind: DeskVoiceKind;
   text: string;
   source: string;
+  // The date the words were published. Voice is shown only when the text and the date are
+  // both present; without a date it would read as an undated editorial.
+  date?: string;
+}
+
+// English text for a non-English lead. The published headline and summary stay on the card,
+// so the reader can always see and open the original.
+export interface DeskTranslation {
+  title: string;
+  summary: string;
 }
 
 export interface DeskStory {
@@ -30,16 +42,22 @@ export interface DeskPaper {
   country: string;
   region: string;
   access: DeskAccess;
-  // The language the feed published in, when it is not English. A real build does not
-  // translate, so the screen says so instead of showing a translated summary.
+  // The language the feed published in, when it is not English. A provider may supply a
+  // translation; without one the screen keeps the original and says why.
   sourceLanguage?: string;
   leadTitle: string;
   leadSummary: string;
   leadUrl?: string;
   leadPublishedAt?: number;
+  // A provider's English text for a non-English lead. Absent means the card stays in the
+  // original language, and the screen says so instead of pretending a translation exists.
+  translation?: DeskTranslation;
   voice: DeskVoice;
   framing: string;
   framingStatus: 'inferred' | 'unavailable';
+  // Why a card has no lead: the feed did not answer, it answered empty, or it had no item
+  // inside the desk window. A gap is never presented as a story.
+  gapReason?: 'dead' | 'empty' | 'stale';
 }
 
 export interface DeskContrastPair {

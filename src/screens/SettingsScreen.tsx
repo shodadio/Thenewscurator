@@ -261,6 +261,27 @@ export function SettingsScreen({
     </div>
   </SettingsSection>
 
+  {/* The provider-spend warning is not plumbing: it stays visible without the debug flag. */}
+  {usageStats?.spendAlert && (
+    usageStats.spendAlert.over ? (
+      <div role="alert" className="rounded-xl border border-[#8a5a24]/60 bg-[#f7ead8] p-4">
+        <div className="flex items-start gap-3">
+          <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-[#8a5a24]" aria-hidden="true" />
+          <div className="min-w-0">
+            <p className="text-sm font-semibold text-ink">Provider spend passed the limit</p>
+            <p className="mt-0.5 text-xs leading-relaxed text-[#3f3a33]">{usageStats.spendAlert.message}</p>
+            <p className="mt-1 text-xs leading-relaxed text-[#6f675c]">
+              Analysis and digest calls keep spending against the provider key. Lower the usage or
+              raise the limit.
+            </p>
+          </div>
+        </div>
+      </div>
+    ) : (
+      <p className="text-xs leading-relaxed text-[#6f675c]">{usageStats.spendAlert.message}</p>
+    )
+  )}
+
   {/* Server-side request tally: plumbing, and only shown with the debug flag on */}
   {showDiagnostics && (
   <details className="group space-y-4 border border-[#d3c7ae] bg-[#efe8d6] p-5 open:border-[#b9ad97]">

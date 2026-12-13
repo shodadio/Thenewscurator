@@ -26,6 +26,10 @@ const accessLabel = (access: DeskAccess): string => {
       return 'Headline only';
     case 'news':
       return 'News only';
+    case 'paywalled':
+      return 'Paywalled';
+    case 'dead':
+      return 'No lead';
   }
 };
 
@@ -63,7 +67,12 @@ function SectionHead({ children, note }: { children: ReactNode; note: string }) 
 function PaperCard({ paper }: { paper: DeskPaper }) {
   const gap = isGapPaper(paper);
   const language = paper.sourceLanguage ? languageName(paper.sourceLanguage) : null;
-  const badge = `${accessLabel(paper.access)}${language ? ` · ${language.toUpperCase()}` : ''}${gap ? ' · GAP' : ''}`;
+  const badge = gap
+    ? 'GAP'
+    : `${accessLabel(paper.access)}${language ? ` · ${language.toUpperCase()}` : ''}`;
+  const translated = Boolean(paper.translation);
+  const title = paper.translation?.title ?? paper.leadTitle;
+  const summary = paper.translation?.summary ?? paper.leadSummary;
 
   return (
     <article
@@ -79,9 +88,11 @@ function PaperCard({ paper }: { paper: DeskPaper }) {
               {paper.country}
             </span>
           </h3>
-          {language && (
+          {language && !gap && (
             <p className="mt-1 text-xs italic text-[#6f675c]">
-              Original: {language} · no translation in this build
+              {translated
+                ? `Translated from ${language} by your provider`
+                : `Original: ${language} · translation needs the digest provider`}
             </p>
           )}
         </div>
@@ -91,9 +102,12 @@ function PaperCard({ paper }: { paper: DeskPaper }) {
       </div>
 
       <h4 className="mt-2 font-serif text-[13.5px] leading-snug font-semibold text-ink">
-        {paper.leadTitle}
+        {title}
       </h4>
-      <p className="mt-1 text-xs leading-relaxed text-[#2c2924]">{paper.leadSummary}</p>
+      <p className="mt-1 text-xs leading-relaxed text-[#2c2924]">{summary}</p>
+      {translated && (
+        <p className="mt-1 text-xs italic text-[#6f675c]">Original: {paper.leadTitle}</p>
+      )}
 
       {paper.leadUrl && (
         <a
@@ -102,14 +116,18 @@ function PaperCard({ paper }: { paper: DeskPaper }) {
           rel="noreferrer"
           className="mt-1 inline-flex w-fit text-xs font-medium text-[#3f3a33] underline underline-offset-2 hover:text-ink"
         >
-          Read the lead
+          {translated ? 'Read the original' : 'Read the lead'}
         </a>
       )}
 
       <div className="mt-auto pt-2">
         <p className="text-xs font-semibold tracking-[0.1em] text-[#8a5a24] uppercase">Voice</p>
         <p className="mt-0.5 text-xs leading-relaxed text-[#2c2924]">{paper.voice.text}</p>
-        <p className="mt-0.5 text-xs italic text-[#6f675c]">{paper.voice.source}</p>
+        <p className="mt-0.5 text-xs italic text-[#6f675c]">
+          {paper.voice.kind === 'actual' && paper.voice.date
+            ? `${paper.voice.source} · ${paper.voice.date}`
+            : paper.voice.source}
+        </p>
       </div>
 
       <div className="mt-2 border-t border-rule/60 pt-2">
