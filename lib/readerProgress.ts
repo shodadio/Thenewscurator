@@ -2,6 +2,10 @@
 // state and write the whole reading profile; the only fact worth keeping is the furthest point,
 // and that point moves at a human pace rather than at the scroll's.
 
+// The depth at which a piece counts as read through. It is a product rule, not a per-screen
+// guess, so the shell and the reader both read it here.
+export const READ_THROUGH_DEPTH = 85;
+
 // A new position is written at most this often. Scrolling for a second produces a hundred ticks
 // and one write, instead of a hundred writes of an ever-growing record.
 export const DEPTH_RECORD_GAP_MS = 1200;
