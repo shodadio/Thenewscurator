@@ -5398,7 +5398,10 @@ export default function App() {
                 folioPinned ? 'pb-1 pt-[max(0.25rem,env(safe-area-inset-top))]' : 'pb-2 pt-1.5'
               }`}
             >
-              <div className="flex items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                {/* Under 360px the folio takes a second line rather than clipping the one
+                    thing that dates the edition: the date and its count keep the first line,
+                    and the two stamps move below them. */}
                 {loadingDigest ? (
                   // A build in progress says which one it is instead of leaving the stamp to
                   // spin on its own: only a refresh re-reads every feed.
@@ -5406,7 +5409,7 @@ export default function App() {
                     {editionBuildLabel}
                   </p>
                 ) : (
-                  <div className="flex min-w-0 items-baseline gap-2.5">
+                  <div className="flex min-w-0 items-baseline gap-2.5 max-[359px]:w-full">
                     <p className="min-w-0 truncate font-serif text-[13px] leading-none text-ink">
                       {digestCuratedAt > 0 ? mastheadDateline : editionStatusLabel}
                     </p>
@@ -5423,11 +5426,9 @@ export default function App() {
                       className="-mx-1 -my-4 inline-flex shrink-0 items-baseline whitespace-nowrap px-1 py-4 text-[12px] leading-none tabular-nums text-ink-muted transition hover:text-ink"
                     >
                       {editionCountLabel}
-                      {/* A 320px phone gives the date its room back before the two stamps
-                          are squeezed: the minutes are the first thing to go. */}
-                      {editionMinutes > 0 && (
-                        <span className="max-[359px]:hidden">{`, ${editionMinutes} min`}</span>
-                      )}
+                      {/* The folio's second line gives a 320px phone the room the minutes
+                          used to be dropped for, so the reading time stays at every width. */}
+                      {editionMinutes > 0 && `, ${editionMinutes} min`}
                       <ChevronDown aria-hidden="true" className="ml-0.5 h-3 w-3 shrink-0" />
                     </button>
                   </div>
@@ -5435,7 +5436,7 @@ export default function App() {
 
                 {desktopNav}
 
-                <div role="group" aria-label="Edition controls" className="flex shrink-0 items-center gap-1.5">
+                <div role="group" aria-label="Edition controls" className="flex shrink-0 items-center gap-1.5 max-[359px]:ml-auto">
                   <button
                     type="button"
                     onClick={() => (loadingDigest ? stopDigestBuild() : generateDigest({ fresh: true }))}
