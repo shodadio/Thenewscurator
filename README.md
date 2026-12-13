@@ -316,7 +316,12 @@ Everything here is optional. Create a `.env` in the project root only for the pa
 PORT=3000
 
 # Server-side Gemini key. Never spent unless ALLOW_SERVER_KEY=1 is set below.
+# Its older name, VITE_GEMINI_API_KEY, is still read, for hosts that set only that.
 GEMINI_API_KEY=
+
+# The Gemini model source discovery asks for grounded searches.
+# Defaults to gemini-2.5-flash.
+# GEMINI_DISCOVERY_MODEL="gemini-2.5-flash"
 
 # One switch for every route that can reach the server's Gemini key. Digests,
 # embeddings and the Settings test ping run on the caller's own key unless this
@@ -332,6 +337,10 @@ GEMINI_API_KEY=
 # scraped page, so all callers share one ceiling per UTC day.
 # APIFY_TOKEN=
 # APIFY_DAILY_LIMIT=100
+
+# Optional 30-day provider-spend limit in US dollars, for the warning above Server
+# activity in Settings. A warning only: it never blocks a call.
+# SPEND_LIMIT_USD=5
 
 # Repository the Settings build check compares against. Defaults to
 # shodadio/Thenewscurator; set it only for a fork or a rename.
