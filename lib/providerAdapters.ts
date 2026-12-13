@@ -118,6 +118,61 @@ export const readOpenAIChatText = (data: any): string => {
       : '';
 };
 
+// A provider that answers 200 with no text is not a network failure, and the reply's own fields
+// are the only thing that says what to change. These turn that reply into the reason, so the
+// app's note reads "the output limit was reached" instead of "no message content".
+
+export function emptyGeminiReason(response: any): string {
+  const block = response?.promptFeedback?.blockReason;
+  if (typeof block === 'string' && block) return `AI provider blocked the prompt (${block}).`;
+
+  const finish = response?.candidates?.[0]?.finishReason;
+  const thinking = response?.usageMetadata?.thoughtsTokenCount;
+  const answered = response?.usageMetadata?.candidatesTokenCount;
+  // Thinking is drawn from the same allowance as the answer, so both numbers are the evidence.
+  const spent = typeof thinking === 'number' && thinking > 0 ? ` — ${thinking} tokens went to thinking` : '';
+
+  if (finish === 'MAX_TOKENS' || answered === 0) {
+    return `AI provider returned no message content: the output limit was reached before any text${spent}.`;
+  }
+  if (typeof finish === 'string' && finish) {
+    return `AI provider returned no message content (finish reason ${finish})${spent}.`;
+  }
+  return 'AI provider returned no message content.';
+}
+
+export function emptyChatReason(data: any): string {
+  const choice = data?.choices?.[0];
+  const finish = choice?.finish_reason;
+  const reasoning = choice?.message?.reasoning_content;
+  if (typeof reasoning === 'string' && reasoning.trim()) {
+    return 'AI provider returned no message content: the model wrote its reasoning but no answer. Choose a model that answers directly.';
+  }
+  if (finish === 'length') {
+    return 'AI provider returned no message content: the output limit was reached before any text.';
+  }
+  if (typeof finish === 'string' && finish) {
+    return `AI provider returned no message content (finish reason ${finish}).`;
+  }
+  return 'AI provider returned no message content.';
+}
+
+// The desk and the digest both ask for JSON, and the answer shares its allowance with the
+// model's thinking: a model that thinks can spend the whole allowance before the first
+// character of JSON, which arrives as a 200 with no text. The allowance is stated, and a 2.5
+// Flash model is held to a known amount of thinking so the answer always has room.
+export function geminiJsonConfig(model: string): Record<string, unknown> {
+  const config: Record<string, unknown> = { responseMimeType: 'application/json' };
+  // A 2.5 model draws its thinking from the output allowance, whose default is 8,192 tokens, so
+  // the allowance is stated and a Flash model is held to a known amount of thinking. Any other
+  // model keeps its own allowance: a 3-series model can answer well beyond this one.
+  if (model.includes('2.5')) {
+    config.maxOutputTokens = 8192;
+    if (/gemini-2\.5-flash(?!-lite)/.test(model)) config.thinkingConfig = { thinkingBudget: 1024 };
+  }
+  return config;
+}
+
 // Anthropic has no server-side timeout of its own here, and the request itself is a raw fetch:
 // without a timer a stalled connection is held until the client gives up, on a route that has
 // no budget of its own. Every other provider path already bounds its call this way.

@@ -18,6 +18,16 @@ export const ONLINE_SPEECH_CACHE_LIMIT = 200;
 const SILENT_WAV =
   'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YQAAAAA=';
 
+// What the reading does when a clip cannot be made. The free service has no promise behind it,
+// so one failure is treated as the answer for this reading: the phone speaks the rest rather
+// than waiting on a service that has just refused. Only a browser with no voice of its own has
+// nothing to fall back to.
+export type OnlineSpeechFallback = 'device' | 'stop';
+
+export function speechFallbackAfterOnlineFailure(deviceVoiceAvailable: boolean): OnlineSpeechFallback {
+  return deviceVoiceAvailable ? 'device' : 'stop';
+}
+
 export interface OnlineSpeechHandlers {
   onStart: () => void;
   onEnd: () => void;
@@ -44,7 +54,9 @@ export class OnlineSpeechPlayer {
   // One element for the whole session, made on first use: an element is only allowed to start a
   // clip later if a tap has already played it, and a new one per sentence would lose that.
   private audio(): HTMLAudioElement | null {
-    if (typeof window === 'undefined' || typeof Audio === 'undefined') return null;
+    // An element is all this needs; asking for the document as well would only tie the player to
+    // a real page, and keep its failure path out of reach of a test.
+    if (typeof Audio === 'undefined') return null;
     if (!this.element) {
       this.element = new Audio();
       this.element.preload = 'auto';
