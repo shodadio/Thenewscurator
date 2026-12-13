@@ -26,7 +26,7 @@ interface FeedsScreenProps {
   markAllSourcesAsUnread: () => void;
   markTinyIcon: (event: React.SyntheticEvent<HTMLImageElement>) => void;
   getSourceAvatar: (feedUrl?: string) => string | undefined;
-  getShortSourceTitle: (title: string) => string;
+  sourceRailLabel: (title: string) => string;
   renderStoryEntry: (item: DigestItem, inSavedQueue: boolean) => ReactNode;
 }
 
@@ -53,7 +53,7 @@ export function FeedsScreen({
   markAllSourcesAsUnread,
   markTinyIcon,
   getSourceAvatar,
-  getShortSourceTitle,
+  sourceRailLabel,
   renderStoryEntry,
 }: FeedsScreenProps) {
   const { todayOnly, toggleTodayOnly, view, showMore } = useFeedsScreen({
@@ -90,7 +90,7 @@ export function FeedsScreen({
                     <span className="text-xs font-bold text-[#3f3a33]">ALL</span>
                   </div>
                 </div>
-                <span className={`text-xs font-medium max-w-[72px] truncate text-center ${
+                <span className={`min-h-[2rem] w-[76px] text-center text-xs font-medium leading-tight line-clamp-2 break-words ${
                   !selectedFeedSource || selectedFeedSource === 'all' ? 'text-ink font-semibold' : 'text-ink-muted'
                 }`}>
                   All Feeds
@@ -144,10 +144,10 @@ export function FeedsScreen({
                         />
                       )}
                     </div>
-                    <span className={`text-xs font-medium max-w-[76px] truncate text-center group-hover:text-ink transition-colors ${
+                    <span className={`min-h-[2rem] w-[76px] text-center text-xs font-medium leading-tight line-clamp-2 break-words group-hover:text-ink transition-colors ${
                       isSelected ? 'text-ink font-semibold' : isUnread ? 'text-[#3f3a33] font-semibold' : 'text-ink-muted'
                     }`}>
-                      {getShortSourceTitle(src.title)}
+                      {sourceRailLabel(src.title)}
                     </span>
                   </button>
                 );

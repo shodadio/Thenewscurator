@@ -2849,7 +2849,7 @@ export default function App() {
     wide: [byline.author, byline.readTime, status].filter(Boolean).join(', '),
   });
 
-  const getShortSourceTitle = (title: string): string => {
+  const sourceRailLabel = (title: string): string => {
     if (!title) return '';
     let clean = title.trim();
     // Strip leading articles and honorifics
@@ -2869,11 +2869,10 @@ export default function App() {
     if (/^Prospect/i.test(clean)) return 'Prospect';
     if (/^Bhaskar/i.test(clean)) return 'Bhaskar';
 
-    const parts = clean.split(/\s+/);
-    if (parts.length >= 2 && (parts[0].length + parts[1].length) <= 12) {
-      return `${parts[0]} ${parts[1]}`;
-    }
-    return parts[0];
+    // The rail's label has two lines, so the name keeps the word that tells it apart: three
+    // circles used to read "Guardian" because the section was the word that got cut. Only the
+    // leading article goes, which the app's own screens do not say anyway.
+    return clean;
   };
 
   // A paused feed comes back only when the reader asks, with its counters cleared so one more
@@ -6405,7 +6404,7 @@ export default function App() {
             markAllSourcesAsUnread={markAllSourcesAsUnread}
             markTinyIcon={markTinyIcon}
             getSourceAvatar={getSourceAvatar}
-            getShortSourceTitle={getShortSourceTitle}
+            sourceRailLabel={sourceRailLabel}
             renderStoryEntry={renderStoryEntry}
           />
         )}
