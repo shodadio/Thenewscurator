@@ -5,14 +5,19 @@
    build. Notes are not markup, so they are left out of the scan. */
 @source not "../.scratch";
 
-/* The three structural colours, named once. Tailwind builds `bg-paper`, `text-ink` and
-   `border-rule` from these, and the values are the ones the app already painted, so nothing on
+/* The structural colours, named once. Tailwind builds `bg-paper`, `text-ink`, `border-rule` and
+   `text-ink-muted` from these, and the values are the ones the app already painted, so nothing on
    screen moves. The page shell and the install manifest cannot read this file; a test keeps the
-   one copy each of them holds equal to these. */
+   one copy each of them holds equal to these.
+
+   The quieter ink carries secondary text: publication credits, counts, help lines. It is 6.23:1
+   on the paper and 5.39:1 on the darkest tinted card, because the same grey sat on both and
+   cleared 4.5:1 only on the paper. A colour is one value here, not two hundred literals. */
 @theme {
   --color-paper: #f6f1e7;
   --color-ink: #1c1a17;
   --color-rule: #c9bc9f;
+  --color-ink-muted: #5f584e;
 }
 
 /* Two self-hosted variable families, no third-party requests.
@@ -947,7 +952,7 @@ summary,
   width: 2.5rem;
   display: flex;
   align-items: center;
-  color: #6f675c;
+  color: var(--color-ink-muted);
   pointer-events: none;
 }
 

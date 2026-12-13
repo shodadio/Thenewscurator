@@ -3747,20 +3747,20 @@ export default function App() {
             {/* A long publication name pushes a label beside it onto a line of its own, where a
                 separator would read as a stray bullet; the label sits under the name instead, as
                 it does in the reader's masthead. Every stream that uses this card shows it. */}
-            <span className="mt-0.5 block text-[#6f675c]">{label}</span>
+            <span className="mt-0.5 block text-ink-muted">{label}</span>
           </span>
-          <span className="shrink-0 text-[#6f675c]">{decodeEntities(publishDateLabel(item))}</span>
+          <span className="shrink-0 text-ink-muted">{decodeEntities(publishDateLabel(item))}</span>
         </div>
 
         <h3 className="mt-2 font-serif text-[1.4rem] font-semibold leading-[1.15] text-ink transition-colors group-hover:underline group-hover:underline-offset-4 sm:text-[1.55rem]">
           {headline(item)}
         </h3>
 
-        <p className="mt-2 line-clamp-2 text-[0.95rem] leading-[1.55] text-[#6f675c]">{standfirst(item)}</p>
+        <p className="mt-2 line-clamp-2 text-[0.95rem] leading-[1.55] text-ink-muted">{standfirst(item)}</p>
 
         {/* A read time with no author leaves nothing a phone can show, so the line hides there. */}
         {meta.wide && (
-          <p className={`mt-3 text-[12px] text-[#6f675c]${meta.phone ? '' : ' hidden sm:block'}`}>
+          <p className={`mt-3 text-[12px] text-ink-muted${meta.phone ? '' : ' hidden sm:block'}`}>
             <span className="sm:hidden">{meta.phone}</span>
             <span className="hidden sm:inline">{meta.wide}</span>
           </p>
@@ -3787,7 +3787,7 @@ export default function App() {
               setReadArticleIds(prev => addReadArticle(prev, item.id));
               showToast('Opening original');
             }}
-            className="inline-flex min-h-11 shrink-0 items-center gap-1 text-xs font-medium text-[#6f675c] transition hover:text-ink sm:gap-1.5"
+            className="inline-flex min-h-11 shrink-0 items-center gap-1 text-xs font-medium text-ink-muted transition hover:text-ink sm:gap-1.5"
             aria-label={`Read original on ${item.source}`}
           >
             Original <ExternalLink className="h-3.5 w-3.5" />
@@ -3796,7 +3796,7 @@ export default function App() {
             type="button"
             onClick={(e) => { e.stopPropagation(); handleSave(item); }}
             className={`inline-flex min-h-11 shrink-0 items-center gap-1 text-xs font-medium transition hover:text-ink sm:gap-1.5 ${
-              isSaved ? 'text-ink' : 'text-[#6f675c]'
+              isSaved ? 'text-ink' : 'text-ink-muted'
             }`}
             title={isSaved ? 'Remove from saved' : 'Save for later'}
             aria-label={isSaved ? `Remove "${item.title}" from saved` : `Save "${item.title}" for later`}
@@ -4697,7 +4697,7 @@ export default function App() {
           className={`inline-flex min-h-11 items-center px-2 text-[12px] transition ${
             activeTab === id
               ? 'font-semibold text-ink underline decoration-2 underline-offset-4'
-              : 'font-medium text-[#6f675c] hover:text-ink'
+              : 'font-medium text-ink-muted hover:text-ink'
           }`}
         >
           {TAB_LABELS[id]}
@@ -5420,7 +5420,7 @@ export default function App() {
                       aria-haspopup="dialog"
                       aria-expanded={showDigestSettings}
                       title="Change the edition's size"
-                      className="-mx-1 -my-3 inline-flex shrink-0 items-baseline whitespace-nowrap px-1 py-3 text-[12px] leading-none tabular-nums text-[#6f675c] transition hover:text-ink"
+                      className="-mx-1 -my-4 inline-flex shrink-0 items-baseline whitespace-nowrap px-1 py-4 text-[12px] leading-none tabular-nums text-ink-muted transition hover:text-ink"
                     >
                       {editionCountLabel}
                       {/* A 320px phone gives the date its room back before the two stamps
@@ -5537,7 +5537,7 @@ export default function App() {
                 type="button"
                 onClick={() => setStorageFailure(null)}
                 aria-label="Dismiss the storage warning"
-                className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-[#6f675c] transition hover:text-ink"
+                className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-ink-muted transition hover:text-ink"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -5552,13 +5552,13 @@ export default function App() {
                 how much of that had published anything. A quiet morning then reads as a quiet
                 morning rather than as an app with little to show. */}
             {todayDigest.length > 0 && dayLine && (
-              <p className="text-[12px] leading-relaxed text-[#6f675c]">{dayLine}</p>
+              <p className="text-[12px] leading-relaxed text-ink-muted">{dayLine}</p>
             )}
 
             {/* A quiet refresh is a fact about the run, not a passing message: it stays until a
                 build brings something and clears it. */}
             {todayDigest.length > 0 && emptyRefreshAt && (
-              <p className="text-[12px] leading-relaxed text-[#6f675c]">
+              <p className="text-[12px] leading-relaxed text-ink-muted">
                 {emptyRefreshLine(new Date(emptyRefreshAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }))}
               </p>
             )}
@@ -5613,7 +5613,7 @@ export default function App() {
                   <Rss className="w-5 h-5 text-ink shrink-0 mt-0.5" />
                   <div className="min-w-0">
                     <h3 className="text-sm font-semibold text-ink">One feed makes a thin edition</h3>
-                    <p className="mt-1 text-xs leading-relaxed text-[#6f675c]">
+                    <p className="mt-1 text-xs leading-relaxed text-ink-muted">
                       You are following <span className="text-[#3f3a33]">{sources[0]?.title || 'a single feed'}</span>.
                       Add a few more, or import the feeds you already follow, and the next edition you build is wider.
                     </p>
@@ -5641,12 +5641,12 @@ export default function App() {
             )}
 
             {loadingDigest && todayDigest.length === 0 ? (
-              <div className="py-20 text-center text-[#6f675c] space-y-3">
-                <LoaderCircle className="w-6 h-6 animate-spin mx-auto text-[#6f675c]" />
+              <div className="py-20 text-center text-ink-muted space-y-3">
+                <LoaderCircle className="w-6 h-6 animate-spin mx-auto text-ink-muted" />
                 <p className="text-sm">Synthesizing your reading list…</p>
                 {digestSlow && (
                   <div className="mx-auto max-w-xs space-y-2 pt-2">
-                    <p className="text-xs leading-relaxed text-[#6f675c]">
+                    <p className="text-xs leading-relaxed text-ink-muted">
                       Still working — the server may be waking up from idle. A cold start can take
                       up to a minute.
                     </p>
@@ -5664,7 +5664,7 @@ export default function App() {
               <div className="py-16 text-center space-y-3">
                 <AlertCircle className="w-6 h-6 mx-auto text-ink" />
                 <p className="text-sm font-medium text-[#3f3a33]">Couldn’t build today’s edition</p>
-                <p className="mx-auto max-w-sm text-xs leading-relaxed text-[#6f675c]">{digestError}</p>
+                <p className="mx-auto max-w-sm text-xs leading-relaxed text-ink-muted">{digestError}</p>
                 <button
                   type="button"
                   onClick={() => generateDigest({ fresh: true })}
@@ -5718,7 +5718,7 @@ export default function App() {
                           <span className="font-semibold text-[#8a5a24]">Outside your bubble</span>
                         )}
                       </div>
-                      <span className="mt-0.5 block text-[#6f675c]">{sourceLabelFor(leadStory, sourceLabels)}</span>
+                      <span className="mt-0.5 block text-ink-muted">{sourceLabelFor(leadStory, sourceLabels)}</span>
                     </div>
 
                     <h2 className="mt-3 font-serif text-[clamp(2rem,7.4vw,2.75rem)] font-semibold leading-[1.02] text-ink">
@@ -5736,13 +5736,13 @@ export default function App() {
                     </p>
 
                     {leadOpening && (
-                      <p className="mt-4 max-w-[42rem] text-[0.95rem] leading-[1.75] text-[#6f675c]">
+                      <p className="mt-4 max-w-[42rem] text-[0.95rem] leading-[1.75] text-ink-muted">
                         {stripMarkdownSyntax(stripMarkdownBlocks(leadOpening))}
                       </p>
                     )}
 
                     {leadMeta.wide && (
-                      <p className={`mt-4 text-[12px] text-[#6f675c]${leadMeta.phone ? '' : ' hidden sm:block'}`}>
+                      <p className={`mt-4 text-[12px] text-ink-muted${leadMeta.phone ? '' : ' hidden sm:block'}`}>
                         <span className="sm:hidden">{leadMeta.phone}</span>
                         <span className="hidden sm:inline">{leadMeta.wide}</span>
                       </p>
@@ -5754,7 +5754,7 @@ export default function App() {
                         onClick={() => setOtherReportsView({ headline: headline(leadStory), rows: leadReports })}
                         aria-haspopup="dialog"
                         aria-label={`${otherAngleLine(leadReports.map(report => report.source))}. Open the other versions.`}
-                        className="mt-1 -mb-2 flex min-h-11 w-full items-center gap-1 py-2 text-left text-xs text-[#6f675c] transition hover:text-ink"
+                        className="mt-1 -mb-2 flex min-h-11 w-full items-center gap-1 py-2 text-left text-xs text-ink-muted transition hover:text-ink"
                       >
                         <span className="min-w-0 truncate">{otherAngleLine(leadReports.map(report => report.source))}</span>
                         <ArrowRight aria-hidden="true" className="h-3 w-3 shrink-0" />
@@ -5762,7 +5762,7 @@ export default function App() {
                     )}
 
                     {cardNote(leadStory) && (
-                      <p className="mt-1 line-clamp-2 max-w-[42rem] text-[12px] italic leading-snug text-[#6f675c]">
+                      <p className="mt-1 line-clamp-2 max-w-[42rem] text-[12px] italic leading-snug text-ink-muted">
                         {cardNote(leadStory)}
                       </p>
                     )}
@@ -5786,7 +5786,7 @@ export default function App() {
                           setReadArticleIds(prev => addReadArticle(prev, leadStory.id));
                           showToast('Opening original');
                         }}
-                        className="inline-flex min-h-11 shrink-0 items-center gap-1 text-xs font-medium text-[#6f675c] transition hover:text-ink sm:gap-1.5"
+                        className="inline-flex min-h-11 shrink-0 items-center gap-1 text-xs font-medium text-ink-muted transition hover:text-ink sm:gap-1.5"
                         aria-label={`Read original on ${leadStory.source}`}
                       >
                         Original <ExternalLink className="h-3.5 w-3.5" />
@@ -5796,7 +5796,7 @@ export default function App() {
                         onClick={() => handleSave(leadStory)}
                         aria-pressed={leadSaved}
                         className={`inline-flex min-h-11 shrink-0 items-center gap-1 text-xs font-medium transition hover:text-ink sm:gap-1.5 ${
-                          leadSaved ? 'text-ink' : 'text-[#6f675c]'
+                          leadSaved ? 'text-ink' : 'text-ink-muted'
                         }`}
                       >
                         <Bookmark className={`h-3.5 w-3.5 ${leadSaved ? 'fill-ink' : ''}`} />
@@ -5836,9 +5836,9 @@ export default function App() {
                                   <span className="font-semibold text-[#8a5a24]">Outside your bubble</span>
                                 )}
                               </span>
-                              <span className="mt-0.5 block text-[#6f675c]">{sourceLabelFor(item, sourceLabels)}</span>
+                              <span className="mt-0.5 block text-ink-muted">{sourceLabelFor(item, sourceLabels)}</span>
                             </span>
-                            <span className="shrink-0 text-[#6f675c]">
+                            <span className="shrink-0 text-ink-muted">
                               {decodeEntities(publishDateLabel(item))}
                             </span>
                           </div>
@@ -5853,12 +5853,12 @@ export default function App() {
                             </button>
                           </h3>
 
-                          <p className="mt-1.5 line-clamp-2 max-w-[40rem] text-[0.95rem] leading-[1.55] text-[#6f675c]">
+                          <p className="mt-1.5 line-clamp-2 max-w-[40rem] text-[0.95rem] leading-[1.55] text-ink-muted">
                             {standfirst(item)}
                           </p>
 
                           {meta.wide && (
-                            <p className={`mt-2 text-[12px] text-[#6f675c]${meta.phone ? '' : ' hidden sm:block'}`}>
+                            <p className={`mt-2 text-[12px] text-ink-muted${meta.phone ? '' : ' hidden sm:block'}`}>
                               <span className="sm:hidden">{meta.phone}</span>
                               <span className="hidden sm:inline">{meta.wide}</span>
                             </p>
@@ -5870,7 +5870,7 @@ export default function App() {
                               onClick={() => setOtherReportsView({ headline: headline(item), rows: reports })}
                               aria-haspopup="dialog"
                               aria-label={`${otherAngleLine(reports.map(report => report.source))}. Open the other versions.`}
-                              className="mt-1 -mb-2 flex min-h-11 w-full items-center gap-1 py-2 text-left text-xs text-[#6f675c] transition hover:text-ink"
+                              className="mt-1 -mb-2 flex min-h-11 w-full items-center gap-1 py-2 text-left text-xs text-ink-muted transition hover:text-ink"
                             >
                               <span className="min-w-0 truncate">{otherAngleLine(reports.map(report => report.source))}</span>
                               <ArrowRight aria-hidden="true" className="h-3 w-3 shrink-0" />
@@ -5878,7 +5878,7 @@ export default function App() {
                           )}
 
                           {cardNote(item) && (
-                            <p className="mt-1 line-clamp-2 text-xs italic leading-snug text-[#6f675c]">
+                            <p className="mt-1 line-clamp-2 text-xs italic leading-snug text-ink-muted">
                               {cardNote(item)}
                             </p>
                           )}
@@ -5902,7 +5902,7 @@ export default function App() {
                                 setReadArticleIds(prev => addReadArticle(prev, item.id));
                                 showToast('Opening original');
                               }}
-                              className="inline-flex min-h-11 shrink-0 items-center gap-1 text-xs text-[#6f675c] transition hover:text-ink"
+                              className="inline-flex min-h-11 shrink-0 items-center gap-1 text-xs text-ink-muted transition hover:text-ink"
                               aria-label={`Read original on ${item.source}`}
                             >
                               Original <ExternalLink className="h-3 w-3" />
@@ -5912,7 +5912,7 @@ export default function App() {
                               onClick={() => handleSave(item)}
                               aria-pressed={isSaved}
                               className={`inline-flex min-h-11 shrink-0 items-center gap-1 text-xs transition hover:text-ink ${
-                                isSaved ? 'text-ink' : 'text-[#6f675c]'
+                                isSaved ? 'text-ink' : 'text-ink-muted'
                               }`}
                             >
                               <Bookmark className={`h-3 w-3 ${isSaved ? 'fill-ink' : ''}`} />
@@ -5950,7 +5950,7 @@ export default function App() {
                     >
                       Deliberate stretch
                     </h3>
-                    <p className="mt-2 font-serif text-[0.85rem] italic leading-snug text-[#6f675c]">
+                    <p className="mt-2 font-serif text-[0.85rem] italic leading-snug text-ink-muted">
                       Chosen from outside your usual reading.
                     </p>
 
@@ -5973,7 +5973,7 @@ export default function App() {
                             {/* The aside is narrow: one clamped line could hold the name and its
                                 label only by cutting the standfirst to a dash, so the sentence is
                                 allowed a second line and the standfirst stays whole. */}
-                            <p className="mt-1 line-clamp-2 text-[0.875rem] leading-[1.55] text-[#6f675c]">
+                            <p className="mt-1 line-clamp-2 text-[0.875rem] leading-[1.55] text-ink-muted">
                               <span className="publication-title">{item.source}</span>
                               <span className="whitespace-nowrap"> · {sourceLabelFor(item, sourceLabels)}</span>
                               {' — '}
@@ -5993,7 +5993,7 @@ export default function App() {
                                 onClick={() => handleSave(item)}
                                 aria-pressed={isSaved}
                                 className={`inline-flex min-h-11 items-center gap-1 text-xs transition ${
-                                  isSaved ? 'text-ink' : 'text-[#6f675c] hover:text-ink'
+                                  isSaved ? 'text-ink' : 'text-ink-muted hover:text-ink'
                                 }`}
                               >
                                 <Bookmark className={`h-3 w-3 ${isSaved ? 'fill-ink' : ''}`} />
@@ -6014,7 +6014,7 @@ export default function App() {
 
                       {setAsideStretchStories.map((item) => (
                         <li key={item.id} className="flex items-center justify-between gap-3 border-t border-[#d8cdb4] pt-3">
-                          <span className="min-w-0 truncate text-xs text-[#6f675c]">
+                          <span className="min-w-0 truncate text-xs text-ink-muted">
                             Set aside: {item.title}
                           </span>
                           <span className="flex shrink-0 items-center gap-1">
@@ -6030,7 +6030,7 @@ export default function App() {
                               type="button"
                               onClick={() => permanentlyDismissMuted(item.id)}
                               aria-label="Remove this story from today"
-                              className="inline-flex min-h-11 min-w-11 items-center justify-center text-[#6f675c] transition hover:text-[#3f3a33]"
+                              className="inline-flex min-h-11 min-w-11 items-center justify-center text-ink-muted transition hover:text-[#3f3a33]"
                             >
                               <X className="h-3.5 w-3.5" />
                             </button>
@@ -6049,7 +6049,7 @@ export default function App() {
                       <span className="h-[2px] w-full bg-ink/50" />
                       <span className="h-px w-full bg-ink/20" />
                     </div>
-                    <h3 id="also-in-edition" className="mt-2 text-[12px] font-semibold text-[#6f675c]">
+                    <h3 id="also-in-edition" className="mt-2 text-[12px] font-semibold text-ink-muted">
                       Also in this edition
                     </h3>
 
@@ -6064,8 +6064,8 @@ export default function App() {
                             >
                               {headline(item)}
                             </button>
-                            <p className="mt-1 truncate text-xs leading-relaxed text-[#6f675c]">{standfirst(item)}</p>
-                            <p className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-xs text-[#6f675c]">
+                            <p className="mt-1 truncate text-xs leading-relaxed text-ink-muted">{standfirst(item)}</p>
+                            <p className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-xs text-ink-muted">
                               <span className="publication-title">{item.source}</span>
                               {/* The index is a list of one-line rows, so its label joins the
                                   metadata rather than taking a line of its own; the separator
@@ -6096,7 +6096,7 @@ export default function App() {
                       {/* A set-aside story keeps a row so Undo stays where the story was. */}
                       {setAsideStories.map((item) => (
                         <li key={item.id} className="flex items-center justify-between gap-3 border-b border-[#ddd2bc] py-2">
-                          <span className="min-w-0 truncate text-xs text-[#6f675c]">
+                          <span className="min-w-0 truncate text-xs text-ink-muted">
                             Set aside: {item.title}
                           </span>
                           <span className="flex shrink-0 items-center gap-1">
@@ -6112,7 +6112,7 @@ export default function App() {
                               type="button"
                               onClick={() => permanentlyDismissMuted(item.id)}
                               aria-label="Remove this story from today"
-                              className="inline-flex min-h-11 min-w-11 items-center justify-center text-[#6f675c] transition hover:text-[#3f3a33]"
+                              className="inline-flex min-h-11 min-w-11 items-center justify-center text-ink-muted transition hover:text-[#3f3a33]"
                             >
                               <X className="h-3.5 w-3.5" />
                             </button>
@@ -6139,9 +6139,9 @@ export default function App() {
                       : `${editionItems.length} ${editionItems.length === 1 ? 'story' : 'stories'}${editionMinutes > 0 ? `, ${editionMinutes} minutes` : ''} — that is the edition.`}
                   </p>
                   {thinDayNote && (
-                    <p className="mt-1.5 text-xs leading-relaxed text-[#6f675c]">{thinDayNote}</p>
+                    <p className="mt-1.5 text-xs leading-relaxed text-ink-muted">{thinDayNote}</p>
                   )}
-                  <p className="mt-1.5 text-xs leading-relaxed text-[#6f675c]">
+                  <p className="mt-1.5 text-xs leading-relaxed text-ink-muted">
                     There is no delivery time: the next edition is built the next time you open the News Curator.
                   </p>
 
@@ -6162,7 +6162,7 @@ export default function App() {
                     <section aria-labelledby="earlier-editions" className="mt-8">
                       <h3
                         id="earlier-editions"
-                        className="text-[12px] font-semibold text-[#6f675c]"
+                        className="text-[12px] font-semibold text-ink-muted"
                       >
                         Earlier editions
                       </h3>
@@ -6179,7 +6179,7 @@ export default function App() {
                                 className="flex min-h-11 w-full items-baseline justify-between gap-3 py-2 text-left text-sm text-[#3f3a33] transition hover:text-ink"
                               >
                                 <span className="min-w-0 truncate">{editionDayLabel(edition.curatedAt)}</span>
-                                <span className="flex shrink-0 items-baseline gap-2 text-xs tabular-nums text-[#6f675c]">
+                                <span className="flex shrink-0 items-baseline gap-2 text-xs tabular-nums text-ink-muted">
                                   {edition.items.length} {edition.items.length === 1 ? 'story' : 'stories'}
                                   {minutes > 0 ? `, ${minutes} min` : ''}
                                   <ChevronDown className={`h-3 w-3 transition-transform ${open ? 'rotate-180' : ''}`} />
@@ -6418,7 +6418,7 @@ export default function App() {
             type="button"
             onClick={() => setActiveTab('today')}
             aria-current={activeTab === 'today' ? 'page' : undefined}
-          className={`flex flex-col items-center justify-center gap-1 min-h-11 min-w-11 relative transition ${activeTab === 'today' ? 'text-ink font-bold' : 'text-[#6f675c] hover:text-ink'}`}
+          className={`flex flex-col items-center justify-center gap-1 min-h-11 min-w-11 relative transition ${activeTab === 'today' ? 'text-ink font-bold' : 'text-ink-muted hover:text-ink'}`}
           >
             <Home className="w-5 h-5" />
             <span className="text-xs tracking-tight">Today</span>
@@ -6428,7 +6428,7 @@ export default function App() {
             type="button"
             onClick={() => setActiveTab('desk')}
             aria-current={activeTab === 'desk' ? 'page' : undefined}
-          className={`flex flex-col items-center justify-center gap-1 min-h-11 min-w-11 relative transition ${activeTab === 'desk' ? 'text-ink font-bold' : 'text-[#6f675c] hover:text-ink'}`}
+          className={`flex flex-col items-center justify-center gap-1 min-h-11 min-w-11 relative transition ${activeTab === 'desk' ? 'text-ink font-bold' : 'text-ink-muted hover:text-ink'}`}
           >
             <BookOpen className="w-5 h-5" />
             <span className="text-xs tracking-tight">Desk</span>
@@ -6438,7 +6438,7 @@ export default function App() {
             type="button"
             onClick={() => setActiveTab('feeds')}
             aria-current={activeTab === 'feeds' ? 'page' : undefined}
-          className={`flex flex-col items-center justify-center gap-1 min-h-11 min-w-11 relative transition ${activeTab === 'feeds' ? 'text-ink font-bold' : 'text-[#6f675c] hover:text-ink'}`}
+          className={`flex flex-col items-center justify-center gap-1 min-h-11 min-w-11 relative transition ${activeTab === 'feeds' ? 'text-ink font-bold' : 'text-ink-muted hover:text-ink'}`}
           >
             <Rss className="w-5 h-5" />
             <span className="text-xs tracking-tight">Feeds</span>
@@ -6449,7 +6449,7 @@ export default function App() {
             onClick={() => setActiveTab('saved')}
             aria-label={savedDigestItems.length > 0 ? `Saved, ${savedDigestItems.length} saved` : 'Saved'}
             aria-current={activeTab === 'saved' ? 'page' : undefined}
-          className={`flex flex-col items-center justify-center gap-1 min-h-11 min-w-11 relative transition ${activeTab === 'saved' ? 'text-ink font-bold' : 'text-[#6f675c] hover:text-ink'}`}
+          className={`flex flex-col items-center justify-center gap-1 min-h-11 min-w-11 relative transition ${activeTab === 'saved' ? 'text-ink font-bold' : 'text-ink-muted hover:text-ink'}`}
           >
             <div className="relative">
               <Bookmark className="w-5 h-5" />
@@ -6466,7 +6466,7 @@ export default function App() {
             type="button"
             onClick={() => setActiveTab('sources')}
             aria-current={activeTab === 'sources' ? 'page' : undefined}
-          className={`flex flex-col items-center justify-center gap-1 min-h-11 min-w-11 relative transition ${activeTab === 'sources' ? 'text-ink font-bold' : 'text-[#6f675c] hover:text-ink'}`}
+          className={`flex flex-col items-center justify-center gap-1 min-h-11 min-w-11 relative transition ${activeTab === 'sources' ? 'text-ink font-bold' : 'text-ink-muted hover:text-ink'}`}
           >
             <Library className="w-5 h-5" />
             <span className="text-xs tracking-tight">Sources</span>
@@ -6492,7 +6492,7 @@ export default function App() {
                 <p id="startup-api-alert-message" className="text-sm text-ink mt-1 leading-relaxed">{startupApiMessage}</p>
               </div>
             </div>
-            <p className="text-xs text-[#6f675c] leading-relaxed">
+            <p className="text-xs text-ink-muted leading-relaxed">
               Settings are open. If a provider failed, update its URL, model, or key. If the News Curator’s server is unreachable, retry when your connection is back. You can also ignore this warning for now.
             </p>
             <div className="flex gap-2">
@@ -6541,13 +6541,13 @@ export default function App() {
           >
             <div className="flex items-center justify-between">
               <h3 id="add-source-title" className="text-lg font-semibold text-ink">Add New Source</h3>
-              <button type="button" onClick={closeAddSourceModal} title="Close" aria-label="Close the Add Source form" className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-[#6f675c] hover:text-ink transition">
+              <button type="button" onClick={closeAddSourceModal} title="Close" aria-label="Close the Add Source form" className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-ink-muted hover:text-ink transition">
                 <X className="w-5 h-5" />
               </button>
             </div>
             <form onSubmit={handleAddSource} noValidate className="space-y-4">
               <div>
-                <label htmlFor="new-source-title" className="block text-xs font-medium text-[#6f675c] mb-1">Source Title</label>
+                <label htmlFor="new-source-title" className="block text-xs font-medium text-ink-muted mb-1">Source Title</label>
                 <input
                   id="new-source-title"
                   name="source-title"
@@ -6566,7 +6566,7 @@ export default function App() {
                 )}
               </div>
               <div>
-                <label htmlFor="new-source-url" className="block text-xs font-medium text-[#6f675c] mb-1">Website or feed URL</label>
+                <label htmlFor="new-source-url" className="block text-xs font-medium text-ink-muted mb-1">Website or feed URL</label>
                 <input
                   id="new-source-url"
                   name="source-url"
@@ -6584,17 +6584,17 @@ export default function App() {
                   <p role="alert" className="text-xs text-ink mt-1">{newSourceUrlError}</p>
                 )}
                 {!newSourceUrlError && (
-                  <p className="text-xs text-[#6f675c] mt-1">Paste a site address and the News Curator will find its feed.</p>
+                  <p className="text-xs text-ink-muted mt-1">Paste a site address and the News Curator will find its feed.</p>
                 )}
                 {newSourceSuggesting && !newSourceSuggestion && (
-                  <p className="text-xs text-[#6f675c] mt-1" role="status">Suggesting a folder…</p>
+                  <p className="text-xs text-ink-muted mt-1" role="status">Suggesting a folder…</p>
                 )}
                 {newSourceSuggestion && newSourceSuggestion.toLowerCase() !== newSourceFolder.trim().toLowerCase() && (
                   <div role="status" className="mt-2 flex flex-wrap items-center gap-2 rounded-xl bg-[#e9e1cf] border border-[#ddd2bc] px-3 py-2">
                     <span className="text-xs text-[#3f3a33]">
                       Suggested folder: <span className="font-semibold text-ink">{newSourceSuggestion}</span>
                       {newSourceSuggestionReason && (
-                        <span className="text-[#6f675c]"> — {newSourceSuggestionReason}</span>
+                        <span className="text-ink-muted"> — {newSourceSuggestionReason}</span>
                       )}
                     </span>
                     <button
@@ -6617,7 +6617,7 @@ export default function App() {
                       type="button"
                       onClick={() => { setNewSourceSuggestion(null); setNewSourceSuggestionReason(null); }}
                       aria-label="Dismiss folder suggestion"
-                      className="text-xs text-[#6f675c] hover:text-ink transition"
+                      className="text-xs text-ink-muted hover:text-ink transition"
                     >
                       Dismiss
                     </button>
@@ -6625,7 +6625,7 @@ export default function App() {
                 )}
               </div>
               <div>
-                <label htmlFor="new-source-folder" className="block text-xs font-medium text-[#6f675c] mb-1">Folder</label>
+                <label htmlFor="new-source-folder" className="block text-xs font-medium text-ink-muted mb-1">Folder</label>
                 <select
                   id="new-source-folder"
                   value={newSourceFolderCustom ? '__new__' : newSourceFolder}
@@ -6643,7 +6643,7 @@ export default function App() {
                   {sourceFolders.map(folder => <option key={folder} value={folder}>{folder}</option>)}
                   <option value="__new__">Create a new folder…</option>
                 </select>
-                <p className="mt-1 text-xs leading-relaxed text-[#6f675c]">{TAXONOMY_NOTE}</p>
+                <p className="mt-1 text-xs leading-relaxed text-ink-muted">{TAXONOMY_NOTE}</p>
                 {newSourceFolderCustom && (
                   <input
                     name="source-folder"
@@ -6663,7 +6663,7 @@ export default function App() {
                 <button 
                   type="button" 
                   onClick={closeAddSourceModal}
-                  className="px-4 py-2 text-xs font-medium text-[#6f675c] hover:text-[#3f3a33]"
+                  className="px-4 py-2 text-xs font-medium text-ink-muted hover:text-[#3f3a33]"
                 >
                   Cancel
                 </button>
@@ -6694,7 +6694,7 @@ export default function App() {
           >
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="text-xs font-semibold text-[#6f675c]">
+                <p className="text-xs font-semibold text-ink-muted">
                   Setup, step {setupStep} of 3
                 </p>
                 <h3 className="text-lg font-semibold text-ink mt-1">
@@ -6708,7 +6708,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={dismissSetupWizard}
-                className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-[#6f675c] transition hover:text-[#3f3a33]"
+                className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-ink-muted transition hover:text-[#3f3a33]"
                 title="Skip setup"
               >
                 <X className="w-4 h-4" />
@@ -6726,18 +6726,18 @@ export default function App() {
 
             {setupStep === 1 && (
               <div className="space-y-4">
-                <p className="text-xs text-[#6f675c] leading-relaxed">
+                <p className="text-xs text-ink-muted leading-relaxed">
                   The News Curator ranks your feeds by similarity to what you vote on. That profile comes from a few quick
                   verdicts below and stays in this browser — no account, no key, no third-party calls.
                 </p>
 
                 <div className="p-3 rounded-xl bg-[#e9e1cf] border border-[#ddd2bc] text-xs text-[#3f3a33] space-y-1.5">
                   <div className="flex items-center justify-between">
-                    <span className="text-[#6f675c]">Feeds in your library</span>
+                    <span className="text-ink-muted">Feeds in your library</span>
                     <span className="font-semibold text-ink">{sources.length}</span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-[#6f675c]">Votes already in your profile</span>
+                    <span className="text-ink-muted">Votes already in your profile</span>
                     <span className="font-semibold text-ink">{semanticFeedback.length}</span>
                   </div>
                 </div>
@@ -6770,14 +6770,14 @@ export default function App() {
                     <button
                       type="button"
                       onClick={finishSetup}
-                      className="inline-flex min-h-11 flex-1 items-center justify-center rounded-xl border border-[#ddd2bc] bg-[#ece4d1] px-3 text-xs font-medium text-[#6f675c] transition hover:text-[#3f3a33]"
+                      className="inline-flex min-h-11 flex-1 items-center justify-center rounded-xl border border-[#ddd2bc] bg-[#ece4d1] px-3 text-xs font-medium text-ink-muted transition hover:text-[#3f3a33]"
                     >
                       Skip for now
                     </button>
                   </div>
                 </div>
 
-                <p className="text-xs text-[#6f675c] leading-relaxed">
+                <p className="text-xs text-ink-muted leading-relaxed">
                   No provider keys needed. Deeper matching through an OpenAI-compatible or Gemini service is an optional upgrade in Settings.
                 </p>
               </div>
@@ -6785,20 +6785,20 @@ export default function App() {
 
             {setupStep === 2 && (
               <div className="space-y-4">
-                <p className="text-xs text-[#6f675c] leading-relaxed">
+                <p className="text-xs text-ink-muted leading-relaxed">
                   Say what you would read and what you would not. Titles and excerpts only — the built-in engine
                   scores them on this app's server.
                 </p>
 
                 {currentCalibrationItem ? (
                   <div className="p-4 rounded-2xl bg-[#e9e1cf] border border-[#ddd2bc] space-y-2">
-                    <div className="text-xs text-[#6f675c]">
+                    <div className="text-xs text-ink-muted">
                       <span className="publication-title">{currentCalibrationItem.source}</span>, {sourceLabel(currentCalibrationItem.folder, currentCalibrationItem.categories)}
                     </div>
                     <h4 className="text-sm font-semibold text-ink leading-snug">
                       {headline(currentCalibrationItem)}
                     </h4>
-                    <p className="text-xs text-[#6f675c] leading-relaxed line-clamp-3">
+                    <p className="text-xs text-ink-muted leading-relaxed line-clamp-3">
                       {standfirst(currentCalibrationItem)}
                     </p>
                     <div className="flex gap-2 pt-1">
@@ -6821,7 +6821,7 @@ export default function App() {
                         <ThumbsDown className="w-4 h-4" />
                       </button>
                     </div>
-                    <div className="flex items-center justify-center gap-4 text-xs font-medium text-[#6f675c]">
+                    <div className="flex items-center justify-center gap-4 text-xs font-medium text-ink-muted">
                       <span className="flex items-center gap-1">
                         <ThumbsUp className="w-3 h-3 text-ink" /> read it
                       </span>
@@ -6838,7 +6838,7 @@ export default function App() {
                   </div>
                 )}
 
-                <div className="flex items-center justify-between text-xs text-[#6f675c]">
+                <div className="flex items-center justify-between text-xs text-ink-muted">
                   <span>
                     {Math.min(calibrationIndex, calibrationCandidates.length)} of {calibrationCandidates.length} reviewed
                   </span>
@@ -6860,7 +6860,7 @@ export default function App() {
                     <span className="w-2 h-2 rounded-full bg-ink" />
                     Built-in semantic engine: on
                   </div>
-                  <p className="text-xs text-[#6f675c] leading-relaxed">
+                  <p className="text-xs text-ink-muted leading-relaxed">
                     {calibrationVotes > 0
                       ? `Ranking from ${calibrationVotes} calibration verdict${calibrationVotes === 1 ? '' : 's'} plus any earlier votes.`
                       : 'Ranking from the votes you cast on digest cards.'}
@@ -6889,7 +6889,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => setSetupStep(2)}
-                    className="text-xs text-[#6f675c] hover:text-[#3f3a33] transition"
+                    className="text-xs text-ink-muted hover:text-[#3f3a33] transition"
                   >
                     Back to calibration
                   </button>
@@ -6913,11 +6913,11 @@ export default function App() {
           >
             <div className="flex items-center justify-between">
               <h3 id="opml-import-title" className="text-lg font-semibold text-ink">Import Subscription List (OPML)</h3>
-              <button type="button" onClick={() => setShowImportModal(false)} title="Close" aria-label="Close the OPML import form" className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-[#6f675c] hover:text-ink transition">
+              <button type="button" onClick={() => setShowImportModal(false)} title="Close" aria-label="Close the OPML import form" className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-ink-muted hover:text-ink transition">
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <p className="text-xs text-[#6f675c]">
+            <p className="text-xs text-ink-muted">
               Upload your reader’s <span className="text-[#3f3a33] font-medium">.opml</span> or <span className="text-[#3f3a33] font-medium">.xml</span> export file in one step, or paste its contents below. Folders are preserved, and anything you already follow is skipped — importing never replaces your list.
             </p>
 
@@ -6968,13 +6968,13 @@ export default function App() {
               <div className="text-xs font-medium text-[#3f3a33]">
                 {importFileName ? `Selected: ${importFileName}` : 'Choose an OPML / XML file or drop it here'}
               </div>
-              <div className="text-xs text-[#6f675c] mt-1">
+              <div className="text-xs text-ink-muted mt-1">
                 Supports standard exports from Feedly, NetNewsWire, Reeder, Substack, and Inoreader
               </div>
             </div>
 
             <div className="space-y-1.5">
-              <label htmlFor="opml-text" className="block text-xs font-medium text-[#6f675c]">
+              <label htmlFor="opml-text" className="block text-xs font-medium text-ink-muted">
                 Or paste OPML XML directly
               </label>
               <textarea 
@@ -7058,7 +7058,7 @@ export default function App() {
               <button 
                 type="button" 
                 onClick={() => setShowImportModal(false)}
-                className="px-4 py-2 text-xs font-medium text-[#6f675c] hover:text-[#3f3a33]"
+                className="px-4 py-2 text-xs font-medium text-ink-muted hover:text-[#3f3a33]"
               >
                 Close
               </button>
@@ -7097,13 +7097,13 @@ export default function App() {
                 <h3 id="other-reports-title" className="text-base font-semibold text-ink">
                   Also reported by
                 </h3>
-                <p className="mt-0.5 line-clamp-2 text-xs text-[#6f675c]">{otherReportsView.headline}</p>
+                <p className="mt-0.5 line-clamp-2 text-xs text-ink-muted">{otherReportsView.headline}</p>
               </div>
               <button
                 type="button"
                 onClick={() => setOtherReportsView(null)}
                 aria-label="Close the other versions"
-                className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg text-[#6f675c] transition hover:text-ink"
+                className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg text-ink-muted transition hover:text-ink"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -7126,18 +7126,18 @@ export default function App() {
                       <span className="block text-sm leading-snug text-ink">
                         {report.title || 'Read their report'}
                       </span>
-                      <span className="mt-0.5 block text-xs text-[#6f675c]">
+                      <span className="mt-0.5 block text-xs text-ink-muted">
                         {report.source}
                         {report.publishedAtMs > 0 ? ` · ${decodeEntities(publishDateLabel(report))}` : ''}
                       </span>
                     </span>
-                    <ExternalLink aria-hidden="true" className="mt-1 h-3.5 w-3.5 shrink-0 text-[#6f675c]" />
+                    <ExternalLink aria-hidden="true" className="mt-1 h-3.5 w-3.5 shrink-0 text-ink-muted" />
                   </a>
                 </li>
               ))}
             </ul>
 
-            <p className="text-xs leading-relaxed text-[#6f675c]">
+            <p className="text-xs leading-relaxed text-ink-muted">
               These are the publisher’s own pages; the News Curator keeps no copy of them.
             </p>
           </div>
@@ -7162,13 +7162,13 @@ export default function App() {
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h3 id="digest-settings-title" className="text-base font-semibold text-ink">{editionSheetTitle}</h3>
-                <p className="text-xs text-[#6f675c] mt-0.5">How long it is, and how far it wanders.</p>
+                <p className="text-xs text-ink-muted mt-0.5">How long it is, and how far it wanders.</p>
               </div>
               <button
                 type="button"
                 onClick={() => setShowDigestSettings(false)}
                 aria-label="Close edition settings"
-                className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-[#6f675c] hover:text-ink transition"
+                className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-ink-muted hover:text-ink transition"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -7194,7 +7194,7 @@ export default function App() {
                 aria-valuetext={`${serendipityDial}% outside your usual interests`}
                 className="mt-2 w-full accent-[#8a5a24] cursor-pointer"
               />
-              <p className="mt-1 text-xs leading-relaxed text-[#6f675c]">{loadingDigest ? 'Rebuilding your edition…' : 'of the edition comes from outside your usual interests'}</p>
+              <p className="mt-1 text-xs leading-relaxed text-ink-muted">{loadingDigest ? 'Rebuilding your edition…' : 'of the edition comes from outside your usual interests'}</p>
             </div>
 
             <button

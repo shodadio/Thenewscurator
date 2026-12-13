@@ -199,7 +199,7 @@ export function StoryVideo({ video, title, variant = 'reader', onExternalClick }
         rel="noopener noreferrer"
         onClick={event => { onExternalClick?.(event, watchUrl); }}
         className={edition
-          ? 'mt-2 inline-flex items-center gap-1.5 text-[0.72rem] text-[#6f675c] transition hover:text-ink'
+          ? 'mt-2 inline-flex items-center gap-1.5 text-[0.72rem] text-ink-muted transition hover:text-ink'
           : 'reader-video-open font-sans'}
         title="Open the video in a new window"
       >

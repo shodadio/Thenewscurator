@@ -142,11 +142,11 @@ export function SourcesScreen({
           <div className="flex flex-wrap items-center justify-between gap-4 pb-4">
             <div>
               <h2 className="font-serif text-[1.6rem] font-semibold leading-tight text-ink">Sources</h2>
-              <p className="mt-1 text-[12px] text-[#6f675c]">
+              <p className="mt-1 text-[12px] text-ink-muted">
                 {sources.length} {sources.length === 1 ? 'source' : 'sources'} in {Object.keys(sections).length} {Object.keys(sections).length === 1 ? 'section' : 'sections'}
               </p>
               {runNote && (
-                <p className="mt-1 text-[12px] leading-relaxed text-[#6f675c]">{runNote}</p>
+                <p className="mt-1 text-[12px] leading-relaxed text-ink-muted">{runNote}</p>
               )}
             </div>
             {/* The rule closes the heading, and the actions follow it: Saved and Settings
@@ -156,7 +156,7 @@ export function SourcesScreen({
             <div className="flex flex-wrap items-center gap-2">
               <button
                 onClick={openAddSourceModal}
-                className="px-3 py-1.5 text-xs rounded-xl bg-ink text-paper font-semibold hover:bg-[#3a352d] transition flex items-center gap-1.5"
+                className="min-h-11 px-3 py-1.5 text-xs rounded-xl bg-ink text-paper font-semibold hover:bg-[#3a352d] transition flex items-center gap-1.5"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Add Source</span>
@@ -164,7 +164,7 @@ export function SourcesScreen({
               <button
                 onClick={openImportModal}
                 title="Add many sources at once from an OPML export file"
-                className="px-3 py-1.5 text-xs font-medium rounded-xl bg-[#ece4d1] border border-[#ddd2bc] text-[#6f675c] hover:text-[#3f3a33] transition flex items-center gap-1.5"
+                className="min-h-11 px-3 py-1.5 text-xs font-medium rounded-xl bg-[#ece4d1] border border-[#ddd2bc] text-ink-muted hover:text-[#3f3a33] transition flex items-center gap-1.5"
               >
                 <Upload className="w-3.5 h-3.5" />
                 <span>Import OPML</span>
@@ -182,7 +182,7 @@ export function SourcesScreen({
                     <AlertCircle className="w-4 h-4 text-ink shrink-0" />
                     <span>Failed feeds ({failedSources.length})</span>
                   </h3>
-                  <p className="text-xs text-[#6f675c] mt-0.5">
+                  <p className="text-xs text-ink-muted mt-0.5">
                     Left out of your digest until they answer again.
                   </p>
                 </div>
@@ -254,7 +254,7 @@ export function SourcesScreen({
                             avatarUrl={avatarUrl}
                             onAvatarLoad={markTinyIcon}
                           />
-                          <span className="block text-xs text-[#6f675c] mt-1">
+                          <span className="block text-xs text-ink-muted mt-1">
                             {src.lastSyncedAt
                               ? `Last delivered stories ${formatLastDelivery(src.lastSyncedAt)}`
                               : 'Has not delivered any stories yet'}
@@ -287,7 +287,7 @@ export function SourcesScreen({
                         </div>
                       </div>
                       <p className="text-xs leading-relaxed text-[#3f3a33]">{failure.summary}</p>
-                      <p className={`text-xs leading-relaxed ${failure.likelyDead ? 'text-ink' : 'text-[#6f675c]'}`}>
+                      <p className={`text-xs leading-relaxed ${failure.likelyDead ? 'text-ink' : 'text-ink-muted'}`}>
                         {failure.likelyDead ? `This looks closed or inactive. ${failure.suggestion}` : failure.suggestion}
                       </p>
                     </li>
@@ -309,7 +309,7 @@ export function SourcesScreen({
                   <Search className="w-4 h-4 text-ink" />
                   <span>Discover new sources</span>
                 </h3>
-                <p className="text-xs text-[#6f675c] mt-0.5">
+                <p className="text-xs text-ink-muted mt-0.5">
 Search for writers, publications, or topics. The News Curator checks whether each result has a feed you can follow.
                 </p>
               </div>
@@ -317,7 +317,7 @@ Search for writers, publications, or topics. The News Curator checks whether eac
                 <button
                   type="button"
                   onClick={clearDiscoverSearch}
-                  className="inline-flex min-h-11 shrink-0 items-center px-2 -mr-2 text-xs text-[#6f675c] hover:text-[#3f3a33]"
+                  className="inline-flex min-h-11 shrink-0 items-center px-2 -mr-2 text-xs text-ink-muted hover:text-[#3f3a33]"
                 >
                   Clear
                 </button>
@@ -326,7 +326,7 @@ Search for writers, publications, or topics. The News Curator checks whether eac
 
             <form onSubmit={handleDiscoverSources} className="flex flex-col sm:flex-row gap-2">
               <div className="relative flex-1">
-                <Search className="w-4 h-4 text-[#6f675c] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Search className="w-4 h-4 text-ink-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="text"
                   value={discoverQuery}
@@ -340,7 +340,7 @@ Search for writers, publications, or topics. The News Curator checks whether eac
                     type="button"
                     onClick={() => setDiscoverQuery('')}
                     aria-label="Clear source search terms"
-                    className="absolute right-2 top-1/2 -translate-y-1/2 inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-[#6f675c] hover:text-ink"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-ink-muted hover:text-ink"
                   >
                     <X className="w-4 h-4" />
                   </button>
@@ -351,7 +351,7 @@ Search for writers, publications, or topics. The News Curator checks whether eac
                 onClick={isDiscovering ? stopDiscoverSources : undefined}
                 disabled={!isDiscovering && !discoverQuery.trim()}
                 aria-label={isDiscovering ? 'Stop source discovery search' : undefined}
-                className="px-4 py-2.5 text-xs font-semibold rounded-xl bg-ink text-paper hover:bg-[#3a352d] transition disabled:opacity-50 whitespace-nowrap shrink-0 flex items-center justify-center gap-1.5"
+                className="min-h-11 px-4 py-2.5 text-xs font-semibold rounded-xl bg-ink text-paper hover:bg-[#3a352d] transition disabled:opacity-50 whitespace-nowrap shrink-0 flex items-center justify-center gap-1.5"
               >
                 {isDiscovering ? (
                   <>
@@ -375,7 +375,7 @@ Search for writers, publications, or topics. The News Curator checks whether eac
             )}
 
             {hasSearchedSources && !isDiscovering && !discoverError && discoverResults.length === 0 && (
-              <p className="text-xs text-[#6f675c] py-2">
+              <p className="text-xs text-ink-muted py-2">
                 {discoverAllInLibrary
                   ? 'Everything the News Curator matched for those terms is already in your library. Try a different subject.'
                   : discoverAiAssisted === false
@@ -385,7 +385,7 @@ Search for writers, publications, or topics. The News Curator checks whether eac
             )}
 
             {discoverAiAssisted === false && discoverResults.length > 0 && (
-              <p className="text-xs text-[#6f675c] pb-1">
+              <p className="text-xs text-ink-muted pb-1">
                 Matched from the News Curator’s built-in directory. Add a Gemini API key in Settings, or an Apify token on the server, to search the wider web.
               </p>
             )}
@@ -406,14 +406,14 @@ Search for writers, publications, or topics. The News Curator checks whether eac
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2">
                             <span className="text-sm font-medium text-ink">{headline(item)}</span>
-                            <span className="text-xs text-[#6f675c]">{item.folder}</span>
+                            <span className="text-xs text-ink-muted">{item.folder}</span>
                           </div>
                           <a
                             href={webUrlHref(item.siteUrl)}
                             target="_blank"
                             rel="noopener noreferrer"
                             onClick={event => handleExternalClick(event, item.siteUrl)}
-                            className="text-xs text-[#6f675c] hover:text-ink transition inline-flex items-center gap-1 mt-0.5 break-all"
+                            className="text-xs text-ink-muted hover:text-ink transition inline-flex items-center gap-1 mt-0.5 break-all"
                           >
                             <span>{item.siteUrl}</span>
                             <ExternalLink className="w-3 h-3 shrink-0" />
@@ -425,7 +425,7 @@ Search for writers, publications, or topics. The News Curator checks whether eac
                             type="button"
                             disabled={isAdded}
                             onClick={() => handleAddDiscoveredSource(item)}
-                            className={`px-3 py-1.5 text-xs font-medium rounded-xl transition flex items-center gap-1.5 shrink-0 ${
+                            className={`min-h-11 px-3 py-1.5 text-xs font-medium rounded-xl transition flex items-center gap-1.5 shrink-0 ${
                               isAdded
                                 ? 'bg-transparent border border-ink text-ink font-semibold'
                                 : item.rssStatus === 'generatable'
@@ -466,12 +466,12 @@ Search for writers, publications, or topics. The News Curator checks whether eac
                           <span className="font-medium text-ink">
                             {item.feedFormat ? item.feedFormat : 'No feed'}
                           </span>
-                          <span aria-hidden="true" className="text-[#6f675c]">—</span>
-                          <span className="text-[#6f675c]">{item.investigationNote}</span>
+                          <span aria-hidden="true" className="text-ink-muted">—</span>
+                          <span className="text-ink-muted">{item.investigationNote}</span>
                         </div>
 
                         {item.feedUrl && (
-                          <div className="text-xs text-[#6f675c] font-mono truncate">
+                          <div className="text-xs text-ink-muted font-mono truncate">
                             Feed:{' '}
                             <a
                               href={webUrlHref(item.feedUrl)}
@@ -479,7 +479,7 @@ Search for writers, publications, or topics. The News Curator checks whether eac
                               rel="noopener noreferrer"
                               onClick={event => handleExternalClick(event, item.feedUrl ?? undefined)}
                               title={`${item.feedUrl} (opens in a new window)`}
-                              className="text-[#6f675c] underline-offset-2 transition hover:text-ink hover:underline"
+                              className="text-ink-muted underline-offset-2 transition hover:text-ink hover:underline"
                             >
                               {item.feedUrl}
                             </a>
@@ -487,7 +487,7 @@ Search for writers, publications, or topics. The News Curator checks whether eac
                         )}
 
                         {item.sampleTitles && item.sampleTitles.length > 0 && (
-                          <div className="text-xs text-[#6f675c] pt-1">
+                          <div className="text-xs text-ink-muted pt-1">
                             Recent items: {item.sampleTitles.join(' · ')}
                             </div>
                         )}
@@ -497,7 +497,7 @@ Search for writers, publications, or topics. The News Curator checks whether eac
                 })}
 
                 {discoverGroundingLinks.length > 0 && (
-                  <div className="pt-2 border-t border-[#ddd2bc] text-xs text-[#6f675c] space-y-1">
+                  <div className="pt-2 border-t border-[#ddd2bc] text-xs text-ink-muted space-y-1">
                     <span className="block font-medium text-[#3f3a33]">Google Search sources</span>
                     <div className="flex flex-wrap gap-x-3 gap-y-1">
                       {discoverGroundingLinks.map((link, idx) => (
@@ -507,7 +507,7 @@ Search for writers, publications, or topics. The News Curator checks whether eac
                           target="_blank"
                           rel="noopener noreferrer"
                           onClick={event => handleExternalClick(event, link.uri)}
-                          className="text-[#6f675c] hover:text-ink underline truncate max-w-[240px]"
+                          className="text-ink-muted hover:text-ink underline truncate max-w-[240px]"
                         >
                           {link.title || link.uri}
                         </a>
@@ -523,7 +523,7 @@ Search for writers, publications, or topics. The News Curator checks whether eac
               search for rows that were never there. */}
           {sources.length > 0 && (
             <div className="relative">
-              <Search className="w-4 h-4 text-[#6f675c] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Search className="w-4 h-4 text-ink-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="search"
                 name="source-search"
@@ -558,7 +558,7 @@ Search for writers, publications, or topics. The News Curator checks whether eac
                 <>
                   {shown.map(([section, sectionSources]) => (
               <div key={section} className="space-y-3">
-                <h3 className="text-[12px] font-semibold text-[#6f675c] border-b border-[#ddd2bc] pb-2">
+                <h3 className="text-[12px] font-semibold text-ink-muted border-b border-[#ddd2bc] pb-2">
                   {section} ({sectionTotals[section] ?? sectionSources.length})
                 </h3>
                 {sectionSources.map((src) => {
@@ -588,7 +588,7 @@ Search for writers, publications, or topics. The News Curator checks whether eac
                           <button
                             type="button"
                             onClick={() => handleResumeSource(src.id)}
-                            className="inline-flex min-h-10 items-center rounded-lg border border-rule px-2.5 text-xs font-medium text-ink transition hover:bg-ink/10"
+                            className="inline-flex min-h-11 items-center rounded-lg border border-rule px-2.5 text-xs font-medium text-ink transition hover:bg-ink/10"
                             title={src.pausedReason || 'This feed was paused after repeated failures'}
                           >
                             Resume
@@ -598,7 +598,7 @@ Search for writers, publications, or topics. The News Curator checks whether eac
                           type="button"
                           onClick={() => handleRefreshSource(src)}
                           disabled={isRefreshing}
-                          className="p-2 min-w-10 min-h-10 flex items-center justify-center text-[#6f675c] hover:text-ink transition"
+                          className="p-2 min-w-11 min-h-11 flex items-center justify-center text-ink-muted hover:text-ink transition"
                           title="Force refresh this feed"
                           aria-label="Force refresh this feed"
                         >
@@ -610,10 +610,10 @@ Search for writers, publications, or topics. The News Curator checks whether eac
                         <button 
                           type="button"
                           onClick={() => handleDeleteSource(src.id)}
-                          className={`p-2 min-w-10 min-h-10 flex items-center justify-center rounded-xl border transition ${
+                          className={`p-2 min-w-11 min-h-11 flex items-center justify-center rounded-xl border transition ${
                             pendingDeleteId === src.id
                               ? 'bg-[#ece4d1] border-ink text-ink'
-                              : 'border-transparent text-[#6f675c] hover:text-ink'
+                              : 'border-transparent text-ink-muted hover:text-ink'
                           }`}
                           title={pendingDeleteId === src.id ? 'Tap again to confirm removal' : 'Remove source'}
                           aria-label={pendingDeleteId === src.id ? 'Tap again to confirm removal' : 'Remove source'}
@@ -652,7 +652,7 @@ Search for writers, publications, or topics. The News Curator checks whether eac
                           </p>
                         )}
                       </div>
-                      <div className="mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-1 pl-[46px] text-xs text-[#6f675c]">
+                      <div className="mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-1 pl-[46px] text-xs text-ink-muted">
                         <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${src.lastSyncedAt ? 'bg-ink' : 'bg-[#a39a8c]'}`} />
                         <span>
                           {src.lastSyncedAt ? formatSyncTime(src.lastSyncedAt) : 'Not synced yet'}
@@ -668,7 +668,7 @@ Search for writers, publications, or topics. The News Curator checks whether eac
                                 setCategoryEditorSourceId(src.id);
                               }}
                               title={`Edit categories for ${src.title}`}
-                              className="text-[#6f675c] hover:text-ink transition"
+                              className="inline-flex min-h-6 min-w-6 items-center justify-center text-ink-muted transition hover:text-ink"
                             >
                               {category}
                             </button>
@@ -684,7 +684,7 @@ Search for writers, publications, or topics. The News Curator checks whether eac
                           aria-expanded={categoryEditorSourceId === src.id}
                           aria-label={`Edit categories for ${src.title}`}
                           title="Edit categories"
-                          className={`inline-flex items-center gap-1 transition ${
+                          className={`inline-flex min-h-6 min-w-6 items-center justify-center gap-1 transition ${
                             categoryEditorSourceId === src.id ? 'text-ink' : 'text-[#8a8175] hover:text-ink'
                           }`}
                         >
@@ -696,7 +696,7 @@ Search for writers, publications, or topics. The News Curator checks whether eac
                         <div className="space-y-3 border-t border-[#ddd2bc] pt-3 pl-[46px] pb-1">
                             <div className="space-y-0.5">
                               <p className="text-xs font-medium text-[#3f3a33]">Categories</p>
-                              <p className="text-xs text-[#6f675c] leading-relaxed">{TAXONOMY_NOTE}</p>
+                              <p className="text-xs text-ink-muted leading-relaxed">{TAXONOMY_NOTE}</p>
                             </div>
                             <div className="flex flex-wrap gap-2 max-h-48 overflow-y-auto overscroll-contain py-0.5">
                               {sourceCategories.map(category => {
@@ -731,7 +731,7 @@ Search for writers, publications, or topics. The News Curator checks whether eac
                                         title={`Remove from all ${feeds} feeds`}
                                         className={`flex min-h-11 min-w-11 shrink-0 items-center justify-center border-l transition ${
                                           isSelected ? 'border-ink/25' : 'border-[#d3c7ae]'
-                                        } ${asking ? 'bg-ink text-paper' : 'text-[#6f675c] hover:text-ink'}`}
+                                        } ${asking ? 'bg-ink text-paper' : 'text-ink-muted hover:text-ink'}`}
                                       >
                                         <X className="w-3.5 h-3.5" aria-hidden="true" />
                                       </button>
@@ -809,14 +809,14 @@ Search for writers, publications, or topics. The News Curator checks whether eac
                       className="w-full min-h-11 rounded-xl border border-[#ddd2bc] px-3 text-xs font-medium text-[#3f3a33] transition hover:border-ink hover:text-ink"
                     >
                       Show {Math.min(LIST_PAGE_SIZE, total - shownCount)} more sources
-                      <span className="text-[#6f675c]">, {total - shownCount} left</span>
+                      <span className="text-ink-muted">, {total - shownCount} left</span>
                     </button>
                   )}
                 </>
               );
             })()}
             {query.trim() && Object.keys(filteredSections).length === 0 && (
-              <p className="rounded-xl border border-[#ddd2bc] bg-[#ece4d1] px-4 py-5 text-center text-sm text-[#6f675c]">
+              <p className="rounded-xl border border-[#ddd2bc] bg-[#ece4d1] px-4 py-5 text-center text-sm text-ink-muted">
                 No sources match “{query.trim()}”. Try another name, folder, category, or feed URL.
               </p>
             )}
@@ -828,7 +828,7 @@ Search for writers, publications, or topics. The News Curator checks whether eac
               type="button"
               onClick={handleExportOPML}
               title="Download every watched source as an OPML file, to import into another reader"
-              className="inline-flex items-center gap-1.5 text-xs text-[#6f675c] hover:text-[#3f3a33] transition"
+              className="inline-flex min-h-6 items-center gap-1.5 text-xs text-ink-muted transition hover:text-[#3f3a33]"
             >
               <Download className="w-3.5 h-3.5" />
               <span>Export subscriptions (OPML)</span>
