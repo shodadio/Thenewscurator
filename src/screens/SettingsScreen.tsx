@@ -271,7 +271,7 @@ export function SettingsScreen({
             <p className="text-sm font-semibold text-ink">Provider spend passed the limit</p>
             <p className="mt-0.5 text-xs leading-relaxed text-[#3f3a33]">{usageStats.spendAlert.message}</p>
             <p className="mt-1 text-xs leading-relaxed text-ink-muted">
-              Analysis and digest calls keep spending against the provider key. Lower the usage or
+              Analysis and edition requests keep spending against the provider key. Lower the usage or
               raise the limit.
             </p>
           </div>
@@ -396,9 +396,9 @@ export function SettingsScreen({
       <p className="text-xs opacity-75">A check sends one small request to your provider and may incur a charge.</p>
     </div>
 
-    {/* Digest writing: the provider that writes the digest copy */}
+    {/* Edition writing: the provider that writes the edition copy */}
     <div className="space-y-3 rounded-2xl border border-[#d3c7ae] bg-[#e9e1cf] p-4">
-      <h4 className="text-[12px] font-semibold text-[#3f3a33]">Digest writing</h4>
+      <h4 className="text-[12px] font-semibold text-[#3f3a33]">Edition writing</h4>
 
       {(() => {
         const chatKey = customApiKey.trim();
@@ -408,7 +408,7 @@ export function SettingsScreen({
         const masked = chatKey ? `••••${chatKey.slice(-4)}` : '';
 
         let heading = 'API key not active';
-        let detail = 'No key saved — digests use the built-in engine.';
+        let detail = 'No key saved — editions use the built-in engine.';
         let tone = 'border-rule bg-[#ece4d1] text-ink';
 
         if (aiProvider === 'deterministic') {
@@ -417,14 +417,14 @@ export function SettingsScreen({
           tone = 'border-[#ddd2bc] bg-[#e9e1cf] text-[#3f3a33]';
         } else if (!hasChatKey) {
           heading = 'API key not active';
-          detail = 'No key saved yet — the built-in engine keeps writing your digest.';
+          detail = 'No key saved yet — the built-in engine keeps writing your edition.';
         } else if (!providerConfigured) {
           heading = 'API key saved, provider incomplete';
           detail = `The key (${masked || 'server'}) is stored, but the provider URL and model are missing.`;
         } else {
           heading = 'API key active';
           detail = usesServerGemini
-            ? 'Using the server’s GEMINI_API_KEY for digests.'
+            ? 'Using the server’s GEMINI_API_KEY for editions.'
             : `Key saved in this browser (${masked}), sent only with your requests.`;
           tone = 'border-ink bg-[#ece4d1] text-ink';
         }
@@ -470,7 +470,7 @@ export function SettingsScreen({
             <PresetChips
               presets={CHAT_PROVIDER_PRESETS}
               value={aiBaseUrl}
-              label="Popular digest writing providers"
+              label="Popular edition writing providers"
               onPick={preset => {
                 setAiBaseUrl(preset.url);
                 setAiModel(current => (
@@ -539,7 +539,7 @@ export function SettingsScreen({
         type="button"
         onClick={() => {
           generateDigest({ fresh: true });
-          showToast('Writing service applied — refreshing your digest');
+          showToast('Writing service applied — refreshing your edition');
         }}
         disabled={loadingDigest}
         className="w-full min-h-11 px-4 py-2 text-xs font-semibold rounded-xl bg-ink/10 border border-rule text-ink hover:bg-ink/10 transition disabled:opacity-50"
@@ -707,7 +707,7 @@ export function SettingsScreen({
           type="button"
           onClick={() => {
             generateDigest({ fresh: true });
-            showToast('Matching service applied — re-ranking your digest');
+            showToast('Matching service applied — re-ranking your edition');
           }}
           disabled={loadingDigest}
           className="w-full min-h-11 px-4 py-2 text-xs font-semibold rounded-xl bg-ink/10 border border-rule text-ink hover:bg-ink/10 transition disabled:opacity-50"
@@ -804,7 +804,7 @@ export function SettingsScreen({
       </div>
       {semanticSummary && (
         <p className="text-xs text-ink-muted mt-2">
-          Last digest, {semanticSummary.feedbackExamples} vote example{semanticSummary.feedbackExamples === 1 ? '' : 's'},{' '}
+          Last edition, {semanticSummary.feedbackExamples} vote example{semanticSummary.feedbackExamples === 1 ? '' : 's'},{' '}
           {semanticSummary.providerVectors > 0
             ? `${semanticSummary.providerVectors} AI-matched stories`
             : 'built-in matching only'},{' '}

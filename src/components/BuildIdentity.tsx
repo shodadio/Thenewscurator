@@ -105,7 +105,7 @@ export function BuildIdentity({
         {formatBuildStamp(info)}
       </p>
       {info.commit ? (
-        <p className="max-w-full break-all text-center font-mono text-[0.65rem] text-ink-muted select-all">
+        <p className="max-w-full break-all text-center font-mono text-[0.75rem] text-ink-muted select-all">
           {info.commit}
         </p>
       ) : (

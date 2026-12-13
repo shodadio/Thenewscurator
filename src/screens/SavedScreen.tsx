@@ -110,7 +110,7 @@ export function SavedScreen({
         <div className="space-y-2 py-16 text-center">
           <Bookmark className="w-8 h-8 mx-auto text-[#b9ad97] mb-2" />
           <p className="font-serif text-lg font-semibold text-ink">No saved stories yet</p>
-          <p className="text-xs leading-relaxed text-ink-muted">Tap the bookmark icon on any digest item to save it here.</p>
+          <p className="text-xs leading-relaxed text-ink-muted">Tap the bookmark icon on any edition story to save it here.</p>
         </div>
       ) : visibleItems.length === 0 ? (
         <div className="space-y-2 py-14 text-center">

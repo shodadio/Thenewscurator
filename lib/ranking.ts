@@ -479,8 +479,8 @@ export const whyReason = (
     : [
         `New ${ageLabel || 'recently'} from ${source}.`,
         `From ${source}, not yet on your shelf.`,
-        `Fresh from ${source}, outside your last digest.`,
-        `${source} — new to this digest.`,
+        `Fresh from ${source}, outside your last edition.`,
+        `${source} — new to this edition.`,
       ];
 
   return { kind: 'new', text: variants[index % variants.length] };

@@ -53,11 +53,11 @@ const isGapPaper = (paper: DeskPaper): boolean =>
 
 function SectionHead({ children, note }: { children: ReactNode; note: string }) {
   return (
-    <div className="flex items-baseline justify-between gap-4 border-b-2 border-ink/50 pb-2">
+    <div className="flex flex-col gap-1 border-b-2 border-ink/50 pb-2 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
       <h2 className="font-serif text-2xl leading-tight font-semibold tracking-tight text-ink sm:text-3xl">
         {children}
       </h2>
-      <span className="max-w-[16rem] text-right text-xs leading-snug uppercase tracking-[0.08em] text-ink-muted">
+      <span className="max-w-none text-left text-xs leading-snug uppercase tracking-[0.08em] text-ink-muted sm:max-w-[16rem] sm:text-right">
         {note}
       </span>
     </div>
@@ -92,7 +92,7 @@ function PaperCard({ paper }: { paper: DeskPaper }) {
             <p className="mt-1 text-xs italic text-ink-muted">
               {translated
                 ? `Translated from ${language} by your provider`
-                : `Original: ${language} · translation needs the digest provider`}
+                : `Original: ${language} · translation needs the edition provider`}
             </p>
           )}
         </div>
@@ -104,7 +104,7 @@ function PaperCard({ paper }: { paper: DeskPaper }) {
       <h4 className="mt-2 font-serif text-[13.5px] leading-snug font-semibold text-ink">
         {title}
       </h4>
-      <p className="mt-1 text-xs leading-relaxed text-[#2c2924]">{summary}</p>
+      <p className="mt-1 text-base leading-relaxed text-[#2c2924] sm:text-xs">{summary}</p>
       {translated && (
         <p className="mt-1 text-xs italic text-ink-muted">Original: {paper.leadTitle}</p>
       )}
@@ -173,7 +173,7 @@ function MessageState({
         <Icon className="mt-0.5 h-5 w-5 shrink-0 text-[#8a5a24]" aria-hidden="true" />
         <div className="min-w-0 flex-1">
           <h2 className="font-serif text-xl font-semibold text-ink">{title}</h2>
-          <div className="mt-1 text-xs leading-relaxed text-[#3f3a33]">{children}</div>
+          <div className="mt-1 text-sm leading-relaxed text-[#3f3a33] sm:text-xs">{children}</div>
         </div>
         {action && <div className="shrink-0">{action}</div>}
       </div>
@@ -293,7 +293,7 @@ export function DeskScreen({
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <p className="text-xs font-semibold tracking-[0.16em] text-[#8a5a24] uppercase">
-              The News Curator · Editorial Desk
+              Editorial Desk
             </p>
             <h1 className="mt-1 font-serif text-[clamp(1.9rem,4vw,2.8rem)] leading-none font-semibold tracking-tight text-ink">
               Editorial Desk
@@ -361,13 +361,13 @@ export function DeskScreen({
       )}
 
       {edition && analysisStatus !== 'inferred' && (
-        <div className="mt-4 rounded-sm border border-rule bg-[#fbf7ee] p-3 text-xs leading-relaxed text-[#3f3a33]">
+        <div className="mt-4 rounded-sm border border-rule bg-[#fbf7ee] p-3 text-sm leading-relaxed text-[#3f3a33] sm:text-xs">
           <strong className="font-semibold text-ink">Coverage only.</strong>{' '}
           {analysisStatus === 'failed' && (
-            <>Your digest provider could not be used: {analysisReason ?? 'The provider returned no usable updates.'} </>
+            <>Your edition provider could not be used: {analysisReason ?? 'The provider returned no usable updates.'} </>
           )}
           {analysisStatus === 'not-configured' && (
-            <>The desk is using the built-in engine, not your digest provider. {analysisReason ?? 'No provider is configured for the digest.'} </>
+            <>The desk is using the built-in engine, not your edition provider. {analysisReason ?? 'No provider is configured for the edition.'} </>
           )}
           {analysisStatus === 'skipped' && <>Nothing in this build was eligible for analysis. </>}
           Leads and access labels come from the feeds.
@@ -376,9 +376,9 @@ export function DeskScreen({
       )}
 
       {edition && analysisStatus === 'inferred' && (
-        <div className="mt-4 rounded-sm border border-rule bg-[#fbf7ee] p-3 text-xs leading-relaxed text-[#3f3a33]">
-          <strong className="font-semibold text-ink">Provider analysis.</strong> Using your digest
-          provider. “Why it matters” and framing come from the provider configured for the digest.
+        <div className="mt-4 rounded-sm border border-rule bg-[#fbf7ee] p-3 text-sm leading-relaxed text-[#3f3a33] sm:text-xs">
+          <strong className="font-semibold text-ink">Provider analysis.</strong> Using your edition
+          provider. “Why it matters” and framing come from the provider configured for the edition.
           Actual voice is shown only where the supplied text contains opinion or leader copy;
           everything else stays a coverage label.
         </div>
@@ -471,7 +471,7 @@ export function DeskScreen({
                       <h3 className="font-serif text-xl leading-tight font-semibold text-ink">
                         {story.title}
                       </h3>
-                      <p className="mt-1 text-sm leading-relaxed text-[#2c2924]">{story.summary}</p>
+                      <p className="mt-1 text-base leading-relaxed text-[#2c2924] sm:text-sm">{story.summary}</p>
                       <p className="mt-1 text-xs leading-relaxed text-ink-muted">
                         <strong className="font-semibold text-[#3f3a33]">
                           {story.whyStatus === 'analysed' ? 'Why it matters:' : 'Coverage:'}

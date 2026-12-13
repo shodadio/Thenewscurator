@@ -48,7 +48,7 @@ export function digestEmptyCopy(mode: DigestEmptyMode, counts: DigestEmptyCounts
   switch (mode) {
     case 'muted':
       return {
-        heading: "Nothing left in today's digest",
+        heading: "Nothing left in today's edition",
         body: 'You marked every story here \u201cLess like this\u201d, so there is nothing left to read. Restore them to pick up where you left off, or choose Refresh at the top for a new mix.',
         restoreLabel,
       };

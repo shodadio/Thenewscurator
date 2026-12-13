@@ -219,7 +219,7 @@ export type DigestOutcome<T> =
 export function digestOutcome<T>(status: number, data: any, hadEdition: boolean): DigestOutcome<T> {
   if (status < 200 || status >= 300) {
     const message = data?.error
-      ? `The News Curator could not build the digest: ${String(data.error).slice(0, 200)}`
+      ? `The News Curator could not build the edition: ${String(data.error).slice(0, 200)}`
       // A 5xx with no reason in it did not come from Curator: a host answers that way while an
       // instance starts or rolls out. The reader can act on that; a bare status code, not.
       : status >= 500
@@ -250,12 +250,12 @@ export function digestTransportFailure(timedOut: boolean): DigestTransportFailur
   return timedOut
     ? {
         message: 'The News Curator’s server did not answer in time. It may be waking up from idle — try again in a moment.',
-        toast: 'Digest took too long — try refreshing again',
+        toast: 'Edition took too long — try refreshing again',
         offline: true,
       }
     : {
         message: 'Could not reach the News Curator’s server. Check your connection and try again.',
-        toast: 'Could not refresh the digest',
+        toast: 'Could not refresh the edition',
         offline: true,
       };
 }
