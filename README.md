@@ -403,13 +403,7 @@ The image builds the bundle, runs the identity check, then serves it from `node:
 
 A host that sleeps starts cold on the first visit: up to 75 seconds, and a `503` from the host's own proxy while the app is still waking.
 
-- **Keep it warm.** One always-on instance removes the cold start and needs no ping. On Cloud Run:
-
-  ```bash
-  gcloud run services update SERVICE --region REGION --min-instances=1
-  ```
-
-  Keep `--max-instances` at its current value so traffic, not idleness, sets the ceiling.
+- **Keep it warm.** One always-on instance removes the cold start and needs no ping. The app is served at `https://thenewscurator-87xd.freemilk.app`, so set the instance count in that freemilk.app service, not in this repository. Keep the ceiling on instances at its current value, so traffic and not idleness sets it.
 - **Watch it.** `.github/workflows/health.yml` asks `GET /api/health` every 30 minutes and fails the run when the app does not answer, which GitHub emails to the repository owner. It also opens one issue titled *The app is not answering*, adds a comment to it while the outage lasts, and closes it on the first run that answers. Set its address once, as the repository variable `HEALTH_URL` (Settings → Secrets and variables → Actions → Variables); run the workflow by hand to check a different address.
 - **Why not every minute?** GitHub runs a schedule no more often than every five minutes, and bills each job to the nearest minute: a five-minute ping spends about 8,640 minutes a month, more than a private repository's free allowance. Half-hourly fits, and an always-on instance is what keeps the app warm in any case.
 - **It can switch itself off.** GitHub disables a scheduled workflow after 60 days without repository activity, so check it still exists after a quiet spell.
