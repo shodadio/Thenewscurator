@@ -13,7 +13,9 @@ name: Publish
 #   optional variable: ARTIFACT_REGISTRY_REPO (default: thenewscurator)
 #   secret: GCP_SA_KEY, the JSON key of a service account with roles/run.admin,
 #           roles/iam.serviceAccountUser and roles/artifactregistry.writer
-# Without them the image is still published to GHCR and the deploy steps are skipped.
+# Without them the image is still published to GHCR, but the deploy steps are skipped and the
+# `Deploy settings` job fails, naming every setting that is missing: a run that published an
+# image without deploying must not look like a run that shipped.
 # Cloud Run cannot pull a private GitHub package, so the image is copied to Artifact Registry
 # first; the Cloud Run runtime service account needs roles/artifactregistry.reader there.
 on:
@@ -200,13 +202,53 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
+  # A skipped job is invisible: the run stays green while the live service keeps the old image,
+  # so the settings the deploy needs are checked by a job of their own. This one always runs and
+  # fails when any of them is missing, and the message names each one, so the gap cannot be read
+  # as a shipped release. It sits outside the `production` environment, so no approval stands
+  # between a missing setting and its report.
+  deploy-settings:
+    name: Deploy settings
+    needs: publish
+    runs-on: ubuntu-latest
+    steps:
+      - name: Name every setting the deploy needs
+        env:
+          PROJECT: ${{ vars.GCP_PROJECT_ID }}
+          REGION: ${{ vars.CLOUD_RUN_REGION }}
+          SERVICE: ${{ vars.CLOUD_RUN_SERVICE }}
+          SA_KEY: ${{ secrets.GCP_SA_KEY }}
+        run: |
+          missing=''
+          add() { missing="${missing}${missing:+, }$1"; }
+          [ -n "$PROJECT" ] || add 'variable GCP_PROJECT_ID'
+          [ -n "$REGION" ] || add 'variable CLOUD_RUN_REGION'
+          [ -n "$SERVICE" ] || add 'variable CLOUD_RUN_SERVICE'
+          [ -n "$SA_KEY" ] || add 'secret GCP_SA_KEY'
+          if [ -n "$missing" ]; then
+            echo "::error title=The deploy did not run::Missing $missing. This run published an image, and the live service still runs the old one. Add them under Settings, Secrets and variables, Actions."
+            {
+              echo '### The deploy did not run'
+              echo
+              echo 'This run published an image, and the live service still runs the old one.'
+              echo
+              echo "Missing: $missing"
+              echo
+              echo 'Add them under **Settings &rarr; Secrets and variables &rarr; Actions**.'
+              echo '`GCP_SA_KEY` is a secret; the other three are repository variables.'
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          echo 'All four deploy settings are set; the deploy job runs next.'
+
   # Every code merge that publishes an image also deploys it, so the live service is the commit
-  # that just passed CI. The job is skipped until the three settings above exist, and a docs-only
-  # change publishes nothing, so it deploys nothing.
+  # that just passed CI. A docs-only change publishes nothing, so it deploys nothing.
   deploy:
     name: Deploy to Cloud Run
     needs: publish
     if: vars.GCP_PROJECT_ID != '' && vars.CLOUD_RUN_REGION != '' && vars.CLOUD_RUN_SERVICE != ''
+    # A secret cannot be read in this condition, so a missing GCP_SA_KEY fails the
+    # authentication step below, and `deploy-settings` names it before that happens.
     runs-on: ubuntu-latest
     environment: production
     steps:
