@@ -387,8 +387,8 @@ async function analyzeDeskEdition(
 
   if (!configured) {
     const reason = config.provider === 'deterministic' || !config.provider
-      ? 'No provider is configured for the digest.'
-      : 'Your digest provider is not completely configured.';
+      ? 'No provider is configured for the edition.'
+      : 'Your edition provider is not completely configured.';
     return { edition, warnings: [], analyzed: false, status: 'not-configured', reason };
   }
 

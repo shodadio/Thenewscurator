@@ -331,7 +331,7 @@ Search for writers, publications, or topics. The News Curator checks whether eac
                   type="text"
                   value={discoverQuery}
                   onChange={e => setDiscoverQuery(e.target.value)}
-                  placeholder="Search publications"
+                  placeholder="Search publications…"
                   aria-label="Search writers, publications, or topics"
                   className="w-full min-h-11 rounded-xl bg-paper border border-[#ddd2bc] pl-10 pr-14 py-2.5 text-xs text-ink placeholder:text-[#a39a8c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8a5a24]/50 focus-visible:ring-offset-2 focus-visible:ring-offset-paper focus:border-[#8a5a24]"
                 />

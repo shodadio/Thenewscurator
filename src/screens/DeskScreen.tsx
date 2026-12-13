@@ -104,7 +104,7 @@ function PaperCard({ paper }: { paper: DeskPaper }) {
       <h4 className="mt-2 font-serif text-[13.5px] leading-snug font-semibold text-ink">
         {title}
       </h4>
-      <p className="mt-1 text-sm leading-relaxed text-[#2c2924] sm:text-xs">{summary}</p>
+      <p className="mt-1 text-base leading-relaxed text-[#2c2924] sm:text-xs">{summary}</p>
       {translated && (
         <p className="mt-1 text-xs italic text-ink-muted">Original: {paper.leadTitle}</p>
       )}
@@ -361,7 +361,7 @@ export function DeskScreen({
       )}
 
       {edition && analysisStatus !== 'inferred' && (
-        <div className="mt-4 rounded-sm border border-rule bg-[#fbf7ee] p-3 text-xs leading-relaxed text-[#3f3a33]">
+        <div className="mt-4 rounded-sm border border-rule bg-[#fbf7ee] p-3 text-sm leading-relaxed text-[#3f3a33] sm:text-xs">
           <strong className="font-semibold text-ink">Coverage only.</strong>{' '}
           {analysisStatus === 'failed' && (
             <>Your edition provider could not be used: {analysisReason ?? 'The provider returned no usable updates.'} </>
@@ -376,7 +376,7 @@ export function DeskScreen({
       )}
 
       {edition && analysisStatus === 'inferred' && (
-        <div className="mt-4 rounded-sm border border-rule bg-[#fbf7ee] p-3 text-xs leading-relaxed text-[#3f3a33]">
+        <div className="mt-4 rounded-sm border border-rule bg-[#fbf7ee] p-3 text-sm leading-relaxed text-[#3f3a33] sm:text-xs">
           <strong className="font-semibold text-ink">Provider analysis.</strong> Using your edition
           provider. “Why it matters” and framing come from the provider configured for the edition.
           Actual voice is shown only where the supplied text contains opinion or leader copy;
@@ -471,7 +471,7 @@ export function DeskScreen({
                       <h3 className="font-serif text-xl leading-tight font-semibold text-ink">
                         {story.title}
                       </h3>
-                      <p className="mt-1 text-sm leading-relaxed text-[#2c2924]">{story.summary}</p>
+                      <p className="mt-1 text-base leading-relaxed text-[#2c2924] sm:text-sm">{story.summary}</p>
                       <p className="mt-1 text-xs leading-relaxed text-ink-muted">
                         <strong className="font-semibold text-[#3f3a33]">
                           {story.whyStatus === 'analysed' ? 'Why it matters:' : 'Coverage:'}

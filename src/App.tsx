@@ -5489,7 +5489,7 @@ export default function App() {
         </>
       ) : (
         <header inert={backgroundInert} className="sticky top-0 z-40 w-full safe-header bg-paper/95 backdrop-blur-md pb-2 shrink-0">
-          <div className="mx-auto w-full max-w-3xl px-4 sm:px-6">
+          <div className={`mx-auto w-full px-4 sm:px-6 ${activeTab === 'desk' ? 'max-w-5xl' : 'max-w-3xl'}`}>
             <h1 className="flex items-baseline justify-center gap-[0.12em] whitespace-nowrap font-serif text-[clamp(1.55rem,7vw,2.25rem)] leading-none">
               <span className="text-[0.42em] font-semibold uppercase tracking-[0.24em] text-[#8a5a24]">The News</span>
               <span className="font-semibold uppercase tracking-[0.015em] text-ink">Curator</span>

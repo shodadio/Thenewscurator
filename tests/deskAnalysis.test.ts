@@ -153,10 +153,10 @@ test('the analysis status says why the desk fell back to coverage', () => {
     configured: false,
     analyzed: false,
     warnings: [],
-    notConfiguredReason: 'No provider is configured for the digest.',
+    notConfiguredReason: 'No provider is configured for the edition.',
   });
   assert.equal(notConfigured.status, 'not-configured');
-  assert.equal(notConfigured.reason, 'No provider is configured for the digest.');
+    assert.equal(notConfigured.reason, 'No provider is configured for the edition.');
 
   const failed = deskAnalysisStatus({
     hasStories: true,

@@ -133,7 +133,7 @@ export function InterestsEditor({ value, suggestions, onChange }: InterestsEdito
       <InterestRow
         group="more"
         title="More of this"
-                  summary="Lifted in the ranking of today's edition."
+        summary="Lifted in the ranking of today's edition."
         hint="e.g. Artificial Intelligence"
         value={value}
         suggestions={suggestions}
