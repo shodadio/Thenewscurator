@@ -145,13 +145,15 @@ export function emptyChatReason(data: any): string {
   const choice = data?.choices?.[0];
   const finish = choice?.finish_reason;
   const reasoning = choice?.message?.reasoning_content;
-  if (typeof reasoning === 'string' && reasoning.trim()) {
-    return 'AI provider returned no message content: the model wrote its reasoning but no answer. Choose a model that answers directly.';
-  }
+  // The finish reason is read before the reasoning: a model that hits the output limit leaves no
+  // answer too, and the limit is the cause, not the model.
   if (finish === 'length') {
     return 'AI provider returned no message content: the output limit was reached before any text.';
   }
-  if (typeof finish === 'string' && finish) {
+  if (typeof reasoning === 'string' && reasoning.trim()) {
+    return 'AI provider returned no message content: the model wrote its reasoning but no answer. Choose a model that answers directly.';
+  }
+  if (finish) {
     return `AI provider returned no message content (finish reason ${finish}).`;
   }
   return 'AI provider returned no message content.';
