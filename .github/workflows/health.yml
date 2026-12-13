@@ -1,0 +1,90 @@
+name: Health
+
+# A reader met a 503 from the host's own proxy, and a waking container waits up to 75 seconds.
+# This job asks the app's health route whether it is well, on a schedule and when run by hand.
+#
+# GitHub runs a schedule no more often than every five minutes and bills each job to the
+# nearest minute, so a five-minute ping would spend about 8,640 minutes a month: more than a
+# private repository's free allowance. Half-hourly keeps the watchdog inside it. Warmth proper
+# comes from the host, not from this file; one always-on instance spends no Actions minutes at
+# all. See "Keep it warm and watched" in README.md.
+
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+    inputs:
+      url:
+        description: 'Address to check instead of the repository variable'
+        required: false
+        type: string
+
+# The job reads nothing and writes one issue, so the token carries no more than that.
+permissions:
+  contents: read
+  issues: write
+
+# A delayed run and a fresh one would ask the same question; the answer only needs the latest.
+concurrency:
+  group: health
+  cancel-in-progress: true
+
+jobs:
+  ping:
+    name: Ping the health route
+    runs-on: ubuntu-latest
+    env:
+      BASE_URL: ${{ inputs.url || vars.HEALTH_URL }}
+      ALERT_TITLE: The app is not answering
+    steps:
+      - name: Ask the app whether it is well
+        id: check
+        run: |
+          if [ -z "${BASE_URL}" ]; then
+            echo "::error title=No address to check::Set the repository variable HEALTH_URL, under Settings then Secrets and variables then Actions then Variables, or pass an address when running this workflow by hand."
+            exit 1
+          fi
+          # A missing address is a setup error, not an outage: only a real check may open an issue.
+          echo "reached=true" >> "${GITHUB_OUTPUT}"
+          url="${BASE_URL%/}/api/health"
+          # Three tries, 40 seconds apart: a waking container is slow, not broken.
+          for try in 1 2 3; do
+            echo "Try ${try}: ${url}"
+            if body="$(curl -fsS --max-time 45 "${url}" 2>&1)"; then
+              echo "${body}"
+              if printf '%s' "${body}" | grep -q '"ok":[[:space:]]*true'; then
+                echo "The app answered."
+                exit 0
+              fi
+            else
+              echo "${body}"
+            fi
+            if [ "${try}" -lt 3 ]; then sleep 40; fi
+          done
+          echo "::error title=The app did not answer::${url} did not answer in three tries over about two minutes. The host may be down, or the container may still be waking."
+          exit 1
+
+      - name: Open the alert, or add to it
+        if: failure() && steps.check.outputs.reached == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          body="The health check could not reach ${BASE_URL%/}/api/health. The run above has the error. This issue closes itself when a check answers again."
+          number="$(gh issue list --repo "${GITHUB_REPOSITORY}" --state open --json number,title \
+            --jq ".[] | select(.title == \"${ALERT_TITLE}\") | .number" | head -n 1)"
+          if [ -n "${number}" ]; then
+            gh issue comment "${number}" --repo "${GITHUB_REPOSITORY}" --body "${body}"
+          else
+            gh issue create --repo "${GITHUB_REPOSITORY}" --title "${ALERT_TITLE}" --body "${body}"
+          fi
+
+      - name: Close the alert after an answer
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          number="$(gh issue list --repo "${GITHUB_REPOSITORY}" --state open --json number,title \
+            --jq ".[] | select(.title == \"${ALERT_TITLE}\") | .number" | head -n 1)"
+          if [ -n "${number}" ]; then
+            gh issue close "${number}" --repo "${GITHUB_REPOSITORY}" --comment "The app answered again, so this closes."
+          fi
