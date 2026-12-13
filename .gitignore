@@ -21,5 +21,8 @@ usage-stats.json
 # The dev server's recorded process id, written beside its log when one is started here
 .dev.pid
 
+# Working notes kept beside the code, never part of it
+.scratch/
+
 # The one-clip speech probe's output
 probe-gemini-tts.wav
