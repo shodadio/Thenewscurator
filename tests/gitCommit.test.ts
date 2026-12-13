@@ -9,22 +9,27 @@ import { readGitCommit } from '../lib/gitCommit.ts';
 const MAIN = 'a1b2c3d4e5f60718293a4b5c6d7e8f9012345678';
 const OTHER = 'f0e1d2c3b4a5968778695a4b3c2d1e0f9a8b7c6d';
 
-function makeCheckout(files: Record<string, string>): string {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'curator-git-'));
+// The checkout sits one level inside a directory of its own, because a linked worktree's .git
+// names its git directory as a sibling (`../main-checkout`). Writing that sibling directly into
+// the system temp directory would collide with another machine's copy of these names.
+function makeCheckout(files: Record<string, string>): { root: string; dir: string } {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'curator-git-'));
+  const dir = path.join(root, 'work');
+  fs.mkdirSync(dir);
   for (const [name, contents] of Object.entries(files)) {
     const file = path.join(dir, name);
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, contents);
   }
-  return dir;
+  return { root, dir };
 }
 
 function withCheckout(files: Record<string, string>, check: (dir: string) => void): void {
-  const dir = makeCheckout(files);
+  const { root, dir } = makeCheckout(files);
   try {
     check(dir);
   } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
+    fs.rmSync(root, { recursive: true, force: true });
   }
 }
 
