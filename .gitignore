@@ -7,6 +7,11 @@ coverage/
 .env*
 !.env.example
 
+# Editor settings and TypeScript's incremental build cache: neither belongs to the project
+.idea/
+.vscode/
+*.tsbuildinfo
+
 # Generated review screenshots and artifacts
 artifacts/
 
