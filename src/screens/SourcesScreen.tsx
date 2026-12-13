@@ -183,7 +183,7 @@ export function SourcesScreen({
                     <span>Failed feeds ({failedSources.length})</span>
                   </h3>
                   <p className="text-xs text-ink-muted mt-0.5">
-                    Left out of your digest until they answer again.
+                    Left out of your edition until they answer again.
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -331,7 +331,7 @@ Search for writers, publications, or topics. The News Curator checks whether eac
                   type="text"
                   value={discoverQuery}
                   onChange={e => setDiscoverQuery(e.target.value)}
-                  placeholder="Search writers, publications, or topics…"
+                  placeholder="Search publications"
                   aria-label="Search writers, publications, or topics"
                   className="w-full min-h-11 rounded-xl bg-paper border border-[#ddd2bc] pl-10 pr-14 py-2.5 text-xs text-ink placeholder:text-[#a39a8c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8a5a24]/50 focus-visible:ring-offset-2 focus-visible:ring-offset-paper focus:border-[#8a5a24]"
                 />
@@ -351,7 +351,7 @@ Search for writers, publications, or topics. The News Curator checks whether eac
                 onClick={isDiscovering ? stopDiscoverSources : undefined}
                 disabled={!isDiscovering && !discoverQuery.trim()}
                 aria-label={isDiscovering ? 'Stop source discovery search' : undefined}
-                className="min-h-11 px-4 py-2.5 text-xs font-semibold rounded-xl bg-ink text-paper hover:bg-[#3a352d] transition disabled:opacity-50 whitespace-nowrap shrink-0 flex items-center justify-center gap-1.5"
+                className="min-h-11 px-4 py-2.5 text-xs font-semibold rounded-xl bg-ink text-paper hover:bg-[#3a352d] transition whitespace-nowrap shrink-0 flex items-center justify-center gap-1.5 disabled:cursor-not-allowed disabled:border disabled:border-[#d3c7ae] disabled:bg-[#ddd2bc] disabled:text-[#3f3a33]"
               >
                 {isDiscovering ? (
                   <>

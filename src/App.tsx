@@ -3,7 +3,7 @@ import { retryTransientStatus } from '../lib/serviceStatus';
 import React, { useState, useEffect } from 'react';
 import { 
   Bookmark, Rss, RefreshCw, Check, Plus, 
-  Upload, Sliders, ExternalLink, ArrowLeft,
+  Upload, ExternalLink, ArrowLeft,
   AlertCircle, Info, CircleCheck, X, Home, Library, BookOpen,
   ThumbsUp, ThumbsDown, Play, Pause, Square, Headphones,
   RotateCcw, ArrowRight, ChevronDown, LoaderCircle,
@@ -1530,7 +1530,7 @@ export default function App() {
             ? Boolean(chatKey || serverGeminiConfigured)
             : false;
       if (chatConfigured) {
-        checks.push(testProvider('Digest writing', 'chat', aiProvider, chatKey, aiBaseUrl.trim(), aiModel.trim()));
+        checks.push(testProvider('Edition writing', 'chat', aiProvider, chatKey, aiBaseUrl.trim(), aiModel.trim()));
       }
 
       const effectiveEmbeddingKey = embeddingApiKey.trim() || (embeddingKeyMatchesChatProvider ? chatKey : '');
@@ -2177,8 +2177,8 @@ export default function App() {
     markSetupComplete();
     setShowSetupWizard(false);
     showToast(calibrationVotes > 0
-      ? `Calibrated with ${calibrationVotes} verdict${calibrationVotes === 1 ? '' : 's'} — building your digest`
-      : 'Setup saved — building your digest');
+      ? `Calibrated with ${calibrationVotes} verdict${calibrationVotes === 1 ? '' : 's'} — building your edition`
+      : 'Setup saved — building your edition');
   };
 
   const loadCalibration = async () => {
@@ -4140,7 +4140,7 @@ export default function App() {
             ? 'Back to Desk'
             : activeTab === 'settings'
               ? 'Back to Settings'
-              : 'Back to Digest';
+              : 'Back to Today';
 
   const backgroundInert = Boolean(selectedArticle)
     || showAddSourceModal
@@ -4568,8 +4568,8 @@ export default function App() {
     }));
 
     showToast(restoredIds.length === 1
-      ? 'Restored 1 hidden story to your digest'
-      : `Restored ${restoredIds.length} hidden stories to your digest`);
+      ? 'Restored 1 hidden story to your edition'
+      : `Restored ${restoredIds.length} hidden stories to your edition`);
   };
   const currentCalibrationItem = calibrationCandidates[calibrationIndex];
   // A story stored before the server learned to fold its pictures still holds the feed's small
@@ -5084,21 +5084,24 @@ export default function App() {
               />
             )}
 
-            {(hasCuratorNote(selectedArticle.why) || selectedArticle.whyDetail) && (
-              <div className="reader-note font-sans mt-8">
-                {hasCuratorNote(selectedArticle.why) && (
-                  <>
-                    <div className="reader-accent text-[0.75rem] font-semibold">The News Curator’s note</div>
-                    <p className="reader-ink mt-2 text-[0.94rem] italic leading-relaxed opacity-85">{selectedArticle.why}</p>
-                  </>
-                )}
-                {/* The evidence the note's sentence was built from, one tap away. */}
-                {selectedArticle.whyDetail && <StoryWhyDetail detail={selectedArticle.whyDetail} />}
-              </div>
-            )}
-
             <div className="reader-body mt-11">
-              {articleParagraphs.length > 0 ? articleParagraphs.map((paragraph, idx) => {
+              {(() => {
+                // The note moves after the first visible body paragraph, so the article starts
+                // before its evidence. The paragraph indexes stay untouched for read-aloud.
+                const hasReaderNote = hasCuratorNote(selectedArticle.why) || selectedArticle.whyDetail;
+                const readerNote = hasReaderNote ? (
+                  <div key="reader-note" className="reader-note font-sans mt-8">
+                    {hasCuratorNote(selectedArticle.why) && (
+                      <>
+                        <div className="reader-accent text-[0.75rem] font-semibold">The News Curator’s note</div>
+                        <p className="reader-ink mt-2 text-[0.94rem] italic leading-relaxed opacity-85">{selectedArticle.why}</p>
+                      </>
+                    )}
+                    {/* The evidence the note's sentence was built from, one tap away. */}
+                    {selectedArticle.whyDetail && <StoryWhyDetail detail={selectedArticle.whyDetail} />}
+                  </div>
+                ) : null;
+                const renderedParagraphs = articleParagraphs.map((paragraph, idx) => {
                 const isSpeakingHere = readAloudActive && speechProgress.paragraph === idx;
                 const picture = parseImageBlock(paragraph);
                 if (picture) {
@@ -5200,9 +5203,19 @@ export default function App() {
                     {renderParagraphText(paragraph, handleExternalClick)}
                   </p>
                 );
-              }) : (
-                <p className="reader-dim text-base">This feed supplied no readable body text. Use “Read original” below to open the article.</p>
-              )}
+                });
+                const emptyBody = (
+                  <p key="reader-empty-body" className="reader-dim text-base">This feed supplied no readable body text. Use “Read original” below to open the article.</p>
+                );
+                if (!readerNote) return renderedParagraphs.length > 0 ? renderedParagraphs : emptyBody;
+                const firstVisible = renderedParagraphs.findIndex(block => block != null);
+                if (firstVisible === -1) return [readerNote, emptyBody];
+                return [
+                  ...renderedParagraphs.slice(0, firstVisible + 1),
+                  readerNote,
+                  ...renderedParagraphs.slice(firstVisible + 1),
+                ];
+              })()}
             </div>
 
             <div className="reader-dim flex items-center justify-center pt-10 pb-8">
@@ -5249,8 +5262,8 @@ export default function App() {
                     type="button"
                     onClick={() => undoHandleLess(selectedArticle.id)}
                     className="reader-link inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-xs font-medium transition-colors"
-                    title="Undo — put this one story back in your digest"
-                    aria-label="Undo — put this one story back in your digest"
+                    title="Undo — put this one story back in your edition"
+                    aria-label="Undo — put this one story back in your edition"
                   >
                     <RotateCcw className="w-4 h-4" />
                     <span>Undo</span>
@@ -5459,7 +5472,7 @@ export default function App() {
                     className="masthead-control"
                   >
                     <span className="masthead-stamp">
-                      <Sliders aria-hidden="true" className="h-4 w-4" />
+                      <Settings aria-hidden="true" className="h-4 w-4" />
                     </span>
                   </button>
                 </div>
@@ -5498,7 +5511,7 @@ export default function App() {
                 className="masthead-control ml-auto"
               >
                 <span className="masthead-stamp">
-                  <Sliders aria-hidden="true" className="h-4 w-4" />
+                  <Settings aria-hidden="true" className="h-4 w-4" />
                 </span>
               </button>
             </div>
@@ -6834,7 +6847,7 @@ export default function App() {
                   <div className="p-4 rounded-2xl bg-[#e9e1cf] border border-[#ddd2bc] text-center text-xs text-[#3f3a33]">
                     <CircleCheck className="w-5 h-5 text-ink mx-auto mb-2" />
                     {calibrationVotes} verdict{calibrationVotes === 1 ? '' : 's'} recorded. That is enough to
-                    rank today's digest.
+                    rank today's edition.
                   </div>
                 )}
 
@@ -6847,7 +6860,7 @@ export default function App() {
                     onClick={() => setSetupStep(3)}
                     className="inline-flex min-h-11 items-center px-2 -mr-2 font-medium text-ink underline underline-offset-4 transition"
                   >
-                    Continue
+                    Skip calibration
                   </button>
                 </div>
               </div>
@@ -6863,8 +6876,8 @@ export default function App() {
                   <p className="text-xs text-ink-muted leading-relaxed">
                     {calibrationVotes > 0
                       ? `Ranking from ${calibrationVotes} calibration verdict${calibrationVotes === 1 ? '' : 's'} plus any earlier votes.`
-                      : 'Ranking from the votes you cast on digest cards.'}
-                    {' '}No key and no third-party calls. Refreshing the digest rotates in pieces you have not seen.
+                      : 'Ranking from the votes you cast on edition cards.'}
+                    {' '}No key and no third-party calls. Refreshing the edition rotates in pieces you have not seen.
                   </p>
                 </div>
 
@@ -6874,7 +6887,7 @@ export default function App() {
                     onClick={finishSetup}
                     className="w-full px-4 py-2.5 rounded-xl bg-ink text-paper text-xs font-semibold hover:bg-[#3a352d] transition"
                   >
-                    Build my digest
+                    Build my edition
                   </button>
                   <button
                     type="button"
