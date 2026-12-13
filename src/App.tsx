@@ -105,7 +105,11 @@ import {
   type SpeechChunk,
 } from '../lib/speech';
 import { edgeVoiceId, edgeVoiceLabel, isOnlineSpeechVoice } from '../lib/edgeVoices';
-import { ONLINE_SPEECH_PREFETCH, OnlineSpeechPlayer } from '../lib/onlineSpeech';
+import {
+  ONLINE_SPEECH_PREFETCH,
+  OnlineSpeechPlayer,
+  speechFallbackAfterOnlineFailure,
+} from '../lib/onlineSpeech';
 import {
   SPEECH_INTERRUPTION_DELAY_MS,
   SPEECH_POSITION_STORAGE_KEY,
@@ -1106,6 +1110,11 @@ export default function App() {
   React.useEffect(() => {
     onlineVoiceIdRef.current = onlineVoiceId;
   }, [onlineVoiceId]);
+
+  // Set when an online clip fails: the rest of that reading is spoken by the phone, so one bad
+  // sentence does not end the listening. Playing again gives the online voice a fresh try.
+  const onlineFallbackRef = React.useRef(false);
+  const onlineSpeechActive = () => Boolean(onlineVoiceIdRef.current) && !onlineFallbackRef.current;
 
   // One player for the whole app: an <audio> element only starts a clip later if a tap has
   // already played it, so it must not be made again for each sentence.
@@ -3369,23 +3378,36 @@ export default function App() {
         speechUtteranceRef.current = null;
         advanceSpeechQueue(chunk, index, session);
       },
+      // The online voice could not make this sentence. The phone can still speak, so the reading
+      // carries on there from the same sentence instead of stopping at it.
       onError: () => {
         if (session !== speechSessionRef.current) return;
         if (speechStateRef.current !== 'playing') return;
-        abandonSpeech('The online voice did not answer — Settings › Read aloud can use your device voice.');
+        onlineFallbackRef.current = true;
+        onlineSpeechRef.current?.stop();
+        const deviceVoice = typeof window !== 'undefined' && 'speechSynthesis' in window;
+        if (speechFallbackAfterOnlineFailure(deviceVoice) === 'stop') {
+          abandonSpeech('The online voice did not answer, and this browser has no voice of its own.');
+          return;
+        }
+        showToast('The online voice did not answer — reading in your phone’s voice.');
+        speakDeviceChunk();
       },
     });
   };
 
   // Every caller says the same thing and means "the next sentence, in the voice the reader chose".
   const speakDeviceChunk = () => {
-    if (onlineVoiceIdRef.current) speakOnlineChunk();
+    if (onlineSpeechActive()) speakOnlineChunk();
     else speakOnDeviceChunk();
   };
 
   const startSpeech = (article: DigestItem, startIndex?: number) => {
+    // A new reading gives the online voice a fresh try: what failed last time may have been the
+    // moment, not the service.
+    onlineFallbackRef.current = false;
     const deviceVoice = typeof window !== 'undefined' && 'speechSynthesis' in window;
-    if (!deviceVoice && !onlineVoiceIdRef.current) {
+    if (!deviceVoice && !onlineSpeechActive()) {
       showToast('Speech audio is not supported in this browser.');
       return;
     }
@@ -3416,7 +3438,7 @@ export default function App() {
     requestWakeLock();
     // Still inside the tap: iOS only starts speaking from a user gesture, and a clip that
     // arrives a moment later is only allowed to start because the element was unlocked here.
-    if (onlineVoiceIdRef.current) onlineSpeech().unlock();
+    if (onlineSpeechActive()) onlineSpeech().unlock();
     speakDeviceChunk();
 
     // iOS can refuse silently, so a reading that never starts is stopped and said out loud
@@ -3440,7 +3462,7 @@ export default function App() {
     publishListening('paused');
     releaseWakeLock();
     // The device voice pauses through its own engine; an online clip pauses its own element
-    if (onlineVoiceIdRef.current) onlineSpeechRef.current?.pause();
+    if (onlineSpeechActive()) onlineSpeechRef.current?.pause();
     else if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       window.speechSynthesis.pause();
     }
@@ -3458,7 +3480,7 @@ export default function App() {
 
     // An online clip carries on from where it was paused. Paused in the beat between two
     // sentences there is nothing to carry on, so the queue opens the next sentence.
-    if (onlineVoiceIdRef.current) {
+    if (onlineSpeechActive()) {
       if (!onlineSpeechRef.current?.resume()) speakDeviceChunk();
       return;
     }
@@ -3476,7 +3498,7 @@ export default function App() {
   };
 
   const handleToggleReadAloud = (article: DigestItem) => {
-    if (typeof window === 'undefined' || (!('speechSynthesis' in window) && !onlineVoiceIdRef.current)) {
+    if (typeof window === 'undefined' || (!('speechSynthesis' in window) && !onlineSpeechActive())) {
       showToast('Speech audio is not supported in this browser.');
       return;
     }
@@ -3497,7 +3519,7 @@ export default function App() {
 
   // Tapping a paragraph while listening restarts the queue at that paragraph
   const jumpSpeechToParagraph = (paragraphIndex: number) => {
-    if (typeof window === 'undefined' || (!('speechSynthesis' in window) && !onlineVoiceIdRef.current)) return;
+    if (typeof window === 'undefined' || (!('speechSynthesis' in window) && !onlineSpeechActive())) return;
     const at = speechQueueRef.current.findIndex(chunk => chunk.paragraphIndex === paragraphIndex);
     if (at === -1) return;
 
