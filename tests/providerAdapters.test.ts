@@ -56,6 +56,12 @@ test('an OpenAI-style reply with no text names the reason it gave', () => {
     emptyChatReason({ choices: [{ finish_reason: 'stop', message: { content: '', reasoning_content: 'thinking…' } }] }),
     /wrote its reasoning but no answer/,
   );
+  // A model that runs out of allowance leaves reasoning behind too: the limit is the reason, and
+  // naming the model would send the reader looking for the wrong fix.
+  assert.equal(
+    emptyChatReason({ choices: [{ finish_reason: 'length', message: { content: '', reasoning_content: 'thinking…' } }] }),
+    'AI provider returned no message content: the output limit was reached before any text.',
+  );
   assert.equal(
     emptyChatReason({ choices: [{ finish_reason: 'content_filter' }] }),
     'AI provider returned no message content (finish reason content_filter).',
