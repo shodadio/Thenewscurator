@@ -2,6 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
+  emptyChatReason,
+  emptyGeminiReason,
+  geminiJsonConfig,
   parseModelJson,
   postAnthropicMessage,
   providerEndpoint,
@@ -27,6 +30,54 @@ test('a model reply is read from plain JSON, a fenced block, or an embedded valu
   assert.deepEqual(parseModelJson('Sure — here it is: {"picked":["x"]} hope that helps'), ['x']);
   assert.deepEqual(parseModelJson('Sure — here it is: {"picked":"x"} hope that helps'), { picked: 'x' });
   assert.throws(() => parseModelJson('not json at all'), /valid JSON/);
+});
+
+// The reason is what a reader needs: a blank reply is the symptom, and the limit or the block
+// behind it is what says whether to raise a budget or change the request.
+test('a Gemini reply with no text names the reason it gave', () => {
+  assert.match(
+    emptyGeminiReason({
+      candidates: [{ finishReason: 'MAX_TOKENS' }],
+      usageMetadata: { thoughtsTokenCount: 8192, candidatesTokenCount: 0 },
+    }),
+    /output limit was reached before any text — 8192 tokens went to thinking/,
+  );
+  assert.equal(emptyGeminiReason({ promptFeedback: { blockReason: 'SAFETY' } }), 'AI provider blocked the prompt (SAFETY).');
+  assert.match(emptyGeminiReason({ candidates: [{ finishReason: 'RECITATION' }] }), /finish reason RECITATION/);
+  assert.equal(emptyGeminiReason({}), 'AI provider returned no message content.');
+});
+
+test('an OpenAI-style reply with no text names the reason it gave', () => {
+  assert.match(
+    emptyChatReason({ choices: [{ finish_reason: 'length', message: { content: '' } }] }),
+    /output limit was reached/,
+  );
+  assert.match(
+    emptyChatReason({ choices: [{ finish_reason: 'stop', message: { content: '', reasoning_content: 'thinking…' } }] }),
+    /wrote its reasoning but no answer/,
+  );
+  assert.equal(
+    emptyChatReason({ choices: [{ finish_reason: 'content_filter' }] }),
+    'AI provider returned no message content (finish reason content_filter).',
+  );
+  assert.equal(emptyChatReason({}), 'AI provider returned no message content.');
+});
+
+// A thinking model spends the same allowance as its answer, so the allowance is stated and a
+// 2.5 Flash model is held to a known amount of thinking.
+test('a JSON request states its output allowance, and caps 2.5 Flash thinking', () => {
+  assert.deepEqual(geminiJsonConfig('gemini-2.5-flash'), {
+    responseMimeType: 'application/json',
+    maxOutputTokens: 8192,
+    thinkingConfig: { thinkingBudget: 1024 },
+  });
+  // Lite cannot think, and a 3-series model is left to its own default.
+  assert.deepEqual(geminiJsonConfig('gemini-2.5-flash-lite'), {
+    responseMimeType: 'application/json',
+    maxOutputTokens: 8192,
+  });
+  // A 3-series model keeps its own, larger allowance.
+  assert.deepEqual(geminiJsonConfig('gemini-3-flash'), { responseMimeType: 'application/json' });
 });
 
 test('an OpenAI-style reply is read whether its content is text or parts', () => {

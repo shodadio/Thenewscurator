@@ -83,6 +83,9 @@ import {
 } from './lib/requestBody';
 import {
   getProviderJson,
+  emptyChatReason,
+  emptyGeminiReason,
+  geminiJsonConfig,
   parseModelJson,
   postAnthropicMessage,
   postProviderJson,
@@ -276,7 +279,7 @@ async function callOpenAICompatible(config: ProviderRequestConfig, prompt: strin
     output: data?.usage?.completion_tokens,
   });
   const text = readOpenAIChatText(data);
-  if (!text) throw new Error('AI provider returned no message content.');
+  if (!text) throw new Error(emptyChatReason(data));
   return parseModelJson(text);
 }
 
@@ -313,7 +316,7 @@ async function callDeskModel(
       output: data?.usage?.completion_tokens,
     });
     const text = readOpenAIChatText(data);
-    if (!text) throw new Error('AI provider returned no message content.');
+    if (!text) throw new Error(emptyChatReason(data));
     return parseModelJson(text);
   }
 
@@ -337,13 +340,14 @@ async function callDeskModel(
         })
       : geminiClient;
     if (!client) throw new Error('No Gemini API key is available.');
+    const model = config.model.trim() || 'gemini-2.5-flash';
     const response = await client.models.generateContent({
-      model: config.model.trim() || 'gemini-2.5-flash',
+      model,
       contents: prompt,
-      config: { responseMimeType: 'application/json' },
+      config: geminiJsonConfig(model) as any,
     });
     recordGeminiUsage(response);
-    if (!response.text) throw new Error('AI provider returned no message content.');
+    if (!response.text) throw new Error(emptyGeminiReason(response));
     return parseModelJson(response.text);
   }
 
@@ -2108,17 +2112,17 @@ async function startServer() {
 
           if (activeAi) {
             try {
+              const geminiModel = clientModel || 'gemini-2.5-flash';
               const response = await activeAi.models.generateContent({
-                model: clientModel || 'gemini-2.5-flash',
+                model: geminiModel,
                 contents: prompt,
-                config: { responseMimeType: 'application/json' }
+                config: geminiJsonConfig(geminiModel) as any,
               });
               recordGeminiUsage(response);
-              if (response.text) {
-                const parsed = parseModelJson(response.text);
-                const list = Array.isArray(parsed) ? parsed : (parsed?.items || parsed?.selections || parsed?.digest);
-                if (Array.isArray(list) && list.length > 0) aiSelections = list;
-              }
+              if (!response.text) throw new Error(emptyGeminiReason(response));
+              const parsed = parseModelJson(response.text);
+              const list = Array.isArray(parsed) ? parsed : (parsed?.items || parsed?.selections || parsed?.digest);
+              if (Array.isArray(list) && list.length > 0) aiSelections = list;
             } catch (err: any) {
               aiCurationError = String(err?.message || err);
               console.warn('[Curator] Gemini curation failed:', err.message);
