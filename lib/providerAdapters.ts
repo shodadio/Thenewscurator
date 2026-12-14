@@ -162,17 +162,33 @@ export function emptyChatReason(data: any): string {
 // The desk and the digest both ask for JSON, and the answer shares its allowance with the
 // model's thinking: a model that thinks can spend the whole allowance before the first
 // character of JSON, which arrives as a 200 with no text. The allowance is stated, and a 2.5
-// Flash model is held to a known amount of thinking so the answer always has room.
+// model that can think is held to a known amount of thinking so the answer always has room.
 export function geminiJsonConfig(model: string): Record<string, unknown> {
   const config: Record<string, unknown> = { responseMimeType: 'application/json' };
   // A 2.5 model draws its thinking from the output allowance, whose default is 8,192 tokens, so
-  // the allowance is stated and a Flash model is held to a known amount of thinking. Any other
-  // model keeps its own allowance: a 3-series model can answer well beyond this one.
+  // the allowance is stated and every 2.5 model that can think is held to a known amount of it. A
+  // Pro model left to think freely spent the allowance before its answer and answered with
+  // nothing, which the desk reported as no message content. Lite cannot think, and a 3-series
+  // model can answer well beyond this allowance.
   if (model.includes('2.5')) {
     config.maxOutputTokens = 8192;
-    if (/gemini-2\.5-flash(?!-lite)/.test(model)) config.thinkingConfig = { thinkingBudget: 1024 };
+    if (!model.includes('lite')) config.thinkingConfig = { thinkingBudget: 1024 };
   }
   return config;
+}
+
+// An OpenAI-style provider states the answer's allowance the same way, and a model that reasons
+// draws on it too: 4,096 tokens left a model that thinks nothing to write its answer with, and
+// the desk reported "the output limit was reached before any text". The allowance is doubled, so
+// the few thousand tokens of JSON the desk and the digest ask for have room after the thinking.
+export const OPENAI_JSON_TOKENS = 8192;
+
+export function openAiJsonBody(model: string, prompt: string): Record<string, unknown> {
+  return {
+    model,
+    messages: [{ role: 'user', content: prompt }],
+    max_tokens: OPENAI_JSON_TOKENS,
+  };
 }
 
 // Anthropic has no server-side timeout of its own here, and the request itself is a raw fetch:

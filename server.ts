@@ -87,6 +87,7 @@ import {
   emptyChatReason,
   emptyGeminiReason,
   geminiJsonConfig,
+  openAiJsonBody,
   parseModelJson,
   postAnthropicMessage,
   postProviderJson,
@@ -277,7 +278,7 @@ async function callOpenAICompatible(config: ProviderRequestConfig, prompt: strin
   const data = await postProviderJson(
     providerEndpoint(config.baseUrl, 'chat/completions'),
     { Authorization: `Bearer ${config.apiKey}` },
-    { model: config.model, messages: [{ role: 'user', content: prompt }], max_tokens: 4096 },
+    openAiJsonBody(config.model, prompt),
   );
   recordModelUsage({
     input: data?.usage?.prompt_tokens,
@@ -313,7 +314,7 @@ async function callDeskModel(
     const data = await postProviderJson(
       providerEndpoint(config.baseUrl, 'chat/completions'),
       { Authorization: `Bearer ${config.apiKey}` },
-      { model: config.model, messages: [{ role: 'user', content: prompt }], max_tokens: 4096 },
+      openAiJsonBody(config.model, prompt),
       45_000,
     );
     recordModelUsage({
