@@ -24,6 +24,7 @@ import {
   localSemanticMatches,
   localSemanticScores,
   maxPerSourceFor,
+  providerCandidates,
   scoreCandidates,
   selectDiverse,
   freshCandidates,
@@ -1938,9 +1939,20 @@ async function startServer() {
       const localScores = localSemanticScores(feedbackExamples, candidatePool, digestNowMs, semanticMatches);
       const semanticScores = new Map<string, number>(localScores);
 
-      // Optional provider embeddings sharpen those scores; they never silently replace them.
+      // Optional provider embeddings sharpen those scores; they never silently replace them. The
+      // pool is in feed order, so the 80 the provider scores are the top of the built-in ranking,
+      // not the first feeds read: the rest keep their built-in score.
       let providerSemanticMatches = 0;
-      const semanticItems = candidatePool.slice(0, 80);
+      const semanticItems = providerCandidates(candidatePool, {
+        seed,
+        semanticScores: localScores,
+        moreIds,
+        moreTopics,
+        lessTopics,
+        readingStats,
+        exposurePenalty,
+        nowMs: digestNowMs,
+      }, 80);
       const providerScoresById = new Map<string, number>();
       if (embeddingConfig.provider !== 'none' && feedbackExamples.length > 0 && semanticItems.length > 0) {
         try {

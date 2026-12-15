@@ -19,6 +19,7 @@ import {
   matchesInterest,
   maxPerFolderFor,
   maxPerSourceFor,
+  providerCandidates,
   recencyPhrase,
   recencyWeight,
   scoreCandidates,
@@ -1134,4 +1135,26 @@ test('a reader who follows one shelf keeps it, and a thin day still fills the ed
     3,
     'a day whose news sits in one shelf fills the edition rather than holding to a cap it cannot meet',
   );
+});
+
+// The provider scores a fixed number of stories, and the pool arrives in feed order. Cutting the
+// first 80 in that order scored whichever feeds came first, so the stories the edition weighed
+// were left with their built-in score while an arbitrary 80 were sharpened.
+test('the stories the provider scores are the ones the built-in ranking puts highest', () => {
+  const now = 1_760_000_000_000;
+  const pool = Array.from({ length: 120 }, (_, index) => ({
+    id: `story-${index}`,
+    source: `Feed ${index % 6}`,
+    title: `Story number ${index}`,
+    summary: 'A summary of the story.',
+    publishedAtMs: now - 60 * 60 * 1000,
+  }));
+  // The one the reader liked sits at the end of the pool, in the last feed read.
+  const chosen = providerCandidates(pool, { seed: 'eval', moreIds: ['story-119'] }, 80);
+  assert.equal(chosen.length, 80);
+  assert.ok(chosen.some(item => item.id === 'story-119'), 'the liked story is sent to the provider');
+  assert.equal(new Set(chosen.map(item => item.id)).size, 80);
+  // A pool that already fits the cap is sent whole, in the order it came.
+  assert.equal(providerCandidates(pool.slice(0, 80), { seed: 'eval', moreIds: [] }, 80).length, 80);
+  assert.equal(providerCandidates(pool.slice(0, 80), { seed: 'eval', moreIds: [] }, 80)[0].id, 'story-0');
 });
