@@ -56,6 +56,7 @@ import { keepsEditionPlace } from './lib/editionPlacement';
 import { apifyCandidatesFromDataset, apifySearchInput, apifySearchUrl } from './lib/apifySearch';
 import { normalizeModelCatalog } from './lib/modelCatalog';
 import { noProviderKeyMessage, providerKeySource, serverKeyUsable } from './lib/providerKey';
+import { providerSelection, serverKeysFrom } from './lib/serverKeys';
 import { aiCurationReport } from './lib/aiCuration';
 import { buildCurationPrompt } from './lib/curationPrompt';
 import { modelCandidateFor, modelCandidates } from './lib/modelCandidates';
@@ -297,7 +298,7 @@ async function callAnthropic(apiKey: string, prompt: string, model: string): Pro
 }
 
 // The desk uses the same provider configuration as the digest: the caller's OpenAI-compatible,
-// Anthropic or Gemini settings, or the deployment's Gemini key when the route is allowed to use
+// Anthropic or Gemini settings, or the deployment's edition key when the route is allowed to use
 // it. A missing or unusable configuration is not an error — the desk stays a coverage map and
 // says so, rather than spending a key to produce a partial page.
 async function callDeskModel(
@@ -803,6 +804,9 @@ async function startServer() {
         },
       })
     : null;
+  // The keys this deployment offers its readers for the edition and the matching, read once here.
+  // No route reads the environment for itself, and no route ever answers with a key.
+  const serverKeys = serverKeysFrom(process.env, ALLOW_SERVER_KEY);
   const semanticEmbeddingCache = new Map<string, number[]>();
 
   const embedSemanticTexts = async (
@@ -1185,8 +1189,11 @@ async function startServer() {
 
   app.get('/api/semantic-status', (_req, res) => {
     res.json({
-      // Whether this deployment offers its own key, which is what the app may promise a reader.
+      // Whether this deployment offers its own key, which is what the app may promise a reader. The
+      // value of a key is never answered, here or anywhere else: only which kinds it can run.
       geminiConfigured: Boolean(ai),
+      editionProvider: serverKeys.edition?.provider || '',
+      matchingProvider: serverKeys.matching?.provider || '',
       localEngine: true,
     });
   });
@@ -1730,18 +1737,28 @@ async function startServer() {
     try {
       const body = parseCurateBody(req.body);
       const { sources: clientSources, signals, readingStats, serendipityDial, itemCount, feedback: feedbackExamples } = body;
-      const requestedProvider = body.provider;
+      // A reader's own key wins. When they asked for a provider and brought no key, the deployment's
+      // edition key stands in, with the provider, address and model that key belongs to.
+      const selection = providerSelection(
+        { provider: body.provider, apiKey: body.apiKey, baseUrl: body.baseUrl, model: body.model },
+        serverKeys.edition,
+      );
+      const requestedProvider = selection.provider;
       const provider = requestedProvider === 'openai' ? 'openai-compatible' : requestedProvider;
-      const clientApiKey = body.apiKey;
-      const clientBaseUrl = body.baseUrl;
-      const clientModel = body.model;
+      const clientApiKey = selection.apiKey;
+      const clientBaseUrl = selection.baseUrl;
+      const clientModel = selection.model;
       const embeddingProvider = body.embeddingProvider;
-      const embeddingConfig = {
-        provider: embeddingProvider,
-        apiKey: body.embeddingApiKey || (embeddingProvider === provider ? clientApiKey : ''),
-        baseUrl: body.embeddingBaseUrl || (embeddingProvider === provider ? clientBaseUrl : ''),
-        model: body.embeddingModel,
-      };
+      // Matching falls back the same way, on the deployment's matching key.
+      const embeddingConfig = providerSelection(
+        {
+          provider: embeddingProvider,
+          apiKey: body.embeddingApiKey || (embeddingProvider === provider ? clientApiKey : ''),
+          baseUrl: body.embeddingBaseUrl || (embeddingProvider === provider ? clientBaseUrl : ''),
+          model: body.embeddingModel,
+        },
+        serverKeys.matching,
+      );
 
       // An AI build was asked for only when a provider was chosen and given a key. Whether the
       // pass could run also depends on the pool, which is checked where it runs.
@@ -1937,7 +1954,7 @@ async function startServer() {
       let providerSemanticMatches = 0;
       const semanticItems = candidatePool.slice(0, 80);
       const providerScoresById = new Map<string, number>();
-      if (embeddingProvider !== 'none' && feedbackExamples.length > 0 && semanticItems.length > 0) {
+      if (embeddingConfig.provider !== 'none' && feedbackExamples.length > 0 && semanticItems.length > 0) {
         try {
           const feedbackTexts = feedbackExamples.map(entry => composeVoteText(entry));
           const candidateTexts = semanticItems.map(item => composeSemanticText(item));
@@ -2290,12 +2307,12 @@ async function startServer() {
       const analysis = await analyzeDeskEdition(
         built.edition,
         items,
-        {
-          provider: body.provider,
-          apiKey: body.apiKey,
-          baseUrl: body.baseUrl,
-          model: body.model,
-        },
+        // A reader's own key wins, and the deployment's edition key stands in when they asked for
+        // a provider and brought none.
+        providerSelection(
+          { provider: body.provider, apiKey: body.apiKey, baseUrl: body.baseUrl, model: body.model },
+          serverKeys.edition,
+        ),
         ai,
       );
       const edition: DeskEdition = {
