@@ -1,5 +1,4 @@
 import express from 'express';
-import { createServer as createViteServer } from 'vite';
 import { GoogleGenAI } from '@google/genai';
 import dotenv from 'dotenv';
 import http from 'http';
@@ -3478,7 +3477,11 @@ Return a JSON array (wrapped in \`\`\`json ... \`\`\`) where each object has:
     app.use(express.static(distDir, { index: false, maxAge: '1h' }));
     app.get('/{*splat}', (_req, res) => res.sendFile(path.join(distDir, 'index.html')));
   } else {
-    // Vite middleware for development (HMR disabled in cloud iframe to prevent WebSocket closed errors)
+    // Vite middleware for development (HMR disabled in cloud iframe to prevent WebSocket closed errors).
+    // The build tool is loaded here rather than with the rest of the imports: a container serves
+    // the built bundle and never mounts Vite, so importing it eagerly kept a bundler and its
+    // native compiler resident in a 512Mi container for the sake of a branch it never takes.
+    const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: {
         middlewareMode: true,
