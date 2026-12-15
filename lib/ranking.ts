@@ -887,6 +887,19 @@ export function scoreCandidates(
   return { scored, deprioritizedIds };
 }
 
+// The stories the provider embeds. It scores a fixed number of them and the pool arrives in feed
+// order, so the first 80 were whichever feeds came first — not the stories the edition weighs.
+// The 80 are cut from the built-in ranking's own order, so the stories it scores are the ones it
+// would pick; the rest keep their built-in score.
+export function providerCandidates(
+  pool: any[],
+  options: ScoreOptions,
+  limit = 80,
+): any[] {
+  if (pool.length <= limit) return pool;
+  return scoreCandidates(pool, options).scored.slice(0, limit);
+}
+
 // Spread the digest across sources: at least 2 per source, but never so many that one feed
 // fills the edition.
 export const maxPerSourceFor = (itemCount: number, distinctSources: number): number =>
