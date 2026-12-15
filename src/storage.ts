@@ -5,6 +5,7 @@
 // write in the app goes through here instead of calling setItem directly.
 
 import { backupFile } from '../lib/backup';
+import { saveTextFile, type SaveTextOutcome } from './autoBackup';
 
 export type StorageFailure = 'quota' | 'blocked';
 
@@ -117,26 +118,17 @@ export function readAppData(): Record<string, string> {
 }
 
 /**
- * Downloads everything the News Curator has stored, so a broken page doesn't mean a lost library. The
- * payload comes from the same builder the automatic backup file uses, so the two copies are
- * the same format and either one can be restored.
+ * Saves a copy of everything the News Curator has stored, where the reader says, so a broken
+ * page doesn't mean a lost library. The payload comes from the same builder the automatic
+ * backup file uses, so the two copies are the same format and either one can be restored.
  */
-export function downloadAppData(): boolean {
-  try {
-    const now = new Date();
-    const blob = new Blob([JSON.stringify(backupFile(readAppData(), now), null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = `the-news-curator-data-${now.toISOString().slice(0, 10)}.json`;
-    document.body.appendChild(anchor);
-    anchor.click();
-    anchor.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    return true;
-  } catch {
-    return false;
-  }
+export async function exportAppData(): Promise<SaveTextOutcome> {
+  const now = new Date();
+  return saveTextFile(
+    `the-news-curator-data-${now.toISOString().slice(0, 10)}.json`,
+    JSON.stringify(backupFile(readAppData(), now), null, 2),
+    { description: 'The News Curator backup', mime: 'application/json', extension: '.json' },
+  );
 }
 
 /**

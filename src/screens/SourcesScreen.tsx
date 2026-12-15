@@ -57,7 +57,7 @@ interface SourcesScreenProps {
   refreshingAllFeeds: boolean;
   openAddSourceModal: () => void;
   openImportModal: () => void;
-  handleExportOPML: () => void;
+  handleExportOPML: () => Promise<void>;
   deleteDeadSources: () => void;
   handleRefreshAllFeeds: () => Promise<void>;
   handleRefreshSource: (source: SourceItem) => Promise<void>;
@@ -826,8 +826,8 @@ Search for writers, publications, or topics. The News Curator checks whether eac
           <div className="flex justify-end">
             <button
               type="button"
-              onClick={handleExportOPML}
-              title="Download every watched source as an OPML file, to import into another reader"
+              onClick={() => void handleExportOPML()}
+              title="Save every watched source as an OPML file, to import into another reader"
               className="inline-flex min-h-6 items-center gap-1.5 text-xs text-ink-muted transition hover:text-[#3f3a33]"
             >
               <Download className="w-3.5 h-3.5" />
