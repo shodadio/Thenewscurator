@@ -2232,9 +2232,9 @@ async function startServer() {
     }
   });
 
-  // The desk reads the fixed slate plus the reader's feeds and returns a coverage map. It has no
-  // provider pass: leads, access and gaps come from the feeds; framing and "why it matter" are
-  // labelled as not analysed until the provider slice lands.
+  // The desk reads the fixed slate plus the reader's feeds and returns a coverage map. Leads, access
+  // and gaps come from the feeds; the configured provider then labels framing, voice and "why it
+  // matters". Without a usable provider the desk stays coverage-only rather than failing the build.
   app.post('/api/desk/build', rateLimit('desk-build', 12), requestBudget('Building the desk', 90_000), async (req, res) => {
     try {
       const body = parseDeskBuildBody(req.body);
