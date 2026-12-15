@@ -5,6 +5,7 @@ import {
   emptyChatReason,
   emptyGeminiReason,
   geminiJsonConfig,
+  openAiJsonBody,
   parseModelJson,
   postAnthropicMessage,
   providerEndpoint,
@@ -69,10 +70,16 @@ test('an OpenAI-style reply with no text names the reason it gave', () => {
   assert.equal(emptyChatReason({}), 'AI provider returned no message content.');
 });
 
-// A thinking model spends the same allowance as its answer, so the allowance is stated and a
-// 2.5 Flash model is held to a known amount of thinking.
-test('a JSON request states its output allowance, and caps 2.5 Flash thinking', () => {
+// A thinking model spends the same allowance as its answer, so the allowance is stated and every
+// 2.5 model that can think is held to a known amount of thinking.
+test('a JSON request states its output allowance, and caps the thinking of every 2.5 model that can', () => {
   assert.deepEqual(geminiJsonConfig('gemini-2.5-flash'), {
+    responseMimeType: 'application/json',
+    maxOutputTokens: 8192,
+    thinkingConfig: { thinkingBudget: 1024 },
+  });
+  // A Pro model thinks by default and was left to spend the whole allowance before its answer.
+  assert.deepEqual(geminiJsonConfig('gemini-2.5-pro'), {
     responseMimeType: 'application/json',
     maxOutputTokens: 8192,
     thinkingConfig: { thinkingBudget: 1024 },
@@ -84,6 +91,16 @@ test('a JSON request states its output allowance, and caps 2.5 Flash thinking', 
   });
   // A 3-series model keeps its own, larger allowance.
   assert.deepEqual(geminiJsonConfig('gemini-3-flash'), { responseMimeType: 'application/json' });
+});
+
+// The same allowance, for a provider that states it in the request body: 4,096 tokens went to a
+// model's reasoning, and the desk was told the output limit was reached before any text.
+test('an OpenAI-style JSON request states an allowance its thinking can share', () => {
+  assert.deepEqual(openAiJsonBody('gpt-5', 'prompt'), {
+    model: 'gpt-5',
+    messages: [{ role: 'user', content: 'prompt' }],
+    max_tokens: 8192,
+  });
 });
 
 test('an OpenAI-style reply is read whether its content is text or parts', () => {
