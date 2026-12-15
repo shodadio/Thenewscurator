@@ -38,7 +38,7 @@ import type { WhyDetail, WhyMatch } from './lib/whyDetail';
 import { parseOpmlText } from './lib/opml';
 import { dedupeSources, normalizeFeedUrl } from './lib/sourceDedupe';
 import { mapWithConcurrency } from './lib/mapWithConcurrency';
-import { articleLooksIncomplete, htmlToReadableText } from './lib/markup';
+import { articleLooksIncomplete, articleRegion, htmlToReadableText } from './lib/markup';
 import { parseArticleAuthor, parseFeedChannelDescription, parseFeedSiteUrl, parseSitePageDescription } from './lib/sourceMetadata';
 import { buildReadableDigest } from './lib/digestAvailability';
 import { buildDeskEdition } from './lib/deskBuild';
@@ -1445,32 +1445,21 @@ async function startServer() {
   const ARTICLE_TEXT_FAILURE_TTL = 10 * 60 * 1000;
   const MAX_ARTICLE_TEXT_CACHE_ENTRIES = 300;
 
-  // The part of a page that is the piece itself. Both the text and the video are read from it, so
-  // a player in the site's sidebar is never mistaken for the article's own.
-  // Publishers put the masthead, a subscribe modal and the piece inside one <article>, and name
-  // the piece's own container by class. Starting there leaves the furniture above it behind: a
-  // Substack post otherwise opens with its email-capture modal, the section label, the standfirst
-  // and the comment count before the first sentence.
-  const bodyContainerTag = /<div\b[^>]*class\s*=\s*["'][^"']*\b(?:available-content|body markup|article-body|article-content|entry-content|post-body|post-content|story-body)\b[^"']*["'][^>]*>/i;
-  const articleRegion = (html: string): string => {
-    const articleMatch = html.match(/<article\b[^>]*>([\s\S]*?)<\/article>/i);
-    const mainMatch = articleMatch?.[1] ? null : html.match(/<main\b[^>]*>([\s\S]*?)<\/main>/i);
-    const region = articleMatch?.[1] || mainMatch?.[1] || '';
-    if (!region) return '';
-    // The container's own closing tag stays in the slice; the stray tag is stripped with the rest.
-    const start = region.match(bodyContainerTag)?.index ?? 0;
-    return start > 0 ? region.slice(start) : region;
-  };
-
+  // The part of a page that is the piece itself, read from lib/markup so the server and its tests
+  // agree on which part that is. Both the text and the video are read from it, so a player in the
+  // site's sidebar is never mistaken for the article's own.
   const extractArticleBody = (html: string, baseUrl = ''): string => {
     let body = articleRegion(html);
     if (!body) return '';
 
     // A figure is kept: it holds the chart or the illustration the piece is about. Its caption
-    // and the player and page chrome around it still go.
+    // and the player and page chrome around it still go. The page's own headline repeats the
+    // title the reader already prints, and the section label beside it names the issue, so a
+    // block carrying either in a headline span goes with them: Private Eye writes both that way.
     body = body
       .replace(/<(figcaption|audio|video|iframe|script|style|noscript|svg|form|button|nav|header|footer)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, ' ')
-      .replace(/<h1\b[^>]*>[\s\S]*?<\/h1\s*>/gi, ' ');
+      .replace(/<h1\b[^>]*>[\s\S]*?<\/h1\s*>/gi, ' ')
+      .replace(/<p\b[^>]*>(?:(?!<\/p>)[\s\S])*?<span\b[^>]*class\s*=\s*["'][^"']*\bheadline\b[^"']*["'][^>]*>[\s\S]*?<\/p\s*>/gi, ' ');
 
     const excludedClassNames = /(?:^|[\s_-])(?:author|byline|related|recommend(?:ation|ed)?|newsletter|subscribe|share|social|audio|player|caption|tldr|standfirst|dek|bio|advert|promoted|read[-_ ]?more|post[-_ ]?meta|article[-_ ]?meta|outbrain|taboola)(?=$|[\s_-])/i;
     const taggedBlocks = /<(div|section|aside|p|h[2-6]|ul|ol)\b[^>]*(?:class|id)\s*=\s*["'][^"']*["'][^>]*>[\s\S]*?<\/\1\s*>/gi;

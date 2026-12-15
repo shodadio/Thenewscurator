@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { ARTICLE_BODY_CLEANER_VERSION, articleLooksIncomplete, articleNeedsBodyRefresh, blockMarker, cleanHtml, decodeEntities, distinctLeadOpening, htmlToReadableText, isImageBlock, isTableBlock, leadOpeningParagraph, repairSplitDigits, splitDenseParagraph, splitSentences, stripMarkdownBlocks, stripMarkdownEmphasis, stripMarkdownSyntax, trimSummaryFurniture } from '../lib/markup.ts';
+import { ARTICLE_BODY_CLEANER_VERSION, articleLooksIncomplete, articleNeedsBodyRefresh, articleRegion, blockMarker, cleanHtml, decodeEntities, distinctLeadOpening, htmlToReadableText, isImageBlock, isTableBlock, leadOpeningParagraph, repairSplitDigits, splitDenseParagraph, splitSentences, stripMarkdownBlocks, stripMarkdownEmphasis, stripMarkdownSyntax, trimSummaryFurniture } from '../lib/markup.ts';
 
 test('a body from an older cleaner is read again once', () => {
   const story = { url: 'https://example.com/story' };
@@ -697,6 +697,43 @@ test('htmlToReadableText stops a paywalled piece at the teaser', () => {
     '<p>With a subscription you get access to the subscriber-only newsletter and interviews.</p>',
   ].join(''));
   assert.equal(body, 'The piece opens and then stops at the paywall.');
+});
+
+// Private Eye closes its free piece with the offer in the same line, and the issue's other
+// stories follow it: without the cut, the reader was handed the pitch and the next issue's leads
+// as if they were the piece.
+test('htmlToReadableText stops a piece at the magazine paywall offer', () => {
+  const body = htmlToReadableText([
+    '<p>THE ink was barely dry on the ruling when the minister spoke.</p>',
+    '<p>The government has one easy option, and in compliance with its own sanctions.</p>',
+    '<p>To read all these stories in full, please buy issue 1689 of Private Eye - you can '
+      + '<a href="https://checkout.example.com/issue">subscribe here</a> and have the magazine '
+      + 'delivered to your home every fortnight.</p>',
+    '<p>Next issue on sale: 16th December 2026</p>',
+    '<p>More top stories in the latest issue:</p>',
+    '<p>FEEL THE MILBURN</p>',
+    '<p>Alan Milburn has a powerful role with the ear of government.</p>',
+  ].join(''));
+  assert.equal(
+    body,
+    'THE ink was barely dry on the ruling when the minister spoke.\n\n'
+      + 'The government has one easy option, and in compliance with its own sanctions.',
+  );
+});
+
+// Private Eye has no <article> or <main>: the piece sits in `<div id="story" class="article">`,
+// so the region was never found and the reader kept the feed's first paragraph.
+test('articleRegion reads a page whose piece sits in the container its class names', () => {
+  const page = '<div id="page"><div id="story" class="article"><p>Junta gatherers</p>'
+    + '<p>THE ink was barely dry.</p></div></div>';
+  assert.equal(
+    articleRegion(page),
+    '<div id="story" class="article"><p>Junta gatherers</p><p>THE ink was barely dry.</p></div></div>',
+  );
+  // An <article> still names the region, whatever else the page carries.
+  assert.equal(articleRegion('<article><p>In the article.</p></article>'), '<p>In the article.</p>');
+  // A caption's class is not the piece's container, and a page naming none gives nothing.
+  assert.equal(articleRegion('<div id="page"><p class="article-caption">Not the piece.</p></div>'), '');
 });
 
 test('htmlToReadableText keeps the article when a sign-in prompt is not a paywall', () => {
