@@ -1,7 +1,7 @@
 import React from 'react';
 import { AlertCircle, Download, RefreshCw } from 'lucide-react';
 import { CuratorMark } from './CuratorLogo';
-import { downloadAppData } from '../storage';
+import { exportAppData } from '../storage';
 
 interface ErrorBoundaryProps {
   children: React.ReactNode;
@@ -32,12 +32,19 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
     window.location.reload();
   };
 
-  private handleExport = () => {
-    const downloaded = downloadAppData();
+  private handleExport = async () => {
+    const outcome = await exportAppData();
     this.setState({
-      exportNote: downloaded
-        ? 'Downloaded a copy of everything the News Curator has stored in this browser.'
-        : 'This browser would not let the News Curator read its storage. Try Reload first.',
+      exportNote:
+        outcome.kind === 'saved'
+          ? `Saved a copy of everything the News Curator has stored in this browser as ${outcome.name}.`
+          : outcome.kind === 'shared'
+            ? 'Shared a copy of everything the News Curator has stored in this browser.'
+            : outcome.kind === 'downloaded'
+              ? 'Downloaded a copy of everything the News Curator has stored in this browser.'
+              : outcome.kind === 'cancelled'
+                ? null
+                : 'This browser would not let the News Curator read its storage. Try Reload first.',
     });
   };
 

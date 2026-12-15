@@ -32,6 +32,81 @@ type SaveFilePicker = (options?: {
 
 const BACKUP_FILE_NAME = 'the-news-curator-backup.json';
 
+export type SaveTextOutcome =
+  | { kind: 'saved'; name: string }
+  | { kind: 'shared' }
+  | { kind: 'downloaded' }
+  | { kind: 'cancelled' }
+  | { kind: 'failed' };
+
+export interface SaveTextFormat {
+  description: string;
+  mime: string;
+  extension: string;
+}
+
+/**
+ * Saves a text file where the reader says. A browser with a save dialog asks for the place to
+ * put it; a browser with no dialog — a phone's — offers the share sheet, so the reader can send
+ * it to Files or anywhere else instead of finding it in the download folder. Only a browser with
+ * neither falls back to its own download folder.
+ */
+export async function saveTextFile(
+  name: string,
+  text: string,
+  format: SaveTextFormat,
+): Promise<SaveTextOutcome> {
+  if (typeof window === 'undefined') return { kind: 'failed' };
+
+  const picker = (window as unknown as { showSaveFilePicker?: SaveFilePicker }).showSaveFilePicker;
+  if (typeof picker === 'function') {
+    try {
+      const handle = await picker.call(window, {
+        suggestedName: name,
+        types: [{ description: format.description, accept: { [format.mime]: [format.extension] } }],
+      });
+      const writable = await handle.createWritable();
+      await writable.write(text);
+      await writable.close();
+      return { kind: 'saved', name: handle.name };
+    } catch (error) {
+      // Cancelling the dialog is the reader's answer; a browser that refuses it still has its
+      // share sheet or its download.
+      if ((error as { name?: string } | null)?.name === 'AbortError') return { kind: 'cancelled' };
+    }
+  }
+
+  const share = (globalThis.navigator as unknown as {
+    share?: (data: { files: File[]; title?: string }) => Promise<void>;
+    canShare?: (data: { files: File[] }) => boolean;
+  } | undefined);
+  if (typeof File === 'function' && typeof share?.share === 'function') {
+    const file = new File([text], name, { type: format.mime });
+    try {
+      if (share.canShare?.({ files: [file] })) {
+        await share.share({ files: [file], title: name });
+        return { kind: 'shared' };
+      }
+    } catch (error) {
+      if ((error as { name?: string } | null)?.name === 'AbortError') return { kind: 'cancelled' };
+    }
+  }
+
+  try {
+    const blobUrl = URL.createObjectURL(new Blob([text], { type: format.mime }));
+    const anchor = document.createElement('a');
+    anchor.href = blobUrl;
+    anchor.download = name;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    window.setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+    return { kind: 'downloaded' };
+  } catch {
+    return { kind: 'failed' };
+  }
+}
+
 const DB_NAME = 'curator_auto_backup';
 const STORE_NAME = 'files';
 const HANDLE_KEY = 'library';

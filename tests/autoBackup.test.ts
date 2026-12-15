@@ -6,6 +6,7 @@ import {
   backupPermission,
   canExportToFolder,
   exportBackupToFolder,
+  saveTextFile,
   writeBackupFile,
   type AutoBackupHandle,
 } from '../src/autoBackup.ts';
@@ -110,4 +111,98 @@ test('manual export asks for a folder only once and reuses it', async () => {
     browser.window = originalWindow;
     browser.indexedDB = originalIndexedDb;
   }
+});
+
+// The export used to hand the file straight to the browser's download folder. A save dialog
+// asks the reader where it goes, and a phone's share sheet offers Files instead.
+const withBrowser = async (
+  browser: { window?: unknown; share?: unknown; canShare?: unknown },
+  run: () => Promise<void>,
+): Promise<void> => {
+  const scope = globalThis as unknown as { window?: unknown };
+  const originalWindow = Object.getOwnPropertyDescriptor(scope, 'window');
+  if ('window' in browser) {
+    Object.defineProperty(scope, 'window', { value: browser.window, configurable: true, writable: true });
+  }
+  const nav = globalThis.navigator as unknown as { share?: unknown; canShare?: unknown } | undefined;
+  const savedShare = nav?.share;
+  const savedCanShare = nav?.canShare;
+  if (nav && 'share' in browser) nav.share = browser.share;
+  if (nav && 'canShare' in browser) nav.canShare = browser.canShare;
+  try {
+    await run();
+  } finally {
+    if (originalWindow) Object.defineProperty(scope, 'window', originalWindow);
+    else delete scope.window;
+    if (nav) {
+      if (savedShare === undefined) delete nav.share;
+      else nav.share = savedShare;
+      if (savedCanShare === undefined) delete nav.canShare;
+      else nav.canShare = savedCanShare;
+    }
+  }
+};
+
+test('an export asks where to save and writes the file the reader picked', async () => {
+  const file = fakeHandle();
+  let picked: { suggestedName?: string; types?: unknown } = {};
+  await withBrowser({
+    window: {
+      showSaveFilePicker: async (options: { suggestedName?: string; types?: unknown }) => {
+        picked = options;
+        return file.handle;
+      },
+    },
+  }, async () => {
+    const outcome = await saveTextFile(
+      'the-news-curator-subscriptions.opml',
+      '<opml/>',
+      { description: 'OPML subscriptions', mime: 'text/xml', extension: '.opml' },
+    );
+    assert.deepEqual(outcome, { kind: 'saved', name: 'the-news-curator-backup.json' });
+    assert.equal(file.text(), '<opml/>');
+    assert.equal(file.closed(), true);
+    assert.equal(picked.suggestedName, 'the-news-curator-subscriptions.opml');
+    assert.deepEqual(picked.types, [
+      { description: 'OPML subscriptions', accept: { 'text/xml': ['.opml'] } },
+    ]);
+  });
+});
+
+test('cancelling the save dialog saves nothing and reports no failure', async () => {
+  await withBrowser({
+    window: {
+      showSaveFilePicker: async () => {
+        throw Object.assign(new Error('cancelled'), { name: 'AbortError' });
+      },
+    },
+  }, async () => {
+    const outcome = await saveTextFile('the-news-curator-subscriptions.opml', '<opml/>', {
+      description: 'OPML subscriptions',
+      mime: 'text/xml',
+      extension: '.opml',
+    });
+    assert.deepEqual(outcome, { kind: 'cancelled' });
+  });
+});
+
+test('a phone with no save dialog offers the share sheet instead of the download folder', async () => {
+  const shared: Array<{ files: File[]; title?: string }> = [];
+  await withBrowser({
+    window: {},
+    canShare: ({ files }: { files: File[] }) => files.length === 1,
+    share: async (data: { files: File[]; title?: string }) => {
+      shared.push(data);
+    },
+  }, async () => {
+    const outcome = await saveTextFile(
+      'the-news-curator-subscriptions.opml',
+      '<opml/>',
+      { description: 'OPML subscriptions', mime: 'text/xml', extension: '.opml' },
+    );
+    assert.deepEqual(outcome, { kind: 'shared' });
+    assert.equal(shared.length, 1);
+    assert.equal(shared[0].files[0].name, 'the-news-curator-subscriptions.opml');
+    assert.equal(await shared[0].files[0].text(), '<opml/>');
+  });
 });

@@ -897,7 +897,8 @@ export function SettingsScreen({
       <h4 className="text-[12px] font-semibold text-ink-muted">Automatic backup</h4>
       {!autoBackup.state.supported ? (
         <p className="text-xs leading-relaxed text-ink-muted">
-          This browser cannot choose a backup folder, so Export a copy saves it the usual way.
+          This browser cannot keep a backup file up to date, so Export a copy saves one when
+          you tap it — where you choose, where the browser asks.
           To keep a file on this computer up to date by itself, open the News Curator in Chrome or Edge.
         </p>
       ) : !autoBackup.state.fileName ? (

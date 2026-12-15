@@ -41,7 +41,8 @@ import { StoryVideo } from './components/StoryVideo';
 import { NewBuildPrompt } from './components/NewBuildPrompt';
 import { readVideoEmbed } from '../lib/videoEmbed';
 import { loadInterests, saveInterests, emptyInterests, suggestionsFromFolders, TAXONOMY_NOTE, type InterestSet } from './interests';
-import { clearAppData, safeGetItem, safeSetItem, safeSetJson, subscribeToStorageFailures, downloadAppData, readAppData, type StorageFailure } from './storage';
+import { clearAppData, safeGetItem, safeSetItem, safeSetJson, subscribeToStorageFailures, exportAppData, readAppData, type StorageFailure } from './storage';
+import { saveTextFile, type SaveTextOutcome } from './autoBackup';
 import { useAutoBackup, exportBackupToFolder, canExportToFolder } from './useAutoBackup';
 import { readBackupFile, restorePlan } from '../lib/backup';
 import { migrateStoredMarkdown } from '../lib/markdownMigration';
@@ -421,19 +422,28 @@ export default function App() {
     waiting?.accept();
   };
 
-  // The first manual export asks for a folder; later exports open there. A browser without both
-  // pickers keeps the ordinary download, which is always available in an error screen too.
+  // Every export asks the reader where to put the file: a folder the browser remembers on a
+  // browser with both save dialogs, and the share sheet or a save dialog elsewhere. Only a
+  // browser with neither saves into its own download folder.
+  const finishExport = (outcome: SaveTextOutcome) => {
+    if (outcome.kind === 'cancelled') return;
+    if (outcome.kind === 'saved') showToast(`Library saved as ${outcome.name}`);
+    else if (outcome.kind === 'shared') showToast('Library shared');
+    else if (outcome.kind === 'downloaded') showToast('Library downloaded');
+    else showToast('Could not export your library');
+  };
+
   const handleExportBackup = async () => {
     const finish = (message: string) => showToast(message);
     if (!canExportToFolder()) {
-      finish(downloadAppData() ? 'Library downloaded' : 'Could not export your library');
+      finishExport(await exportAppData());
       return;
     }
     const result = await exportBackupToFolder(readAppData());
     if (result.kind === 'saved') finish(`Library saved as ${result.name}`);
     else if (result.kind === 'failed') finish(result.error);
     else if (result.kind === 'fallback') {
-      finish(downloadAppData() ? 'Library downloaded' : 'Could not export your library');
+      finishExport(await exportAppData());
     }
   };
 
@@ -2629,7 +2639,7 @@ export default function App() {
     setShowAddSourceModal(true);
   };
 
-  const handleExportOPML = () => {
+  const handleExportOPML = async () => {
     const escapeXmlAttribute = (value: string) => value
       .replace(/&/g, '&amp;')
       .replace(/"/g, '&quot;')
@@ -2644,13 +2654,16 @@ export default function App() {
     ${sources.map(s => `<outline text="${escapeXmlAttribute(s.title)}" title="${escapeXmlAttribute(s.title)}" type="rss" xmlUrl="${escapeXmlAttribute(s.feedUrl)}" category="${escapeXmlAttribute(s.folder)}" curatorCategories="${escapeXmlAttribute(JSON.stringify(normalizeCategoryLabels(s.categories, s.folder)))}"/>`).join('\n    ')}
   </body>
 </opml>`;
-    const blob = new Blob([opmlContent], { type: 'text/xml' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'the-news-curator-subscriptions.opml';
-    a.click();
-    showToast('Subscription list exported successfully');
+    const outcome = await saveTextFile(
+      'the-news-curator-subscriptions.opml',
+      opmlContent,
+      { description: 'OPML subscriptions', mime: 'text/xml', extension: '.opml' },
+    );
+    if (outcome.kind === 'cancelled') return;
+    if (outcome.kind === 'saved') showToast(`Subscription list saved as ${outcome.name}`);
+    else if (outcome.kind === 'shared') showToast('Subscription list shared');
+    else if (outcome.kind === 'downloaded') showToast('Subscription list exported successfully');
+    else showToast('Could not export your subscription list');
   };
 
   // A site that publishes nothing larger than a 16×16 icon has no sharper copy to fetch, so
