@@ -86,6 +86,9 @@ function PaperCard({ paper }: { paper: DeskPaper }) {
             {paper.outlet}
             <span className="ml-1 font-sans text-xs font-normal normal-case tracking-normal text-ink-muted">
               {paper.country}
+              {/* The region beside the paper's name is the paper's own, not the story's: it is
+                  shown when it adds something the country line does not already say. */}
+              {paper.region && paper.region !== paper.country ? ` · ${paper.region}` : ''}
             </span>
           </h3>
           {language && !gap && (
