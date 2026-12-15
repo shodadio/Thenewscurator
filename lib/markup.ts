@@ -444,10 +444,11 @@ const sidebarAction = /^\[(?:view all|view more|log in|sign in|sign up|subscribe
 
 // A paywalled piece stops early and spends the rest of the page selling the subscription; the
 // marker is the pitch's opening line, so everything from there on is not the article.
-const paywallLine = /^(?:already (?:a )?(?:paid )?(?:subscriber|subscribed)\?|keep reading (?:with|for)\b.*|(?:log|sign) in to (?:continue|keep) reading|subscribe to (?:continue|keep) reading|this (?:article|story|post|content) is (?:for|available to) (?:paid |premium )?(?:subscribers|members)|you(?:'ve| have) reached (?:your|the) (?:free )?(?:article )?limit\.?)$/i;
+const paywallLine = /^(?:already (?:a )?(?:paid )?(?:subscriber|subscribed)\?|keep reading (?:with|for)\b.*|(?:log|sign) in to (?:continue|keep) reading|subscribe to (?:continue|keep) reading|this (?:article|story|post|content) is (?:for|available to) (?:paid |premium )?(?:subscribers|members)|you(?:'ve| have) reached (?:your|the) (?:free )?(?:article )?limit\.?|to read (?:all )?(?:these|this|the) (?:stories|article|story|piece)s?(?: in full)?,? (?:please )?(?:buy|purchase|subscribe)\b.*)$/i;
 // A sign-in prompt on its own is not a paywall — plenty of sites print one above a full
-// article — so the pitch only counts when the subscription offer follows it.
-const pitchLine = /[$£€]\s?\d+(?:\.\d+)?\s*(?:\/|per)\s*(?:month|mo|year|yr|week|wk)\b|\bget access to\b|\bsubscriber-only\b|\bsubscribe now\b|\bstart your (?:free )?trial\b|\b(?:free|7-day|14-day|30-day) trial\b|\bbecome a (?:member|subscriber)\b/i;
+// article — so the pitch only counts when the subscription offer follows it. The offer is often
+// in the paywall line itself ("please buy issue 1689 … subscribe here"), so its own words count.
+const pitchLine = /[$£€]\s?\d+(?:\.\d+)?\s*(?:\/|per)\s*(?:month|mo|year|yr|week|wk)\b|\bget access to\b|\bsubscriber-only\b|\bsubscribe now\b|\bsubscribe here\b|\bstart your (?:free )?trial\b|\b(?:free|7-day|14-day|30-day) trial\b|\bbecome a (?:member|subscriber)\b/i;
 
 // "Jacob is a copy editor at Ars Technica. He resides in Portland…" is a bio, not the last
 // paragraph of the piece: a name, a newsroom job, and the publication or a personal detail.
@@ -607,7 +608,7 @@ const imageAttribute = (tag: string, name: string): string =>
   decodeEntities(tag.match(IMAGE_ATTR(name))?.[1] ?? '').trim();
 
 // A spacer, a tracker, an icon or a logo is not a picture the piece is arguing with.
-const pictureDebris = /(?:feedburner|doubleclick|scorecardresearch|tracking|tracker|spacer|pixel|1x1|blank\.(?:gif|png)|transparent\.(?:gif|png))/i;
+const pictureDebris = /(?:feedburner|doubleclick|scorecardresearch|tracking|tracker|spacer|pixel|1x1|blank\.(?:gif|png)|transparent\.(?:gif|png)|logos?\/)/i;
 
 const pictureIsTiny = (tag: string): boolean => {
   const width = Number(imageAttribute(tag, 'width'));
@@ -852,6 +853,34 @@ export function paragraphsFromText(text: string): string[] {
 
   return joinContinuedParagraphs(dropEndingFurniture(dropBylineFurniture(dropRepeatedShortParagraphs(dropChromeRuns(paragraphs)))));
 }
+
+// The part of a page that is the piece itself. Both the text and the video are read from it, so
+// a player in the site's sidebar is never mistaken for the article's own.
+// Publishers put the masthead, a subscribe modal and the piece inside one <article>, and name
+// the piece's own container by class. Starting there leaves the furniture above it behind: a
+// Substack post otherwise opens with its email-capture modal, the section label, the standfirst
+// and the comment count before the first sentence.
+// A publisher with no <article> or <main> still names the piece's container by its own class or
+// id: Private Eye wraps it in `<div id="story" class="article">`, and the page is read from there
+// so its available text is not left behind for the feed's short teaser.
+const bodyContainerTag = /<div\b[^>]*(?:class\s*=\s*["'][^"']*\b(?:available-content|body markup|article-body|article-content|entry-content|post-body|post-content|story-body|article(?!-)|story(?!-))\b[^"']*["']|id\s*=\s*["'](?:story|article)["'])[^>]*>/i;
+
+/**
+ * The page's own region for the piece: inside <article> or <main>, or, on a page with neither,
+ * from the container its own class or id names to the end of the page. A page that names no
+ * container at all gives nothing, so the site's chrome is never read as the piece.
+ */
+export const articleRegion = (html: string): string => {
+  const articleMatch = html.match(/<article\b[^>]*>([\s\S]*?)<\/article>/i);
+  const mainMatch = articleMatch?.[1] ? null : html.match(/<main\b[^>]*>([\s\S]*?)<\/main>/i);
+  const region = articleMatch?.[1] || mainMatch?.[1] || '';
+  if (region) {
+    const start = region.match(bodyContainerTag)?.index ?? 0;
+    return start > 0 ? region.slice(start) : region;
+  }
+  const start = html.match(bodyContainerTag)?.index ?? -1;
+  return start >= 0 ? html.slice(start) : '';
+};
 
 // Paragraph-shaped plain text for the reader: real paragraphs, no stray lines,
 // no promo/repeated boilerplate, no unicode debris.
