@@ -50,7 +50,10 @@ FROM mirror.gcr.io/library/node:22-slim
 WORKDIR /app
 # The tree belongs to the image's own unprivileged user, not to root. The app writes exactly one
 # thing while it runs — its optional spend tally, beside the code in /app — and the tally is
-# best-effort, so owning the tree is what keeps that working without a writable volume.
+# best-effort, so owning the tree is what keeps that working without a writable volume. WORKDIR
+# makes /app as root and `COPY --chown` gives away the files without the directory holding them,
+# so the directory itself is handed over as well: a new file is created in /app, not in a file.
+RUN chown node:node /app
 COPY --from=build --chown=node:node /app ./
 
 ENV NODE_ENV=production
@@ -60,4 +63,7 @@ EXPOSE 8080
 # Everything above this line runs at build time as root; from here the server itself does not.
 USER node
 
-CMD ["npx", "tsx", "server.ts"]
+# tsx is already installed beside the code, so npm has nothing to resolve here: `npx` would load
+# npm's own tree — a package manager in a container that installs nothing — before it starts the
+# server at all. Node loads the same tsx loader directly, in one process, from the first moment.
+CMD ["node", "--import", "tsx", "server.ts"]
