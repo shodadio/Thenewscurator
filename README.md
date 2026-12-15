@@ -383,7 +383,7 @@ GEMINI_API_KEY=
 
 > **`TRUST_PROXY` and the rate limiter.** By default a caller is identified by their own socket address. When the socket belongs to a private network — a reverse proxy on the same host or container network — the limiter reads the address that proxy appended to `X-Forwarded-For` instead, so each reader has their own bucket rather than sharing the proxy's. A caller reaching the app directly from the open internet is never trusted through the header, so a forged one cannot mint a fresh bucket per request. Set `TRUST_PROXY=1` when the proxy's address is public, as with a CDN that connects to the origin directly; set `TRUST_PROXY=0` to ignore the header even from a private peer. Raise `TRUST_PROXY_HOPS` only when a CDN fronts that proxy *and* the origin cannot be reached directly; otherwise a caller who reaches the origin directly has their forged entries followed by their real address, and a two-hop count would read the forged one. The server warns at startup when more than one hop is trusted.
 
-Provider keys and OpenAI-compatible base URLs are configured in the app's **Settings** and stored in your browser. A deployment may also offer its own edition and matching keys, behind `ALLOW_SERVER_KEY`; a reader's own key always wins over them, and the server's key is never a stand-in for one.
+Provider keys and OpenAI-compatible base URLs are configured in the app's **Settings** and stored in your browser. A deployment may also offer its own edition and matching keys, behind `ALLOW_SERVER_KEY`; a fresh device starts on the deployment's provider, a reader's own key or provider always wins over it, and the server's key is never a stand-in for one.
 
 ### Run
 

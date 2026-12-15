@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 
 import { BuildIdentity } from '../components/BuildIdentity';
+import { startingAiProvider, serviceNameForProvider } from '../aiProvider';
 import { DoseRow } from '../components/DoseRow';
 import { InterestsEditor } from '../components/InterestsEditor';
 import { ModelField } from '../components/ModelField';
@@ -66,6 +67,8 @@ interface SettingsScreenProps {
   setEmbeddingModel: Dispatch<SetStateAction<string>>;
   embeddingKeyMatchesChatProvider: boolean;
   serverGeminiAvailable: boolean;
+  serverEditionProvider: string;
+  serverMatchingProvider: string;
   semanticServiceReady: boolean;
   semanticSummary: SemanticSummary | null;
   serendipityDial: number;
@@ -144,6 +147,8 @@ export function SettingsScreen({
   setEmbeddingModel,
   embeddingKeyMatchesChatProvider,
   serverGeminiAvailable,
+  serverEditionProvider,
+  serverMatchingProvider,
   semanticServiceReady,
   semanticSummary,
   serendipityDial,
@@ -402,8 +407,11 @@ export function SettingsScreen({
 
       {(() => {
         const chatKey = customApiKey.trim();
-        const usesServerGemini = aiProvider === 'gemini' && serverGeminiAvailable;
-        const hasChatKey = Boolean(chatKey) || usesServerGemini;
+        // The deployment spends its own edition key when this device brought none and the
+        // provider is the one the deployment offers.
+        const usesServerEdition = !chatKey && Boolean(serverEditionProvider)
+          && aiProvider === startingAiProvider(null, serverEditionProvider);
+        const hasChatKey = Boolean(chatKey) || usesServerEdition;
         const providerConfigured = aiProvider !== 'openai-compatible' || Boolean(aiBaseUrl.trim() && aiModel.trim());
         const masked = chatKey ? `••••${chatKey.slice(-4)}` : '';
 
@@ -423,8 +431,8 @@ export function SettingsScreen({
           detail = `The key (${masked || 'server'}) is stored, but the provider URL and model are missing.`;
         } else {
           heading = 'API key active';
-          detail = usesServerGemini
-            ? 'Using the server’s GEMINI_API_KEY for editions.'
+          detail = usesServerEdition
+            ? `Using the server’s key for editions (${serviceNameForProvider(serverEditionProvider)}).`
             : `Key saved in this browser (${masked}), sent only with your requests.`;
           tone = 'border-ink bg-[#ece4d1] text-ink';
         }
@@ -570,10 +578,10 @@ export function SettingsScreen({
           className="w-full bg-paper border border-[#ddd2bc] rounded-xl px-3 py-2 min-h-11 text-xs text-[#3f3a33] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8a5a24]/50 focus-visible:ring-offset-2 focus-visible:ring-offset-paper focus:border-[#8a5a24] cursor-pointer"
         >
           <option value="openai-compatible">
-            {`OpenAI or compatible service${(embeddingApiKey.trim() || (embeddingKeyMatchesChatProvider && customApiKey.trim())) ? '' : ' (needs a key)'}`}
+            {`OpenAI or compatible service${(embeddingApiKey.trim() || (embeddingKeyMatchesChatProvider && customApiKey.trim()) || serverMatchingProvider === 'openai') ? '' : ' (needs a key)'}`}
           </option>
           <option value="gemini">
-            {`Google Gemini${(embeddingApiKey.trim() || (embeddingKeyMatchesChatProvider && customApiKey.trim()) || serverGeminiAvailable) ? '' : ' (needs a key)'}`}
+            {`Google Gemini${(embeddingApiKey.trim() || (embeddingKeyMatchesChatProvider && customApiKey.trim()) || serverGeminiAvailable || serverMatchingProvider === 'gemini') ? '' : ' (needs a key)'}`}
           </option>
           <option value="none">Off — use built-in matching</option>
         </select>
@@ -581,11 +589,15 @@ export function SettingsScreen({
         {(() => {
           const hasEmbeddingKey = Boolean(embeddingApiKey.trim() || (embeddingKeyMatchesChatProvider && customApiKey.trim()));
           const hasEmbeddingBase = Boolean(embeddingBaseUrl.trim() || (embeddingKeyMatchesChatProvider && aiBaseUrl.trim()));
+          // The deployment spends its own matching key when this device brought none and the
+          // service is the one the deployment offers for matching.
+          const usesServerMatching = !hasEmbeddingKey && Boolean(serverMatchingProvider)
+            && embeddingProvider === startingAiProvider(null, serverMatchingProvider);
           const embeddingActive =
             embeddingProvider === 'gemini'
-              ? Boolean(hasEmbeddingKey || serverGeminiAvailable)
+              ? Boolean(hasEmbeddingKey || serverGeminiAvailable || usesServerMatching)
               : embeddingProvider === 'openai-compatible'
-                ? Boolean(hasEmbeddingKey && hasEmbeddingBase)
+                ? Boolean((hasEmbeddingKey && hasEmbeddingBase) || usesServerMatching)
                 : false;
           const serviceName = embeddingProvider === 'gemini' ? 'Google Gemini' : 'OpenAI-compatible service';
           return (
@@ -593,7 +605,9 @@ export function SettingsScreen({
               {embeddingProvider === 'none'
                 ? 'Currently matching with: Built-in engine (no key needed).'
                 : embeddingActive
-                  ? `Currently matching with: ${serviceName}.`
+                  ? `Currently matching with: ${serviceName}${usesServerMatching
+                    ? ` — the server’s ${serviceNameForProvider(serverMatchingProvider)} key`
+                    : ''}.`
                   : `Currently matching with: Built-in engine — ${serviceName} has no working key yet.`}
             </p>
           );
