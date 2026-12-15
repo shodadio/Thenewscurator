@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { aiCurationNotice, aiCurationReport } from '../lib/aiCuration.ts';
+import { aiCurationNotice, aiCurationReport, curationFallbackLog } from '../lib/aiCuration.ts';
 
 // The edition used to say "built with AI" whether the provider answered or not: a dead key left a
 // successful build from the built-in ranking and nothing on screen said so.
@@ -43,4 +43,25 @@ test('a reader with no provider gets no notice and no AI credit', () => {
 test('an edition from before the report existed shows no notice', () => {
   assert.equal(aiCurationNotice(null), null);
   assert.equal(aiCurationNotice(undefined), null);
+});
+
+// The reader's notice says only that the provider could not build the edition. These are the
+// server's own lines, so the log says which answer the provider gave.
+test('each reply that held nothing usable names itself in the server log', () => {
+  assert.equal(
+    curationFallbackLog({ stage: 'no-list', provider: 'openai-compatible' }),
+    '[Curator] openai-compatible curation reply held no list of picks, falling back.',
+  );
+  assert.equal(
+    curationFallbackLog({ stage: 'no-useful-story', provider: 'anthropic' }),
+    '[Curator] anthropic curation named no story in the pool, falling back.',
+  );
+  assert.equal(
+    curationFallbackLog({ stage: 'too-few-picks', provider: 'gemini', picked: 2, needed: 6 }),
+    '[Curator] gemini curation picked 2 of 6, falling back.',
+  );
+  assert.equal(
+    curationFallbackLog({ stage: 'pool-too-small', provider: 'openai-compatible', pool: 3 }),
+    '[Curator] openai-compatible curation skipped: 3 stories in the pool, falling back.',
+  );
 });

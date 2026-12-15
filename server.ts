@@ -56,7 +56,7 @@ import { apifyCandidatesFromDataset, apifySearchInput, apifySearchUrl } from './
 import { normalizeModelCatalog } from './lib/modelCatalog';
 import { noProviderKeyMessage, providerKeySource, serverKeyUsable } from './lib/providerKey';
 import { providerSelection, serverKeysFrom } from './lib/serverKeys';
-import { aiCurationReport } from './lib/aiCuration';
+import { aiCurationReport, curationFallbackLog } from './lib/aiCuration';
 import { buildCurationPrompt } from './lib/curationPrompt';
 import { modelCandidateFor, modelCandidates } from './lib/modelCandidates';
 import { createFetchBudget, withDeadline } from './lib/fetchBudget';
@@ -2127,6 +2127,7 @@ async function startServer() {
             }, prompt);
             const list = Array.isArray(parsed) ? parsed : (parsed?.items || parsed?.selections || parsed?.digest);
             if (Array.isArray(list) && list.length > 0) aiSelections = list;
+            else console.warn(curationFallbackLog({ stage: 'no-list', provider: 'openai-compatible' }));
           } catch (e: any) {
             aiCurationError = String(e?.message || e);
             console.warn('[Curator] OpenAI-compatible curation failed, falling back:', e.message);
@@ -2136,6 +2137,7 @@ async function startServer() {
             const parsed = await callAnthropic(clientApiKey.trim(), prompt, clientModel || 'claude-3-5-sonnet-20241022');
             const list = Array.isArray(parsed) ? parsed : (parsed?.items || parsed?.selections || parsed?.digest);
             if (Array.isArray(list) && list.length > 0) aiSelections = list;
+            else console.warn(curationFallbackLog({ stage: 'no-list', provider: 'anthropic' }));
           } catch (e: any) {
             aiCurationError = String(e?.message || e);
             console.warn('[Curator] Anthropic curation failed, falling back:', e.message);
@@ -2158,6 +2160,7 @@ async function startServer() {
               const parsed = parseModelJson(response.text);
               const list = Array.isArray(parsed) ? parsed : (parsed?.items || parsed?.selections || parsed?.digest);
               if (Array.isArray(list) && list.length > 0) aiSelections = list;
+              else console.warn(curationFallbackLog({ stage: 'no-list', provider: 'gemini' }));
             } catch (err: any) {
               aiCurationError = String(err?.message || err);
               console.warn('[Curator] Gemini curation failed:', err.message);
@@ -2191,6 +2194,7 @@ async function startServer() {
             // A reply whose picks named no story in the pool built nothing; the edition below is
             // the built-in one and says so.
             aiCurationError = aiCurationError || 'The provider’s reply named no story the edition could use.';
+            console.warn(curationFallbackLog({ stage: 'no-useful-story', provider }));
           } else if (aiDigest.length >= requiredSelections) {
             // The AI flag is set only here, where picks from the provider are in the edition.
             aiResolvedSelections = chosenArticles.length;
@@ -2209,8 +2213,13 @@ async function startServer() {
             });
           } else {
             aiCurationError = aiCurationError || 'The provider’s picks did not fill the edition.';
+            console.warn(curationFallbackLog({
+              stage: 'too-few-picks', provider, picked: chosenArticles.length, needed: requiredSelections,
+            }));
           }
         }
+      } else if (provider !== 'deterministic') {
+        console.warn(curationFallbackLog({ stage: 'pool-too-small', provider, pool: candidatePool.length }));
       }
 
       const digest = buildDeterministicDigest(rankedItems, {
