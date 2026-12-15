@@ -41,6 +41,7 @@ import { StoryVideo } from './components/StoryVideo';
 import { NewBuildPrompt } from './components/NewBuildPrompt';
 import { readVideoEmbed } from '../lib/videoEmbed';
 import { loadInterests, saveInterests, emptyInterests, suggestionsFromFolders, TAXONOMY_NOTE, type InterestSet } from './interests';
+import { startingAiProvider } from './aiProvider';
 import { clearAppData, safeGetItem, safeSetItem, safeSetJson, subscribeToStorageFailures, exportAppData, readAppData, type StorageFailure } from './storage';
 import { saveTextFile, type SaveTextOutcome } from './autoBackup';
 import { useAutoBackup, exportBackupToFolder, canExportToFolder } from './useAutoBackup';
@@ -616,6 +617,8 @@ export default function App() {
     interests.more.length > 0 || interests.less.length > 0;
 
   const [serverGeminiAvailable, setServerGeminiAvailable] = useState<boolean>(false);
+  const [serverEditionProvider, setServerEditionProvider] = useState<string>('');
+  const [serverMatchingProvider, setServerMatchingProvider] = useState<string>('');
   const [startupApiStatus, setStartupApiStatus] = useState<'checking' | 'healthy' | 'issue'>('checking');
   const [startupApiMessage, setStartupApiMessage] = useState('Checking the News Curator’s server and configured providers…');
   const [showStartupApiPrompt, setShowStartupApiPrompt] = useState(false);
@@ -667,12 +670,8 @@ export default function App() {
   const [rebuildTick, setRebuildTick] = useState<number>(0);
   // Count, density and serendipity live behind one pill instead of filling the first screen
   const [showDigestSettings, setShowDigestSettings] = useState<boolean>(false);
-  const [aiProvider, setAiProvider] = useState<string>(() => {
-    const saved = safeGetItem('curator_ai_provider');
-    if (saved === 'openai') return 'openai-compatible';
-    if (saved === 'gemini') return 'deterministic';
-    return saved || 'deterministic';
-  });
+  const [aiProvider, setAiProvider] = useState<string>(() =>
+    startingAiProvider(safeGetItem('curator_ai_provider'), ''));
   const [customApiKey, setCustomApiKey] = useState<string>(() => safeGetItem('curator_custom_api_key') || '');
   const [aiBaseUrl, setAiBaseUrl] = useState<string>(() => safeGetItem('curator_ai_base_url') || '');
   const [aiModel, setAiModel] = useState<string>(() => safeGetItem('curator_ai_model') || '');
@@ -683,11 +682,15 @@ export default function App() {
   const embeddingKeyMatchesChatProvider =
     (embeddingProvider === 'gemini' && aiProvider === 'gemini') ||
     (embeddingProvider === 'openai-compatible' && aiProvider === 'openai-compatible');
-  const semanticServiceReady = embeddingProvider === 'openai-compatible'
+  // The deployment's matching key stands in when this device brought none and the service is the
+  // one the deployment offers for matching.
+  const serverMatchingSelected = Boolean(serverMatchingProvider)
+    && embeddingProvider === startingAiProvider(null, serverMatchingProvider);
+  const semanticServiceReady = serverMatchingSelected || (embeddingProvider === 'openai-compatible'
     ? Boolean((embeddingApiKey || (embeddingKeyMatchesChatProvider && customApiKey)) && (embeddingBaseUrl || (embeddingKeyMatchesChatProvider && aiBaseUrl)))
     : embeddingProvider === 'gemini'
       ? Boolean(embeddingApiKey || (embeddingKeyMatchesChatProvider && customApiKey) || serverGeminiAvailable)
-      : false;
+      : false);
 
   // Starts true: the first digest request is queued by an effect right after mount, so the
   // view opens on the "synthesizing" state instead of flashing "no new items today".
@@ -1422,8 +1425,18 @@ export default function App() {
         throw new Error(`Service status returned HTTP ${semanticStatus.response.status}.`);
       }
       const serverGeminiConfigured = Boolean(semanticStatus.data?.geminiConfigured);
+      const editionProvider = String(semanticStatus.data?.editionProvider || '');
+      const matchingProvider = String(semanticStatus.data?.matchingProvider || '');
       if (!isCurrentCheck()) return;
       setServerGeminiAvailable(serverGeminiConfigured);
+      setServerEditionProvider(editionProvider);
+      setServerMatchingProvider(matchingProvider);
+      // A fresh device starts on the built-in engine only because nothing was chosen: when the
+      // deployment offers its own provider, the app starts on it so its key is spent with nothing
+      // picked. A provider the reader chose still wins.
+      if (!safeGetItem('curator_ai_provider') && editionProvider) {
+        setAiProvider(startingAiProvider(null, editionProvider));
+      }
 
       const checks: Array<Promise<string | null>> = [];
       const chatKey = customApiKey.trim();
@@ -5616,6 +5629,8 @@ export default function App() {
             setEmbeddingModel={setEmbeddingModel}
             embeddingKeyMatchesChatProvider={embeddingKeyMatchesChatProvider}
             serverGeminiAvailable={serverGeminiAvailable}
+            serverEditionProvider={serverEditionProvider}
+            serverMatchingProvider={serverMatchingProvider}
             semanticServiceReady={semanticServiceReady}
             semanticSummary={semanticSummary}
             serendipityDial={serendipityDial}

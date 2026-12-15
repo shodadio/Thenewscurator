@@ -1,0 +1,23 @@
+// Which AI provider the app starts on. A reader's own choice always wins. A fresh device starts
+// on the built-in engine only because nothing was chosen yet, not because the reader picked it, so
+// when the deployment offers its own provider the app starts on it: the deployment's key is spent
+// with nothing picked, and the reader can still choose the built-in engine in Settings.
+
+/** The provider the app uses at start: the reader's saved choice, else the deployment's. */
+export function startingAiProvider(saved: string | null, deploymentProvider: string): string {
+  const chosen = (saved || '').trim();
+  if (chosen === 'openai') return 'openai-compatible';
+  if (chosen === 'gemini') return 'deterministic';
+  if (chosen) return chosen;
+  if (deploymentProvider === 'openai') return 'openai-compatible';
+  if (deploymentProvider === 'anthropic') return 'anthropic';
+  if (deploymentProvider === 'gemini') return 'gemini';
+  return 'deterministic';
+}
+
+/** The service's name, as the settings screen prints it. */
+export function serviceNameForProvider(provider: string): string {
+  if (provider === 'gemini') return 'Google Gemini';
+  if (provider === 'anthropic') return 'Anthropic';
+  return 'OpenAI-compatible service';
+}
