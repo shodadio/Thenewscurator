@@ -231,7 +231,7 @@ Every route lives on the same Express server, so there is no separate API host a
 | `GET /api/version` | The build identity embedded in the running bundle | — |
 | `GET /api/main` | Whether GitHub `main` still matches this build (cached 5 min) | — |
 | `GET /api/health` | Liveness probe: `{ "ok": true, "service": "the-news-curator" }` | — |
-| `GET /api/semantic-status` | Whether a server-side Gemini key is configured | — |
+| `GET /api/semantic-status` | Which of the deployment's own keys are configured | — |
 | `GET /api/usage` | Token and cost tally, 120-day retention | — |
 
 ### `POST /api/curate`
@@ -297,7 +297,7 @@ The remaining routes follow the same shape: a JSON body, a JSON answer, `200` ev
 
 - **Bun** 1.4.4 — the version CI and the container image pin. The committed `bun.lock` is the authoritative lockfile; there is no npm lockfile here.
 - **Node.js 22** — the runtime the container ships (`node:22-slim`). The server itself runs through `tsx`, so development needs no build step.
-- *Optional:* an AI provider key entered in Settings, a `GEMINI_API_KEY` on the server (spent only when `ALLOW_SERVER_KEY=1`), or an `APIFY_TOKEN` for web search through Apify. None are required — the deterministic engine and the built-in directory work without them.
+- *Optional:* an AI provider key entered in Settings, an edition or matching key on the server (spent only when `ALLOW_SERVER_KEY=1`), a `GEMINI_API_KEY` for source discovery, or an `APIFY_TOKEN` for web search through Apify. None are required — the deterministic engine and the built-in directory work without them.
 
 ### Install
 
@@ -323,10 +323,24 @@ GEMINI_API_KEY=
 # Defaults to gemini-2.5-flash.
 # GEMINI_DISCOVERY_MODEL="gemini-2.5-flash"
 
-# One switch for every route that can reach the server's Gemini key. Digests,
-# embeddings and the Settings test ping run on the caller's own key unless this
-# is set; source discovery is the one that needs it most, because that route is
-# public and every grounded search bills the key it runs on.
+# Server-side key for the edition, so a reader types no key on any device.
+# It carries the provider it belongs to: an OpenAI-compatible provider needs
+# its address and model too. A reader's own key always wins over it.
+# EDITION_PROVIDER=openai
+# EDITION_API_KEY=
+# EDITION_BASE_URL="https://api.openai.com/v1"
+# EDITION_MODEL="gpt-4o-mini"
+
+# The matching provider ranks stories by meaning. Gemini and Anthropic need
+# only their key; an OpenAI-compatible one needs its address and model.
+# MATCHING_PROVIDER=gemini
+# MATCHING_API_KEY=
+
+# One switch for every key the deployment offers its readers: the discovery,
+# edition and matching keys are only spent when this is set. Digests,
+# embeddings and the Settings test ping run on the caller's own key first;
+# source discovery is the route that needs a deployment key most, because that
+# route is public and every grounded search bills the key it runs on.
 #
 # Off by default. A reader with no key of their own then gets the built-in
 # engine for digests and the built-in publication directory for discovery —
@@ -369,7 +383,7 @@ GEMINI_API_KEY=
 
 > **`TRUST_PROXY` and the rate limiter.** By default a caller is identified by their own socket address. When the socket belongs to a private network — a reverse proxy on the same host or container network — the limiter reads the address that proxy appended to `X-Forwarded-For` instead, so each reader has their own bucket rather than sharing the proxy's. A caller reaching the app directly from the open internet is never trusted through the header, so a forged one cannot mint a fresh bucket per request. Set `TRUST_PROXY=1` when the proxy's address is public, as with a CDN that connects to the origin directly; set `TRUST_PROXY=0` to ignore the header even from a private peer. Raise `TRUST_PROXY_HOPS` only when a CDN fronts that proxy *and* the origin cannot be reached directly; otherwise a caller who reaches the origin directly has their forged entries followed by their real address, and a two-hop count would read the forged one. The server warns at startup when more than one hop is trusted.
 
-Provider keys and OpenAI-compatible base URLs are configured in the app's **Settings** and stored in your browser, not on the server. The server's key is never a stand-in for those: with `ALLOW_SERVER_KEY` unset, no request spends it, whichever provider is configured.
+Provider keys and OpenAI-compatible base URLs are configured in the app's **Settings** and stored in your browser. A deployment may also offer its own edition and matching keys, behind `ALLOW_SERVER_KEY`; a reader's own key always wins over them, and the server's key is never a stand-in for one.
 
 ### Run
 
