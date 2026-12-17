@@ -47,17 +47,25 @@ jobs:
           # A missing address is a setup error, not an outage: only a real check may open an issue.
           echo "reached=true" >> "${GITHUB_OUTPUT}"
           url="${BASE_URL%/}/api/health"
+          body_file="$(mktemp)"
           # Three tries, 40 seconds apart: a waking container is slow, not broken.
           for try in 1 2 3; do
-            echo "Try ${try}: ${url}"
-            if body="$(curl -fsS --max-time 45 "${url}" 2>&1)"; then
-              echo "${body}"
-              if printf '%s' "${body}" | grep -q '"ok":[[:space:]]*true'; then
-                echo "The app answered."
-                exit 0
-              fi
-            else
-              echo "${body}"
+            status=000
+            if ! status="$(curl -sS --max-time 45 -o "${body_file}" -w '%{http_code}' "${url}")"; then
+              status=000
+            fi
+            echo "Try ${try}: ${url} answered ${status}"
+            if [ "${status}" = "200" ] && grep -q '"ok":[[:space:]]*true' "${body_file}"; then
+              echo "The app answered."
+              exit 0
+            fi
+            # A host that answers an unpublished or retired address serves its own page, not the
+            # app's. That is a wrong address, and reporting it as an outage sends the owner looking
+            # for a fault in an app nothing is serving. Say what to change instead.
+            if grep -qi 'no site here' "${body_file}"; then
+              echo "::error title=The address serves no site::${url} is answered by the host's own page, not by the app. Point HEALTH_URL at the address the app actually runs on, or at nothing until it is hosted."
+              echo "placeholder=true" >> "${GITHUB_OUTPUT}"
+              exit 1
             fi
             if [ "${try}" -lt 3 ]; then sleep 40; fi
           done
@@ -65,7 +73,7 @@ jobs:
           exit 1
 
       - name: Open the alert, or add to it
-        if: failure() && steps.check.outputs.reached == 'true'
+        if: failure() && steps.check.outputs.reached == 'true' && steps.check.outputs.placeholder != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
