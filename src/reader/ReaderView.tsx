@@ -555,6 +555,15 @@ export function ReaderView({
                     <Headphones className="h-3.5 w-3.5" />
                     <span>{readAloudActive ? 'Listening' : 'Listen'}</span>
                   </button>
+                  <div className="ml-auto shrink-0">
+                    <FeedbackActions
+                      tone="reader"
+                      isMore={signals.moreIds?.includes(selectedArticle.id) || false}
+                      isLess={signals.lessIds?.includes(selectedArticle.id) || false}
+                      onMore={() => handleMore(selectedArticle)}
+                      onLess={() => handleLess(selectedArticle)}
+                    />
+                  </div>
                 </div>
                 <p className="reader-dim mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 font-sans text-[0.68rem]">
                   <span className="inline-flex items-center gap-1.5">
