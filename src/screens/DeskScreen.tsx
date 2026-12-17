@@ -42,9 +42,9 @@ const timeLabel = (epoch: number): string =>
 
 const dateLabel = (epoch: number): string =>
   new Date(epoch).toLocaleDateString('en-GB', {
-    weekday: 'long',
+    weekday: 'short',
     day: 'numeric',
-    month: 'long',
+    month: 'short',
     year: 'numeric',
   });
 
@@ -282,76 +282,50 @@ export function DeskScreen({
   const analysisStatus = edition?.meta.analysisStatus
     ?? (edition?.meta.analysis === 'inferred' ? 'inferred' : 'not-configured');
   const analysisReason = edition?.meta.analysisReason;
-  const analysisLabel = analysisStatus === 'inferred'
-    ? 'provider analysis'
-    : analysisStatus === 'failed'
-      ? 'coverage only · provider unavailable'
-      : analysisStatus === 'not-configured'
-        ? 'coverage only · built-in engine'
-        : 'coverage only';
 
   return (
-    <div className="mx-auto w-full max-w-5xl px-4 pb-16 pt-5 sm:px-6">
-      <header className="border-b-2 border-ink/50 pb-3">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <p className="text-xs font-semibold tracking-[0.16em] text-[#8a5a24] uppercase">
-              Editorial Desk
-            </p>
-            <h1 className="mt-1 font-serif text-[clamp(1.9rem,4vw,2.8rem)] leading-none font-semibold tracking-tight text-ink">
+    <div className="w-full pb-16">
+      <header className="border-b-2 border-ink/50 pb-2">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h1 className="font-serif text-[clamp(1.6rem,6vw,2.4rem)] leading-none font-semibold tracking-tight text-ink">
               Editorial Desk
             </h1>
-            <p className="mt-2 text-xs text-ink-muted">
+            <p className="mt-1 text-xs leading-snug text-ink-muted">
               {edition?.fixture ? 'Sample edition' : 'Live desk'} · Last{' '}
-              {edition?.windowHours ?? 24} hours ·{' '}
-              {edition ? dateLabel(edition.generatedAt) : 'Building…'} · London
+              {edition?.windowHours ?? 24} hours
+              {edition && ` · ${dateLabel(edition.generatedAt)}`} · London
             </p>
           </div>
 
-          <div className="flex flex-col items-start gap-3 sm:items-end">
-            <div className="text-right text-xs leading-relaxed tracking-wide text-ink-muted uppercase">
-              <p>Built {edition ? timeLabel(edition.generatedAt) : '—'} GMT</p>
-              <p>
-                {edition
-                  ? `${edition.meta.sources} sources · ${edition.meta.items} items · ${edition.warnings.length} ${noteWord}`
-                  : 'Waiting for feeds'}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => void build()}
-              disabled={building}
-              aria-busy={building}
-              className="inline-flex min-h-11 items-center gap-2 rounded-sm border border-ink bg-ink px-3 text-xs font-semibold tracking-[0.08em] text-paper uppercase transition hover:bg-[#34302a] disabled:cursor-wait disabled:opacity-60"
-            >
-              {building ? (
-                <LoaderCircle className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-              ) : (
-                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-              )}
-              {building ? 'Building…' : 'Rebuild desk'}
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => void build()}
+            disabled={building}
+            aria-busy={building}
+            className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-sm border border-ink bg-ink px-2.5 text-xs font-semibold tracking-[0.08em] text-paper uppercase transition hover:bg-[#34302a] disabled:cursor-wait disabled:opacity-60"
+          >
+            {building ? (
+              <LoaderCircle className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+            ) : (
+              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+            )}
+            Rebuild
+          </button>
         </div>
 
-        <div className="mt-3 flex flex-col gap-1 border-t border-rule/60 pt-2">
-          <p role="status" aria-live="polite" className="text-xs text-[#3f3a33]">
-            {building
-              ? 'Building the desk from your feeds…'
-              : phase === 'loading'
-                ? 'Building the desk…'
-                : edition
-                  ? `${partial ? 'Partial desk' : 'Desk ready'}${edition.warnings.length ? ` · ${edition.warnings.length} ${noteWord}` : ''}`
-                  : 'No desk yet'}
-          </p>
-          <p className="text-xs text-ink-muted">
-            {edition?.fixture
-              ? 'Sample fixture data · not live feeds or real reporting'
-              : `Live build · fixed slate plus your feeds · ${analysisLabel}`}
-          </p>
-        </div>
+        <p
+          role="status"
+          aria-live="polite"
+          className="mt-1 text-xs leading-snug tracking-[0.06em] text-ink-muted uppercase"
+        >
+          {building || phase === 'loading'
+            ? 'Building desk…'
+            : edition
+              ? `${partial ? 'Partial desk' : 'Desk ready'} · built ${timeLabel(edition.generatedAt)} GMT`
+              : 'No desk yet'}
+        </p>
       </header>
-      <div aria-hidden="true" className="h-px bg-rule/60" />
 
       {error && edition && (
         <div
@@ -364,36 +338,35 @@ export function DeskScreen({
       )}
 
       {edition && analysisStatus !== 'inferred' && (
-        <div className="mt-4 rounded-sm border border-rule bg-[#fbf7ee] p-3 text-sm leading-relaxed text-[#3f3a33] sm:text-xs">
+        <div className="mt-3 rounded-sm border border-rule bg-[#fbf7ee] px-3 py-2 text-xs leading-relaxed text-[#3f3a33]">
           <strong className="font-semibold text-ink">Coverage only.</strong>{' '}
           {analysisStatus === 'failed' && (
-            <>Your edition provider could not be used: {analysisReason ?? 'The provider returned no usable updates.'} </>
+            <>Provider unavailable: {analysisReason ?? 'no usable updates returned.'} </>
           )}
           {analysisStatus === 'not-configured' && (
-            <>The desk is using the built-in engine, not your edition provider. {analysisReason ?? 'No provider is configured for the edition.'} </>
+            <>No provider is set. Leads and access labels come from the feeds.{' '}
+            Add one in Settings to analyse the desk.</>
           )}
-          {analysisStatus === 'skipped' && <>Nothing in this build was eligible for analysis. </>}
-          Leads and access labels come from the feeds.
-          {analysisStatus === 'not-configured' && ' Set a provider in Settings to analyse the desk.'}
+          {analysisStatus === 'skipped' && (
+            <>Nothing here was eligible for analysis, so leads and access labels come from the feeds.</>
+          )}
         </div>
       )}
 
       {edition && analysisStatus === 'inferred' && (
-        <div className="mt-4 rounded-sm border border-rule bg-[#fbf7ee] p-3 text-sm leading-relaxed text-[#3f3a33] sm:text-xs">
-          <strong className="font-semibold text-ink">Provider analysis.</strong> Using your edition
-          provider. “Why it matters” and framing come from the provider configured for the edition.
-          Actual voice is shown only where the supplied text contains opinion or leader copy;
-          everything else stays a coverage label.
+        <div className="mt-3 rounded-sm border border-rule bg-[#fbf7ee] px-3 py-2 text-xs leading-relaxed text-[#3f3a33]">
+          <strong className="font-semibold text-ink">Provider analysis.</strong> “Why it matters”
+          and framing come from your provider. The rest stays a coverage label.
         </div>
       )}
 
       {partial && edition && (
         <div
           role="status"
-          className="mt-4 rounded-sm border border-[#8a5a24]/40 bg-[#fbf7ee] p-3"
+          className="mt-3 rounded-sm border border-[#8a5a24]/40 bg-[#fbf7ee] px-3 py-2"
         >
           <p className="text-xs font-semibold tracking-[0.08em] text-[#8a5a24] uppercase">
-            {partial ? 'Partial desk' : 'Notes'} · {edition.warnings.length} {noteWord}
+            Partial desk · {edition.warnings.length} {noteWord}
           </p>
           <ul className="mt-1 list-disc space-y-1 pl-4 text-xs leading-relaxed text-[#3f3a33]">
             {edition.warnings.map(warning => (
