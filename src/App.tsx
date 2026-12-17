@@ -4801,7 +4801,7 @@ export default function App() {
       )}
 
       {/* Content Area */}
-      <main id="main-content" tabIndex={-1} inert={backgroundInert} className={`flex-1 w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 pb-32 safe-main overflow-x-clip ${activeTab === 'desk' ? 'max-w-5xl' : 'max-w-3xl'}`}>
+      <main id="main-content" tabIndex={-1} inert={backgroundInert} className={`flex-1 w-full mx-auto px-4 sm:px-6 ${activeTab === 'desk' ? 'pt-0 sm:pt-1' : 'py-6 sm:py-8'} pb-32 safe-main overflow-x-clip ${activeTab === 'desk' ? 'max-w-5xl' : 'max-w-3xl'}`}>
         {/* A build's status for assistive tech, mounted for the whole session: the visible loading
             line is replaced by the edition the moment the build lands, which is why nothing tied to
             it ever said the build had finished. */}
