@@ -37,9 +37,25 @@ export const sniffIconType = (body: Buffer): string | null => {
   return null;
 };
 
+// A two-label suffix is only the registrable domain in the common case. Under a country suffix
+// like co.uk or com.au it is just "co.uk", which no site answers for: feeds.bbci.co.uk would be
+// asked for as co.uk and every BBC circle fell back to its initials. Those suffixes keep three.
+const SECOND_LEVEL_SUFFIXES = new Set([
+  'co.uk', 'org.uk', 'ac.uk', 'gov.uk', 'me.uk', 'net.uk', 'ltd.uk', 'plc.uk',
+  'com.au', 'net.au', 'org.au', 'edu.au', 'gov.au', 'id.au',
+  'co.nz', 'net.nz', 'org.nz', 'govt.nz',
+  'co.jp', 'ne.jp', 'or.jp', 'ac.jp', 'go.jp',
+  'co.za', 'org.za', 'co.in', 'net.in', 'org.in',
+  'com.br', 'com.mx', 'com.tr', 'com.sg', 'com.hk', 'com.tw', 'co.kr', 'co.il',
+]);
+
 export const faviconHostCandidates = (domain: string): string[] => {
   const labels = domain.split('.');
-  return labels.length > 2 ? [domain, labels.slice(-2).join('.')] : [domain];
+  if (labels.length <= 2) return [domain];
+  const keep = SECOND_LEVEL_SUFFIXES.has(labels.slice(-2).join('.')) ? 3 : 2;
+  if (labels.length <= keep) return [domain];
+  const parent = labels.slice(-keep).join('.');
+  return [domain, parent];
 };
 
 // A real hostname: dot-separated labels and an alphabetic TLD. Rejects '..', 'localhost'
