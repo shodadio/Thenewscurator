@@ -144,7 +144,7 @@ export function FeedsScreen({
                         />
                       )}
                     </div>
-                    <span className={`min-h-[2rem] w-[76px] text-center text-xs font-medium leading-tight line-clamp-2 break-words group-hover:text-ink transition-colors ${
+                    <span className={`flex h-8 w-[76px] flex-col justify-center overflow-hidden text-center text-xs font-medium leading-tight break-words group-hover:text-ink transition-colors ${
                       isSelected ? 'text-ink font-semibold' : isUnread ? 'text-[#3f3a33] font-semibold' : 'text-ink-muted'
                     }`}>
                       {sourceRailLabel(src.title)}

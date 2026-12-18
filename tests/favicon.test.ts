@@ -77,6 +77,16 @@ test('a feed host is also tried as its publication domain', () => {
   assert.deepEqual(faviconHostCandidates('arstechnica.com'), ['arstechnica.com']);
 });
 
+// feeds.bbci.co.uk was asked for as co.uk, which no site answers for, so every BBC circle
+// fell back to its initials. A country suffix keeps the label in front of it.
+test('a country suffix keeps its third label', () => {
+  assert.deepEqual(faviconHostCandidates('feeds.bbci.co.uk'), ['feeds.bbci.co.uk', 'bbci.co.uk']);
+  assert.deepEqual(faviconHostCandidates('feeds.bbc.co.uk'), ['feeds.bbc.co.uk', 'bbc.co.uk']);
+  assert.deepEqual(faviconHostCandidates('bbci.co.uk'), ['bbci.co.uk']);
+  assert.deepEqual(faviconHostCandidates('www.smh.com.au'), ['www.smh.com.au', 'smh.com.au']);
+  assert.deepEqual(faviconHostCandidates('feeds.news.com.au'), ['feeds.news.com.au', 'news.com.au']);
+});
+
 test('the size is read from the bytes, for PNG, GIF, ICO and JPEG', () => {
   assert.equal(iconEdge(png(192)), 192);
   assert.equal(iconEdge(gif(500, 300)), 300);
