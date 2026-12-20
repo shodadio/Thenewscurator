@@ -703,6 +703,9 @@ export default function App() {
   // screen the dateline pins itself under the safe area, and this is how that is noticed.
   const [folioPinned, setFolioPinned] = useState<boolean>(false);
   const todayHeaderRef = React.useRef<HTMLElement | null>(null);
+  // The band above the feeds list stays on screen while the list scrolls under it, and its
+  // height is measured rather than assumed: the safe area and the width both change it.
+  const mastheadRef = React.useRef<HTMLElement | null>(null);
   // A digest request can die on a cold container. Both are surfaced in the view, so a
   // stalled request never leaves "Synthesizing…" on screen forever.
   const [digestSlow, setDigestSlow] = useState<boolean>(false);
@@ -1789,6 +1792,11 @@ export default function App() {
     if (returnTo === 'sources') setFeedReturnToSources(true);
     setSelectedFeedSource(sourceTitle);
     setActiveTab('feeds');
+    // Picking a feed starts its list at the top, so a page scrolled down one feed never opens
+    // the next one in the middle. Picking the feed already open leaves the page where it is.
+    if (sourceTitle !== selectedFeedSource || activeTab !== 'feeds') {
+      scrollFeedStreamTopRef.current = true;
+    }
 
     if (sourceId) {
       if (!readSourceIds.includes(sourceId)) {
@@ -4258,7 +4266,7 @@ export default function App() {
     if (!scrollFeedStreamTopRef.current || selectedArticle || activeTab !== 'feeds') return;
     scrollFeedStreamTopRef.current = false;
     window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
-  }, [selectedArticle, activeTab]);
+  }, [selectedArticle, activeTab, selectedFeedSource]);
 
   // Editable feed categories, rather than organizational folders, seed interest suggestions.
   // A folder carried by several feeds is a subject worth offering; a label carried by one feed is
@@ -4378,6 +4386,23 @@ export default function App() {
     });
     observer.observe(masthead);
     return () => observer.disconnect();
+  }, [activeTab]);
+  // The circle band pins itself to the bottom of the header rather than a guessed offset, so it
+  // clears a phone's safe area and a desktop's wider masthead alike. The height is handed to the
+  // page as one variable the band reads; the header itself never re-renders to move it.
+  React.useEffect(() => {
+    const masthead = mastheadRef.current;
+    if (!masthead) return;
+    const root = document.documentElement;
+    const measure = () => root.style.setProperty('--masthead-height', `${masthead.getBoundingClientRect().height}px`);
+    measure();
+    if (typeof ResizeObserver === 'undefined') return () => root.style.removeProperty('--masthead-height');
+    const observer = new ResizeObserver(measure);
+    observer.observe(masthead);
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty('--masthead-height');
+    };
   }, [activeTab]);
   // One row of doses, drawn the same in the Today edition sheet and in Settings: the word
   // carries the intent, the number the count, and the hint the time it will take.
@@ -4769,7 +4794,7 @@ export default function App() {
           </div>
         </>
       ) : (
-        <header inert={backgroundInert} className="sticky top-0 z-40 w-full safe-header bg-paper/95 backdrop-blur-md pb-2 shrink-0">
+        <header ref={mastheadRef} inert={backgroundInert} className="sticky top-0 z-40 w-full safe-header bg-paper/95 backdrop-blur-md pb-2 shrink-0">
           <div className={`mx-auto w-full px-4 sm:px-6 ${activeTab === 'desk' ? 'max-w-5xl' : 'max-w-3xl'}`}>
             <h1 className="flex items-baseline justify-center gap-[0.12em] whitespace-nowrap font-serif text-[clamp(1.55rem,7vw,2.25rem)] leading-none">
               <span className="text-[0.42em] font-semibold uppercase tracking-[0.24em] text-[#8a5a24]">The News</span>

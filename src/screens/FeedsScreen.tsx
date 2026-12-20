@@ -68,7 +68,10 @@ export function FeedsScreen({
   return (
       <div className="-mt-6 sm:-mt-8 space-y-6 animate-fade-in w-full max-w-full">
         {/* Top Circular Source Stories Carousel */}
-        <div className="relative -mx-4 sm:-mx-6">
+        {/* The circle band pins itself under the header, so a feed can be picked from anywhere
+            in a long list. It paints the paper behind it, so the list scrolls under it rather
+            than through it, and stays below the header in the stacking order. */}
+        <div className="sticky top-[var(--masthead-height,0px)] z-20 -mx-4 sm:-mx-6 bg-paper">
           <div
             ref={carousel.ref}
             onScroll={carousel.measure}
