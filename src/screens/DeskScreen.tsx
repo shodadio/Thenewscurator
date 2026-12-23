@@ -8,12 +8,7 @@ import {
   postDeskBuild,
 } from '../../lib/deskRequest';
 import type { DeskAccess, DeskEdition, DeskPaper } from '../../lib/deskTypes';
-import {
-  DESK_CACHE_KEY,
-  deskCacheEntry,
-  deskFingerprint,
-  readDeskCache,
-} from '../../lib/deskCache';
+import { DESK_CACHE_KEY, deskFingerprint, readDeskCache } from '../../lib/deskCache';
 import { safeGetItem, safeSetJson } from '../storage';
 
 const languageNames: Record<string, string> = {
@@ -226,8 +221,6 @@ export function DeskScreen({
     .join('|');
   const providerKey = [provider || '', apiKey || '', baseUrl || '', model || ''].join('|');
   const cacheKey = deskFingerprint(sourcesKey, providerKey);
-  const cacheKeyRef = useRef(cacheKey);
-  cacheKeyRef.current = cacheKey;
 
   const build = async () => {
     const requestId = ++requestRef.current;
@@ -266,7 +259,7 @@ export function DeskScreen({
       setEdition(outcome.edition);
       setPhase('ready');
       setCached(false);
-      safeSetJson(DESK_CACHE_KEY, deskCacheEntry(outcome.edition, cacheKeyRef.current, Date.now()));
+      safeSetJson(DESK_CACHE_KEY, { key: cacheKey, savedAt: Date.now(), edition: outcome.edition });
     } catch (err) {
       if (requestId !== requestRef.current) return;
       if ((err as Error)?.name === 'AbortError' && controller.signal.aborted) return;

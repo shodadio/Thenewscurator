@@ -2,7 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   DESK_CACHE_MAX_AGE_MS,
-  deskCacheEntry,
   deskFingerprint,
   readDeskCache,
 } from '../lib/deskCache.ts';
@@ -32,7 +31,7 @@ test('the desk fingerprint changes with the sources or the writing service setti
 
 test('a fresh cached edition for the same inputs is shown again without a build', () => {
   const key = deskFingerprint('a:https://a/rss', 'provider||url|m');
-  const raw = JSON.stringify(deskCacheEntry(edition(), key, NOW - 5 * 60 * 1000));
+  const raw = JSON.stringify({ key, savedAt: NOW - 5 * 60 * 1000, edition: edition() });
   const cached = readDeskCache(raw, key, NOW);
   assert.ok(cached);
   assert.equal(cached.generatedAt, NOW - 60_000);
@@ -40,12 +39,10 @@ test('a fresh cached edition for the same inputs is shown again without a build'
 
 test('a cached edition is not used when the inputs changed or the cache is too old', () => {
   const key = deskFingerprint('a:https://a/rss', 'provider||url|m');
-  const raw = JSON.stringify(deskCacheEntry(edition(), key, NOW - 5 * 60 * 1000));
+  const raw = JSON.stringify({ key, savedAt: NOW - 5 * 60 * 1000, edition: edition() });
   const otherKey = deskFingerprint('b:https://b/rss', 'provider||url|m');
   assert.equal(readDeskCache(raw, otherKey, NOW), null);
-
-  const old = JSON.stringify(deskCacheEntry(edition(), key, NOW - DESK_CACHE_MAX_AGE_MS - 1));
-  assert.equal(readDeskCache(old, key, NOW), null);
+  assert.equal(readDeskCache(raw, key, NOW + DESK_CACHE_MAX_AGE_MS + 1), null);
 });
 
 test('a broken or empty cache value is ignored, not shown', () => {
