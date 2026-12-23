@@ -8,6 +8,8 @@ import {
   postDeskBuild,
 } from '../../lib/deskRequest';
 import type { DeskAccess, DeskEdition, DeskPaper } from '../../lib/deskTypes';
+import { DESK_CACHE_KEY, deskFingerprint, readDeskCache } from '../../lib/deskCache';
+import { safeGetItem, safeSetJson } from '../storage';
 
 const languageNames: Record<string, string> = {
   de: 'German',
@@ -203,6 +205,8 @@ export function DeskScreen({
   const [phase, setPhase] = useState<'loading' | 'ready' | 'empty' | 'error'>('loading');
   const [error, setError] = useState<string | null>(null);
   const [building, setBuilding] = useState(false);
+  // True while the edition on screen came from the cache and was not rebuilt on this visit.
+  const [cached, setCached] = useState(false);
   const sourcesRef = useRef(sources);
   const requestRef = useRef(0);
   const abortRef = useRef<AbortController | null>(null);
@@ -216,6 +220,7 @@ export function DeskScreen({
     .map(source => `${source.id || source.title}:${source.feedUrl}`)
     .join('|');
   const providerKey = [provider || '', apiKey || '', baseUrl || '', model || ''].join('|');
+  const cacheKey = deskFingerprint(sourcesKey, providerKey);
 
   const build = async () => {
     const requestId = ++requestRef.current;
@@ -253,6 +258,8 @@ export function DeskScreen({
 
       setEdition(outcome.edition);
       setPhase('ready');
+      setCached(false);
+      safeSetJson(DESK_CACHE_KEY, { key: cacheKey, savedAt: Date.now(), edition: outcome.edition });
     } catch (err) {
       if (requestId !== requestRef.current) return;
       if ((err as Error)?.name === 'AbortError' && controller.signal.aborted) return;
@@ -266,16 +273,25 @@ export function DeskScreen({
 
   useEffect(() => {
     if (lastKeyRef.current === null) {
-      lastKeyRef.current = sourcesKey;
-      void build();
-    } else if (lastKeyRef.current !== sourcesKey) {
-      lastKeyRef.current = sourcesKey;
+      lastKeyRef.current = cacheKey;
+      // A remembered edition for these sources and this writing service is shown as it is, so
+      // the feeds are not read and the writing service is not called again.
+      const remembered = readDeskCache(safeGetItem(DESK_CACHE_KEY), cacheKey, Date.now());
+      if (remembered) {
+        setEdition(remembered);
+        setPhase('ready');
+        setCached(true);
+      } else {
+        void build();
+      }
+    } else if (lastKeyRef.current !== cacheKey) {
+      lastKeyRef.current = cacheKey;
       void build();
     }
     return () => abortRef.current?.abort();
-    // The source list is the input; its identity can change on every render, so the key is the dependency.
+    // The cache key folds the source list and the writing service settings; the raw props can change identity on every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sourcesKey, providerKey]);
+  }, [cacheKey]);
 
   const partial = Boolean(edition?.partial);
   const noteWord = partial ? 'warnings' : 'notes';
@@ -322,7 +338,7 @@ export function DeskScreen({
           {building || phase === 'loading'
             ? 'Building desk…'
             : edition
-              ? `${partial ? 'Partial desk' : 'Desk ready'} · built ${timeLabel(edition.generatedAt)} GMT`
+              ? `${partial ? 'Partial desk' : 'Desk ready'} · ${cached ? 'cached copy' : 'built'} ${timeLabel(edition.generatedAt)} GMT`
               : 'No desk yet'}
         </p>
       </header>
