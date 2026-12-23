@@ -8,8 +8,8 @@ import {
   postDeskBuild,
 } from '../../lib/deskRequest';
 import type { DeskAccess, DeskEdition, DeskPaper } from '../../lib/deskTypes';
-import { DESK_CACHE_KEY, deskFingerprint, readDeskCache } from '../../lib/deskCache';
-import { safeGetItem, safeSetJson } from '../storage';
+import { DESK_CACHE_KEY, deskCacheValue, deskFingerprint, readDeskCache } from '../../lib/deskCache';
+import { safeGetItem, safeSetItem } from '../storage';
 
 const languageNames: Record<string, string> = {
   de: 'German',
@@ -253,13 +253,14 @@ export function DeskScreen({
       if (outcome.kind === 'empty') {
         setEdition(null);
         setPhase('empty');
+        safeSetItem(DESK_CACHE_KEY, deskCacheValue(null, cacheKey, Date.now()));
         return;
       }
 
       setEdition(outcome.edition);
       setPhase('ready');
       setCached(false);
-      safeSetJson(DESK_CACHE_KEY, { key: cacheKey, savedAt: Date.now(), edition: outcome.edition });
+      safeSetItem(DESK_CACHE_KEY, deskCacheValue(outcome.edition, cacheKey, Date.now()));
     } catch (err) {
       if (requestId !== requestRef.current) return;
       if ((err as Error)?.name === 'AbortError' && controller.signal.aborted) return;

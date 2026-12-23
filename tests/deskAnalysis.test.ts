@@ -419,3 +419,12 @@ test('a reply with renamed ids still updates the Desk through its headlines', as
   assert.equal(matched.contrasts?.[0].id, 'desk-contrast-1');
   assert.equal(matched.stories?.length, 0);
 });
+
+test('the desk prompt asks for the headline when the reply uses a different id', () => {
+  const { built } = build();
+  const prompt = buildDeskAnalysisPrompt({ edition: built.edition, items: [] });
+  assert.match(
+    prompt,
+    /Keep each id exactly as shown\. If you use a different id for a card, also give its headline in the "headline" field/,
+  );
+});

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   DESK_CACHE_MAX_AGE_MS,
+  deskCacheValue,
   deskFingerprint,
   readDeskCache,
 } from '../lib/deskCache.ts';
@@ -43,6 +44,15 @@ test('a cached edition is not used when the inputs changed or the cache is too o
   const otherKey = deskFingerprint('b:https://b/rss', 'provider||url|m');
   assert.equal(readDeskCache(raw, otherKey, NOW), null);
   assert.equal(readDeskCache(raw, key, NOW + DESK_CACHE_MAX_AGE_MS + 1), null);
+});
+
+test('a built edition is kept, and an empty build clears the kept edition', () => {
+  const key = deskFingerprint('a:https://a/rss', 'provider||url|m');
+  const kept = deskCacheValue(edition(), key, NOW);
+  assert.ok(readDeskCache(kept, key, NOW));
+  const cleared = deskCacheValue(null, key, NOW);
+  assert.equal(cleared, '');
+  assert.equal(readDeskCache(cleared, key, NOW), null);
 });
 
 test('a broken or empty cache value is ignored, not shown', () => {
