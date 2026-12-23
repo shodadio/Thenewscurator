@@ -388,9 +388,14 @@ async function analyzeDeskEdition(
     (provider === 'gemini' && Boolean(config.apiKey.trim() || geminiClient));
 
   if (!configured) {
-    const reason = config.provider === 'deterministic' || !config.provider
-      ? 'No provider is configured for the edition.'
-      : 'Your edition provider is not completely configured.';
+    // Name the service where the reader set it, so a missing choice and an incomplete one read
+    // differently and the notice points at the right setting.
+    const serviceName = provider === 'openai-compatible'
+      ? 'OpenAI or compatible service'
+      : provider === 'anthropic' ? 'Anthropic' : provider === 'gemini' ? 'Google Gemini' : '';
+    const reason = provider === 'deterministic' || !provider
+      ? 'No writing service is set. Pick one under Edition writing in Settings to analyse the desk.'
+      : `Your Edition writing service (${serviceName}) is incomplete. Fill in its missing details in Settings to analyse the desk.`;
     return { edition, warnings: [], analyzed: false, status: 'not-configured', reason };
   }
 
