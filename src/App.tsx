@@ -41,7 +41,7 @@ import { StoryVideo } from './components/StoryVideo';
 import { NewBuildPrompt } from './components/NewBuildPrompt';
 import { readVideoEmbed } from '../lib/videoEmbed';
 import { loadInterests, saveInterests, emptyInterests, suggestionsFromFolders, TAXONOMY_NOTE, type InterestSet } from './interests';
-import { startingAiProvider } from './aiProvider';
+import { startingAiProvider, savedWritingProvider, WRITING_SERVICE_KEY } from './aiProvider';
 import { clearAppData, safeGetItem, safeSetItem, safeSetJson, subscribeToStorageFailures, exportAppData, readAppData, type StorageFailure } from './storage';
 import { saveTextFile, type SaveTextOutcome } from './autoBackup';
 import { useAutoBackup, exportBackupToFolder, canExportToFolder } from './useAutoBackup';
@@ -671,7 +671,15 @@ export default function App() {
   // Count, density and serendipity live behind one pill instead of filling the first screen
   const [showDigestSettings, setShowDigestSettings] = useState<boolean>(false);
   const [aiProvider, setAiProvider] = useState<string>(() =>
-    startingAiProvider(safeGetItem('curator_ai_provider'), ''));
+    savedWritingProvider(safeGetItem(WRITING_SERVICE_KEY))
+    ?? startingAiProvider(safeGetItem('curator_ai_provider'), ''));
+  // Saved at the moment of the choice, not on mount: a fresh device stays open to the
+  // deployment's provider, while whatever the reader picks survives a reload.
+  const chooseAiProvider = (value: React.SetStateAction<string>) => {
+    const next = typeof value === 'function' ? value(aiProvider) : value;
+    setAiProvider(next);
+    safeSetItem(WRITING_SERVICE_KEY, next);
+  };
   const [customApiKey, setCustomApiKey] = useState<string>(() => safeGetItem('curator_custom_api_key') || '');
   const [aiBaseUrl, setAiBaseUrl] = useState<string>(() => safeGetItem('curator_ai_base_url') || '');
   const [aiModel, setAiModel] = useState<string>(() => safeGetItem('curator_ai_model') || '');
@@ -1434,7 +1442,7 @@ export default function App() {
       // A fresh device starts on the built-in engine only because nothing was chosen: when the
       // deployment offers its own provider, the app starts on it so its key is spent with nothing
       // picked. A provider the reader chose still wins.
-      if (!safeGetItem('curator_ai_provider') && editionProvider) {
+      if (!safeGetItem(WRITING_SERVICE_KEY) && !safeGetItem('curator_ai_provider') && editionProvider) {
         setAiProvider(startingAiProvider(null, editionProvider));
       }
 
@@ -5612,7 +5620,7 @@ export default function App() {
             lastTabBeforeSettingsRef={lastTabBeforeSettingsRef}
             tabLabels={TAB_LABELS}
             aiProvider={aiProvider}
-            setAiProvider={setAiProvider}
+            setAiProvider={chooseAiProvider}
             aiModel={aiModel}
             setAiModel={setAiModel}
             aiBaseUrl={aiBaseUrl}

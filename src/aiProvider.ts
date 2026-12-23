@@ -3,6 +3,18 @@
 // when the deployment offers its own provider the app starts on it: the deployment's key is spent
 // with nothing picked, and the reader can still choose the built-in engine in Settings.
 
+// The writing service the reader picks is stored under its own key. The older key stays read
+// only for a profile from before the choice was stored, where a Gemini value meant the built-in
+// engine.
+export const WRITING_SERVICE_KEY = 'curator_writing_service';
+
+/** The service the reader chose, read back as the select's value, or null when none was stored. */
+export function savedWritingProvider(saved: string | null): string | null {
+  const chosen = (saved || '').trim();
+  if (!chosen) return null;
+  return chosen === 'openai' ? 'openai-compatible' : chosen;
+}
+
 /** The provider the app uses at start: the reader's saved choice, else the deployment's. */
 export function startingAiProvider(saved: string | null, deploymentProvider: string): string {
   const chosen = (saved || '').trim();
