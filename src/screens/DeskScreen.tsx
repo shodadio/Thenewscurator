@@ -94,8 +94,8 @@ function PaperCard({ paper }: { paper: DeskPaper }) {
           {language && !gap && (
             <p className="mt-1 text-xs italic text-ink-muted">
               {translated
-                ? `Translated from ${language} by your provider`
-                : `Original: ${language} · translation needs the edition provider`}
+                ? `Translated from ${language} by your Edition writing service`
+                : `Original: ${language} · translation needs the Edition writing service`}
             </p>
           )}
         </div>
@@ -341,11 +341,11 @@ export function DeskScreen({
         <div className="mt-3 rounded-sm border border-rule bg-[#fbf7ee] px-3 py-2 text-xs leading-relaxed text-[#3f3a33]">
           <strong className="font-semibold text-ink">Coverage only.</strong>{' '}
           {analysisStatus === 'failed' && (
-            <>Provider unavailable: {analysisReason ?? 'no usable updates returned.'} </>
+            <>Edition writing service unavailable: {analysisReason ?? 'no usable updates returned.'} </>
           )}
           {analysisStatus === 'not-configured' && (
-            <>No provider is set. Leads and access labels come from the feeds.{' '}
-            Add one in Settings to analyse the desk.</>
+            <>{analysisReason ?? 'No writing service is set. Pick one under Edition writing in Settings to analyse the desk.'}{' '}
+            Leads and access labels come from the feeds.</>
           )}
           {analysisStatus === 'skipped' && (
             <>Nothing here was eligible for analysis, so leads and access labels come from the feeds.</>
@@ -355,8 +355,8 @@ export function DeskScreen({
 
       {edition && analysisStatus === 'inferred' && (
         <div className="mt-3 rounded-sm border border-rule bg-[#fbf7ee] px-3 py-2 text-xs leading-relaxed text-[#3f3a33]">
-          <strong className="font-semibold text-ink">Provider analysis.</strong> “Why it matters”
-          and framing come from your provider. The rest stays a coverage label.
+          <strong className="font-semibold text-ink">Edition writing service.</strong> “Why it matters”
+          and framing come from your Edition writing service. The rest stays a coverage label.
         </div>
       )}
 
