@@ -20,6 +20,12 @@ export function deskFingerprint(sourcesKey: string, providerKey: string): string
   return hash.toString(16).padStart(8, '0');
 }
 
+// The value to keep after a build: the edition, or '' for an empty desk so a copy from an earlier
+// visit is cleared and does not come back on the next open.
+export function deskCacheValue(edition: DeskEdition | null, key: string, nowMs: number): string {
+  return edition ? JSON.stringify({ key, savedAt: nowMs, edition }) : '';
+}
+
 // The cached edition, or null when there is none for these inputs, it is too old, or the stored
 // value is not a desk edition at all. A null answer means the screen builds a fresh one.
 export function readDeskCache(raw: string | null, key: string, nowMs: number): DeskEdition | null {

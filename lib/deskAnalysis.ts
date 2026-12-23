@@ -195,6 +195,7 @@ Rules:
 - framing: one sentence that is explicitly an inference from the lead, not an editorial. Keep it under 240 characters.
 - contrasts: only return a contrast when it has at least two pairs; each claim is that paper's angle on the shared story, under 180 characters, not a fake quote.
 - Omit any card you cannot update rather than guessing. Never invent a date, a quote, or a translation of words you were not given.
+- Keep each id exactly as shown. If you use a different id for a card, also give its headline in the "headline" field so the card can still be found.
 - Return this shape:
 {"stories":[{"id":"...","whyItMatters":"..."}],"papers":[{"id":"...","voice":{"kind":"actual","text":"...","source":"...","date":"..."}|null,"translation":{"title":"...","summary":"..."}|null,"framing":"..."}],"contrasts":[{"id":"...","pairs":[{"outlet":"...","claim":"..."}]}]}
 
