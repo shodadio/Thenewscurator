@@ -1954,7 +1954,14 @@ async function startServer() {
         nowMs: digestNowMs,
       }, 80);
       const providerScoresById = new Map<string, number>();
-      if (embeddingConfig.provider !== 'none' && feedbackExamples.length > 0 && semanticItems.length > 0) {
+      // Why the built-in matching stood in when a matching service was chosen, so Settings can
+      // say it instead of leaving the reader to guess. Null when the service did the matching.
+      let matchingFallbackReason: string | null = null;
+      if (embeddingConfig.provider !== 'none' && feedbackExamples.length === 0) {
+        matchingFallbackReason = 'No votes or finished reads yet, so there is nothing to compare new stories with.';
+      } else if (embeddingConfig.provider !== 'none' && semanticItems.length === 0) {
+        matchingFallbackReason = 'No stories were left in the pool to compare.';
+      } else if (embeddingConfig.provider !== 'none') {
         try {
           const feedbackTexts = feedbackExamples.map(entry => composeVoteText(entry));
           const candidateTexts = semanticItems.map(item => composeSemanticText(item));
@@ -1974,7 +1981,11 @@ async function startServer() {
             providerSemanticMatches += 1;
           });
         } catch (err: any) {
+          matchingFallbackReason = `The matching service did not answer: ${String(err?.message || err).replace(/\s+/g, ' ').trim().slice(0, 200)}`;
           console.warn('[Curator] Provider embeddings unavailable, continuing with the built-in semantic engine:', err?.message || err);
+        }
+        if (!matchingFallbackReason && providerSemanticMatches === 0) {
+          matchingFallbackReason = 'The matching service returned no usable matches.';
         }
       }
 
@@ -2092,6 +2103,10 @@ async function startServer() {
         providerVectors: providerSemanticMatches,
         deprioritized: deprioritizedIds.size,
         localEngine: true,
+        matchingBy: embeddingConfig.provider === 'none' || providerSemanticMatches === 0
+          ? 'built-in' as const
+          : 'provider' as const,
+        matchingReason: matchingFallbackReason,
       };
 
       const feedReport = {
