@@ -2,7 +2,7 @@
 // stays coverage-only when the provider does not return a usable update. Keeping this pure means
 // the voice/inference rules can be tested without a network or a provider key.
 
-import type { DeskEdition, DeskPaper, DeskStory } from './deskTypes';
+import type { DeskContrastPair, DeskEdition, DeskPaper } from './deskTypes';
 
 export interface DeskAnalysisConfig {
   provider: string;
@@ -53,6 +53,30 @@ const truncate = (value: string, max: number): string =>
   value.length <= max ? value : `${value.slice(0, max - 1).trimEnd()}…`;
 
 const isGapPaper = (paper: DeskPaper): boolean => paper.leadTitle.startsWith('No lead from ');
+
+// The lead a paper card shows, matched the way the prompt matches it.
+const leadForPaper = (paper: DeskPaper, leads: DeskAnalysisItem[]): DeskAnalysisItem | undefined =>
+  leads.find(
+    item =>
+      (paper.leadUrl && item.url === paper.leadUrl) ||
+      item.id === paper.leadUrl ||
+      item.title === paper.leadTitle,
+  );
+
+const normaliseQuote = (value: string): string =>
+  value.toLowerCase().replace(/[’‘]/g, "'").replace(/[“”]/g, '"').replace(/\s+/g, ' ').trim();
+
+// A voice is shown only when its words appear in the lead the prompt supplied. An ellipsis may
+// shorten the middle; a line that copies no words from the lead is dropped as not a quote.
+export function quoteFoundInLead(quote: string, lead: DeskAnalysisItem | undefined): boolean {
+  if (!lead) return false;
+  const haystack = normaliseQuote(`${lead.title}\n${lead.summary}\n${lead.text}`);
+  const needle = normaliseQuote(quote).replace(/^["'`]+|["'`]+$/g, '');
+  if (!needle) return false;
+  if (haystack.includes(needle)) return true;
+  const parts = needle.split(/\s*(?:…|\.\.\.)\s*/).filter(Boolean);
+  return parts.length > 1 && parts.every(part => haystack.includes(part));
+}
 
 const asPairs = (value: unknown): Array<{ outlet: string; claim: string }> =>
   Array.isArray(value)
@@ -136,12 +160,7 @@ export function buildDeskAnalysisPrompt({
   const papers = edition.papers
     .filter(paper => !isGapPaper(paper))
     .map(paper => {
-      const lead = leads.find(
-        item =>
-          (paper.leadUrl && item.url === paper.leadUrl) ||
-          item.id === paper.leadUrl ||
-          item.title === paper.leadTitle,
-      );
+      const lead = leadForPaper(paper, leads);
       return [
         `- id: ${paper.id}`,
         `  outlet: ${paper.outlet}`,
@@ -167,7 +186,7 @@ export function buildDeskAnalysisPrompt({
 
 Rules:
 - whyItMatters: one or two factual sentences on why the story matters now. Do not use it as a place to guess at intent.
-- voice: set it only when the supplied lead text contains an actual opinion, column, leader, or editor's note by a named author or editorial board. Quote or closely paraphrase it, name the source, and give the date the words were published, using the published value above. Keep it under 500 characters. If the text is news reporting or only a summary, or you cannot give both a source and a date, set voice to null. Never present an inference as an editorial.
+- voice: set it only when the supplied lead text contains an actual opinion, column, leader, or editor's note by a named author or editorial board. Copy the words exactly as they appear in the lead text (an ellipsis may shorten the middle), name the source, and give the date the words were published, using the published value above. Only words that appear in the lead are kept. Keep it under 500 characters. If the text is news reporting or only a summary, or you cannot give both a source and a date, set voice to null. Never present an inference as an editorial.
 - translation: when a paper's language is not en, translate its headline and summary into English. Keep names, places and numbers as they are, and stay faithful to the words. When the language is en, or there is no lead, set translation to null.
 - framing: one sentence that is explicitly an inference from the lead, not an editorial. Keep it under 240 characters.
 - contrasts: only return a contrast when it has at least two pairs; each claim is that paper's angle on the shared story, under 180 characters, not a fake quote.
@@ -322,9 +341,23 @@ export async function runDeskAnalysis({
   if (edition.stories.length === 0) return { edition, warnings: [], analyzed: false };
 
   try {
-    const prompt = buildDeskAnalysisPrompt({ edition, items: toDeskAnalysisItems(items) });
+    const deskItems = toDeskAnalysisItems(items);
+    const prompt = buildDeskAnalysisPrompt({ edition, items: deskItems });
     const data = await callModel(config, prompt);
-    const result = applyDeskAnalysisPatch(edition, parseDeskAnalysisResponse(data));
+    const patch = parseDeskAnalysisResponse(data);
+    // A voice whose words are not in the lead the prompt supplied is dropped, not shown.
+    const leads = deskAnalysisItems(edition, deskItems);
+    const verified: DeskAnalysisPatch = {
+      ...patch,
+      papers: patch.papers?.map(entry => {
+        if (entry.voice?.kind !== 'actual') return entry;
+        const paper = edition.papers.find(item => item.id === entry.id);
+        const lead = paper ? leadForPaper(paper, leads) : undefined;
+        if (quoteFoundInLead(entry.voice.text, lead)) return entry;
+        return { ...entry, voice: undefined };
+      }),
+    };
+    const result = applyDeskAnalysisPatch(edition, verified);
 
     if (!result.applied) {
       return {
@@ -442,14 +475,23 @@ export function applyDeskAnalysisPatch(
   const contrasts = edition.contrasts.map(contrast => {
     const update = patch.contrasts?.find(entry => entry.id === contrast.id);
     if (!update || !update.pairs || update.pairs.length < 2) return contrast;
-    return {
-      ...contrast,
-      pairs: update.pairs.slice(0, 3).map(pair => ({
-        outlet: pair.outlet,
-        claim: truncate(pair.claim, 180),
-      })),
-      basis: 'analysis' as const,
-    };
+    // A claim is kept only for an outlet the contrast really pairs, under the outlet's own
+    // name; an outlet the model added is never attributed to the desk.
+    const outletByKey = new Map(
+      contrast.pairs.map(pair => [pair.outlet.trim().toLowerCase(), pair.outlet] as const),
+    );
+    const seen = new Set<string>();
+    const pairs: DeskContrastPair[] = [];
+    for (const pair of update.pairs) {
+      const key = pair.outlet.trim().toLowerCase();
+      const outlet = outletByKey.get(key);
+      if (!outlet || seen.has(key)) continue;
+      seen.add(key);
+      pairs.push({ outlet, claim: truncate(pair.claim, 180) });
+      if (pairs.length === 3) break;
+    }
+    if (pairs.length < 2) return contrast;
+    return { ...contrast, pairs, basis: 'analysis' as const };
   });
 
   const updated = {
