@@ -139,6 +139,10 @@ export interface SemanticSummary {
   ok?: boolean;
   error?: string | null;
   curatedBy?: 'provider' | 'built-in';
+  // How the last edition's matching ran, and why the built-in engine stood in when a matching
+  // service was chosen. Absent on editions built before the app reported it.
+  matchingBy?: 'provider' | 'built-in';
+  matchingReason?: string | null;
 }
 
 export interface ReadingSignals {

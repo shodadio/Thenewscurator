@@ -825,6 +825,11 @@ export function SettingsScreen({
           {semanticSummary.deprioritized} down-ranked
         </p>
       )}
+      {semanticSummary?.matchingReason && (
+        <p className="text-xs text-[#3f3a33] mt-1">
+          Matching used the built-in engine: {semanticSummary.matchingReason}
+        </p>
+      )}
       <details className="mt-2 text-xs text-ink-muted">
         <summary className="cursor-pointer font-medium text-[#3f3a33]">What happens to my data?</summary>
         <p className="mt-2 leading-relaxed">
