@@ -7,6 +7,7 @@ import {
   buildDeskAnalysisPrompt,
   deskAnalysisStatus,
   parseDeskAnalysisResponse,
+  quoteFoundInLead,
   runDeskAnalysis,
 } from '../lib/deskAnalysis.ts';
 import type { DeskSlateSource } from '../lib/deskTypes.ts';
@@ -188,8 +189,8 @@ test('runDeskAnalysis applies a provider reply and falls back to coverage on fai
       id: 'g-1',
       source: guardian.title,
       title: 'AI chip rules tighten as powers court alternative supply',
-      summary: 'New licensing rules target advanced accelerators.',
-      fullText: 'New licensing rules target advanced accelerators.',
+      summary: 'New licensing rules target advanced accelerators. A race to control the next supply chain.',
+      fullText: 'New licensing rules target advanced accelerators. A race to control the next supply chain.',
       url: 'https://example.com/guardian-story',
       publishedAtMs: NOW - 60 * 60 * 1000,
     }),
@@ -253,4 +254,107 @@ test('a voice without a date is not shown, and translation needs a non-English l
     }],
   });
   assert.equal(translated.edition.papers.find(paper => paper.id === guardianPaper.id)?.translation, undefined);
+});
+
+test('a voice whose words are not in the lead is dropped, and a copied one is kept', async () => {
+  const { built, guardian } = build();
+  const guardianPaper = built.edition.papers.find(paper => paper.outlet === guardian.title);
+  assert.ok(guardianPaper);
+
+  const items = [
+    item({
+      id: 'g-1',
+      source: guardian.title,
+      title: 'AI chip rules tighten as powers court alternative supply',
+      summary: 'New licensing rules target advanced accelerators, with exemptions for allied fabs.',
+      fullText: 'New licensing rules target advanced accelerators, with exemptions for allied fabs.',
+      url: 'https://example.com/story',
+      publishedAtMs: NOW - 60 * 60 * 1000,
+    }),
+  ];
+  const reply = (text: string) => async () => ({
+    papers: [{
+      id: guardianPaper.id,
+      voice: { kind: 'actual', text, source: 'The Guardian', date: '10 Dec 2026' },
+    }],
+  });
+  const config = { provider: 'openai-compatible', apiKey: 'k', baseUrl: 'https://example.com/v1', model: 'm' };
+
+  const invented = await runDeskAnalysis({
+    edition: built.edition,
+    items,
+    config,
+    callModel: reply('The government must protect the chip industry now.'),
+  });
+  assert.equal(invented.analyzed, false);
+  assert.equal(invented.edition.papers.find(paper => paper.id === guardianPaper.id)?.voice.kind, 'none');
+
+  const copied = await runDeskAnalysis({
+    edition: built.edition,
+    items,
+    config,
+    callModel: reply('New licensing rules target advanced accelerators, with exemptions for allied fabs.'),
+  });
+  assert.equal(copied.analyzed, true);
+  const kept = copied.edition.papers.find(paper => paper.id === guardianPaper.id)?.voice;
+  assert.equal(kept?.kind, 'actual');
+  assert.match(kept?.text ?? '', /exemptions for allied fabs/);
+
+  const lead = {
+    id: 'g-1',
+    outlet: guardian.title,
+    title: 'AI chip rules tighten as powers court alternative supply',
+    summary: 'New licensing rules target advanced accelerators, with exemptions for allied fabs.',
+    access: 'summary',
+    text: 'New licensing rules target advanced accelerators, with exemptions for allied fabs.',
+  };
+  assert.equal(quoteFoundInLead('New licensing rules … exemptions for allied fabs.', lead), true);
+  assert.equal(quoteFoundInLead('New licensing rules … invented ending.', lead), false);
+  assert.equal(quoteFoundInLead('anything at all', undefined), false);
+});
+
+test('a contrast claim is kept only for an outlet the pair really has', () => {
+  const { built } = build();
+  const edition = {
+    ...built.edition,
+    contrasts: [{
+      id: 'desk-contrast-1',
+      title: 'Shared story',
+      pairs: [
+        { outlet: 'The Guardian World', claim: 'Original A' },
+        { outlet: 'BBC News', claim: 'Original B' },
+      ],
+      basis: 'headlines' as const,
+    }],
+  };
+
+  const withExtra = applyDeskAnalysisPatch(edition, {
+    contrasts: [{
+      id: 'desk-contrast-1',
+      pairs: [
+        { outlet: 'the guardian world', claim: 'Analysed A' },
+        { outlet: 'Invented Paper', claim: 'Fake angle' },
+        { outlet: 'BBC News', claim: 'Analysed B' },
+      ],
+    }],
+  });
+  assert.equal(withExtra.applied, true);
+  assert.equal(withExtra.edition.contrasts[0].basis, 'analysis');
+  assert.deepEqual(withExtra.edition.contrasts[0].pairs, [
+    { outlet: 'The Guardian World', claim: 'Analysed A' },
+    { outlet: 'BBC News', claim: 'Analysed B' },
+  ]);
+
+  const oneReal = applyDeskAnalysisPatch(edition, {
+    contrasts: [{
+      id: 'desk-contrast-1',
+      pairs: [
+        { outlet: 'The Guardian World', claim: 'Analysed A' },
+        { outlet: 'Invented Paper', claim: 'Fake angle' },
+      ],
+    }],
+  });
+  assert.equal(oneReal.applied, false);
+  assert.equal(oneReal.edition.contrasts[0].basis, 'headlines');
+  assert.equal(oneReal.edition.contrasts[0].pairs[1].claim, 'Original B');
 });
