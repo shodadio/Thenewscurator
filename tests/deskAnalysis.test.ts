@@ -6,6 +6,7 @@ import {
   applyDeskAnalysisPatch,
   buildDeskAnalysisPrompt,
   deskAnalysisStatus,
+  matchDeskPatch,
   parseDeskAnalysisResponse,
   quoteFoundInLead,
   runDeskAnalysis,
@@ -357,4 +358,64 @@ test('a contrast claim is kept only for an outlet the pair really has', () => {
   assert.equal(oneReal.applied, false);
   assert.equal(oneReal.edition.contrasts[0].basis, 'headlines');
   assert.equal(oneReal.edition.contrasts[0].pairs[1].claim, 'Original B');
+});
+
+test('a reply with renamed ids still updates the Desk through its headlines', async () => {
+  const { built, guardian } = build();
+  const guardianPaper = built.edition.papers.find(paper => paper.outlet === guardian.title);
+  assert.ok(guardianPaper);
+
+  const items = [
+    item({
+      id: 'g-1',
+      source: guardian.title,
+      title: 'AI chip rules tighten as powers court alternative supply',
+      summary: 'New licensing rules target advanced accelerators.',
+      fullText: 'New licensing rules target advanced accelerators.',
+      url: 'https://example.com/story',
+      publishedAtMs: NOW - 60 * 60 * 1000,
+    }),
+  ];
+
+  const ok = await runDeskAnalysis({
+    edition: built.edition,
+    items,
+    config: { provider: 'openai-compatible', apiKey: 'k', baseUrl: 'https://example.com/v1', model: 'm' },
+    callModel: async () => ({
+      stories: [{
+        id: 'story-1',
+        headline: built.edition.stories[0].title,
+        whyItMatters: 'The rules could reshape the supply chain.',
+      }],
+      papers: [{
+        id: 'paper-1',
+        headline: guardianPaper.leadTitle,
+        framing: 'The Guardian frames the rules as an industrial-policy race.',
+      }],
+    }),
+  });
+
+  assert.equal(ok.analyzed, true);
+  assert.equal(ok.edition.stories[0].whyStatus, 'analysed');
+  assert.equal(ok.edition.papers.find(paper => paper.id === guardianPaper.id)?.framingStatus, 'inferred');
+
+  const edition = {
+    ...built.edition,
+    contrasts: [{
+      id: 'desk-contrast-1',
+      title: 'Shared story',
+      pairs: [
+        { outlet: 'The Guardian World', claim: 'Original A' },
+        { outlet: 'BBC News', claim: 'Original B' },
+      ],
+      basis: 'headlines' as const,
+    }],
+  };
+  const matched = matchDeskPatch(edition, {
+    contrasts: [{ id: 'contrast-7', headline: 'shared story', pairs: [] }],
+    stories: [{ id: 'no-such-story', headline: 'Another headline', whyItMatters: 'x' }],
+  });
+  assert.equal(matched.contrasts?.length, 1);
+  assert.equal(matched.contrasts?.[0].id, 'desk-contrast-1');
+  assert.equal(matched.stories?.length, 0);
 });

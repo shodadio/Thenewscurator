@@ -26,11 +26,14 @@ export interface DeskAnalysisItem {
 
 export interface DeskStoryPatch {
   id: string;
+  // The headline the reply printed; used when the id it gave names no card.
+  headline?: string;
   whyItMatters?: string;
 }
 
 export interface DeskPaperPatch {
   id: string;
+  headline?: string;
   voice?: { kind: 'actual' | 'none'; text: string; source: string; date?: string } | null;
   framing?: string;
   translation?: { title: string; summary: string } | null;
@@ -38,6 +41,7 @@ export interface DeskPaperPatch {
 
 export interface DeskContrastPatch {
   id: string;
+  headline?: string;
   pairs?: Array<{ outlet: string; claim: string }>;
 }
 
@@ -204,23 +208,37 @@ CONTRASTS
 ${contrasts || 'None.'}`;
 }
 
+const entryId = (entry: any): string => (typeof entry.id === 'string' ? entry.id : '');
+
+// The provider sometimes names a card by its headline instead of the id it was given.
+const entryHeadline = (entry: any): string | undefined => text(entry.headline) || text(entry.title) || undefined;
+
+const namesCard = (entry: any): boolean =>
+  Boolean(entry) && typeof entry === 'object' &&
+  (typeof entry.id === 'string' || Boolean(entryHeadline(entry)));
+
 export function parseDeskAnalysisResponse(data: any): DeskAnalysisPatch {
   const root = data?.analysis && typeof data.analysis === 'object' ? data.analysis : data;
   const asPatch = (value: any): DeskAnalysisPatch => ({
     stories: Array.isArray(value?.stories)
       ? value.stories
-          .filter((entry: any) => entry && typeof entry.id === 'string')
-          .map((entry: any) => ({ id: String(entry.id), whyItMatters: text(entry.whyItMatters) || undefined }))
+          .filter(namesCard)
+          .map((entry: any) => ({
+            id: entryId(entry),
+            headline: entryHeadline(entry),
+            whyItMatters: text(entry.whyItMatters) || undefined,
+          }))
           .filter((entry: any) => Boolean(entry.whyItMatters))
       : [],
     papers: Array.isArray(value?.papers)
       ? value.papers
-          .filter((entry: any) => entry && typeof entry.id === 'string')
+          .filter(namesCard)
           .map((entry: any) => {
             const translationTitle = text(entry.translation?.title);
             const translationSummary = text(entry.translation?.summary);
             return {
-              id: String(entry.id),
+              id: entryId(entry),
+              headline: entryHeadline(entry),
               voice:
                 entry.voice === null
                   ? null
@@ -247,9 +265,10 @@ export function parseDeskAnalysisResponse(data: any): DeskAnalysisPatch {
       : [],
     contrasts: Array.isArray(value?.contrasts)
       ? value.contrasts
-          .filter((entry: any) => entry && typeof entry.id === 'string')
+          .filter(namesCard)
           .map((entry: any) => ({
-            id: String(entry.id),
+            id: entryId(entry),
+            headline: entryHeadline(entry),
             pairs: asPairs(entry.pairs),
           }))
           .filter((entry: any) => entry.pairs.length >= 2)
@@ -269,6 +288,35 @@ export function parseDeskAnalysisResponse(data: any): DeskAnalysisPatch {
   }
 
   return direct;
+}
+
+// Match each patch entry to a card: by its id, or, when the provider renamed or dropped it, by
+// the headline printed beside it. An entry that names no card is left out rather than guessed.
+export function matchDeskPatch(edition: DeskEdition, patch: DeskAnalysisPatch): DeskAnalysisPatch {
+  const key = (value: string): string => value.trim().toLowerCase();
+  const match = <T extends { id: string }>(
+    cards: T[],
+    id: string,
+    headline: string | undefined,
+    titleOf: (card: T) => string,
+  ): T | undefined =>
+    cards.find(card => card.id === id) ??
+    (headline ? cards.find(card => key(titleOf(card)) === key(headline)) : undefined);
+
+  return {
+    stories: patch.stories?.flatMap(entry => {
+      const story = match(edition.stories, entry.id, entry.headline, item => item.title);
+      return story ? [{ ...entry, id: story.id }] : [];
+    }),
+    papers: patch.papers?.flatMap(entry => {
+      const paper = match(edition.papers, entry.id, entry.headline, item => item.leadTitle);
+      return paper ? [{ ...entry, id: paper.id }] : [];
+    }),
+    contrasts: patch.contrasts?.flatMap(entry => {
+      const contrast = match(edition.contrasts, entry.id, entry.headline, item => item.title);
+      return contrast ? [{ ...entry, id: contrast.id }] : [];
+    }),
+  };
 }
 
 export interface DeskAnalysisApplyResult {
@@ -344,7 +392,7 @@ export async function runDeskAnalysis({
     const deskItems = toDeskAnalysisItems(items);
     const prompt = buildDeskAnalysisPrompt({ edition, items: deskItems });
     const data = await callModel(config, prompt);
-    const patch = parseDeskAnalysisResponse(data);
+    const patch = matchDeskPatch(edition, parseDeskAnalysisResponse(data));
     // A voice whose words are not in the lead the prompt supplied is dropped, not shown.
     const leads = deskAnalysisItems(edition, deskItems);
     const verified: DeskAnalysisPatch = {
