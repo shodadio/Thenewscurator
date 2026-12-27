@@ -1,7 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { savedWritingProvider, serviceNameForProvider, startingAiProvider } from '../src/aiProvider.ts';
+import {
+  savedWritingProvider,
+  serviceNameForProvider,
+  startingAiProvider,
+  writingChoice,
+} from '../src/aiProvider.ts';
 
 // A fresh device starts on the built-in engine only because nothing was chosen, so an edition
 // would keep its key on the deployment and never spend it until a provider was picked.
@@ -35,4 +40,13 @@ test('the service is named as the settings screen prints it', () => {
   assert.equal(serviceNameForProvider('gemini'), 'Google Gemini');
   assert.equal(serviceNameForProvider('anthropic'), 'Anthropic');
   assert.equal(serviceNameForProvider('openai'), 'OpenAI-compatible service');
+});
+
+test('the service list shows DeepSeek when the compatible service uses DeepSeek', () => {
+  assert.equal(writingChoice('openai-compatible', 'https://api.deepseek.com'), 'deepseek');
+  assert.equal(writingChoice('openai-compatible', 'https://api.deepseek.com/'), 'deepseek');
+  assert.equal(writingChoice('openai-compatible', 'https://api.openai.com/v1'), 'openai-compatible');
+  // A DeepSeek address left in the URL box must not show through another service.
+  assert.equal(writingChoice('anthropic', 'https://api.deepseek.com'), 'anthropic');
+  assert.equal(writingChoice('deterministic', ''), 'deterministic');
 });

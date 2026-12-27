@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 
 import { BuildIdentity } from '../components/BuildIdentity';
-import { startingAiProvider, serviceNameForProvider } from '../aiProvider';
+import { DEEPSEEK_PRESET, startingAiProvider, serviceNameForProvider, writingChoice } from '../aiProvider';
 import { DoseRow } from '../components/DoseRow';
 import { InterestsEditor } from '../components/InterestsEditor';
 import { ModelField } from '../components/ModelField';
@@ -448,15 +448,26 @@ export function SettingsScreen({
         <label htmlFor="digest-writing-service" className="block text-xs font-medium text-[#3f3a33] mb-1.5">Service</label>
         <select
           id="digest-writing-service"
-          value={aiProvider}
-          onChange={e => setAiProvider(e.target.value)}
+          value={writingChoice(aiProvider, aiBaseUrl)}
+          onChange={e => {
+            const choice = e.target.value;
+            setAiProvider(choice === 'deepseek' ? 'openai-compatible' : choice);
+            if (choice === 'deepseek') {
+              setAiBaseUrl(DEEPSEEK_PRESET.url);
+              setAiModel(DEEPSEEK_PRESET.model);
+            }
+          }}
           className="w-full bg-paper border border-[#ddd2bc] rounded-xl px-3 py-2 min-h-11 text-xs text-[#3f3a33] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8a5a24]/50 focus-visible:ring-offset-2 focus-visible:ring-offset-paper focus:border-[#8a5a24] cursor-pointer"
         >
           <option value="deterministic">Built-in (no external AI)</option>
+          <option value="deepseek">DeepSeek</option>
           <option value="openai-compatible">OpenAI or compatible service</option>
           <option value="anthropic">Anthropic</option>
           <option value="gemini">Google Gemini</option>
         </select>
+        {aiProvider === 'deterministic' && (
+          <p className="text-xs text-[#3f3a33] mt-1">Built-in is on. Choose a service, such as DeepSeek, to add a key and use its model.</p>
+        )}
       </div>
 
       {aiProvider === 'openai-compatible' && (
@@ -481,27 +492,26 @@ export function SettingsScreen({
               label="Popular edition writing providers"
               onPick={preset => {
                 setAiBaseUrl(preset.url);
-                setAiModel(current => (
-                  !current.trim() || PRESET_DEFAULT_MODELS.has(current.trim()) ? preset.model : current
-                ));
+                setAiModel(current => (!current.trim() || PRESET_DEFAULT_MODELS.has(current.trim()) ? preset.model : current));
               }}
             />
           </div>
         </div>
       )}
 
+      <ModelField
+        label="Model name"
+        value={aiModel}
+        onChange={setAiModel}
+        placeholder={aiProvider === 'openai-compatible' ? 'e.g. gpt-4o-mini or provider model ID' : aiProvider === 'anthropic' ? 'e.g. claude-3-5-sonnet-20241022' : aiProvider === 'gemini' ? 'e.g. gemini-2.5-flash' : 'e.g. deepseek-flash'}
+        provider={aiProvider}
+        apiKey={customApiKey}
+        baseUrl={aiBaseUrl}
+        kind="chat"
+      />
+
       {aiProvider !== 'deterministic' && (
         <>
-          <ModelField
-            label="Model name"
-            value={aiModel}
-            onChange={setAiModel}
-            placeholder={aiProvider === 'openai-compatible' ? 'e.g. gpt-4o-mini or provider model ID' : aiProvider === 'anthropic' ? 'e.g. claude-3-5-sonnet-20241022' : 'e.g. gemini-2.5-flash'}
-            provider={aiProvider}
-            apiKey={customApiKey}
-            baseUrl={aiBaseUrl}
-            kind="chat"
-          />
           <div>
             <label htmlFor="digest-provider-key" className="block text-xs font-medium text-[#3f3a33] mb-1.5">Provider API key</label>
             <div className="relative">

@@ -1,3 +1,5 @@
+import { DEEPSEEK_PRESET } from '../aiProvider';
+
 export interface ProviderPreset {
   name: string;
   url: string;
@@ -8,7 +10,7 @@ export interface ProviderPreset {
 // starts with a name and a key rather than a copied URL and a guessed model ID.
 export const CHAT_PROVIDER_PRESETS: ProviderPreset[] = [
   { name: 'OpenAI', url: 'https://api.openai.com/v1', model: 'gpt-4o-mini' },
-  { name: 'DeepSeek', url: 'https://api.deepseek.com', model: 'deepseek-flash' },
+  DEEPSEEK_PRESET,
   { name: 'OpenRouter', url: 'https://openrouter.ai/api/v1', model: 'openai/gpt-4o-mini' },
   { name: 'Groq', url: 'https://api.groq.com/openai/v1', model: 'openai/gpt-oss-120b' },
   { name: 'Mistral', url: 'https://api.mistral.ai/v1', model: 'mistral-small-latest' },
