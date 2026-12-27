@@ -8,6 +8,20 @@
 // engine.
 export const WRITING_SERVICE_KEY = 'curator_writing_service';
 
+// DeepSeek is a preset button and its own choice in the settings service list.
+export const DEEPSEEK_PRESET = {
+  name: 'DeepSeek',
+  url: 'https://api.deepseek.com',
+  model: 'deepseek-flash',
+};
+
+// The service list shows DeepSeek when the OpenAI-compatible service points at DeepSeek's address,
+// so the choice stands after a reload too.
+export function writingChoice(provider: string, baseUrl: string): string {
+  const url = baseUrl.trim().replace(/\/+$/, '').toLowerCase();
+  return provider === 'openai-compatible' && url === DEEPSEEK_PRESET.url ? 'deepseek' : provider;
+}
+
 /** The service the reader chose, read back as the select's value, or null when none was stored. */
 export function savedWritingProvider(saved: string | null): string | null {
   const chosen = (saved || '').trim();
